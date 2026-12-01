@@ -2,11 +2,15 @@
  * Results page: /company/WMT?from=2023&to=2025. Lists everything the
  * pipeline has stored for one company and year range, unstyled, with each
  * section labeled by the milestone that produces it (milestone 2.5).
+ * Below the company details, Numbers / Text tabs split the sections:
+ * financials, ratios, red flags, filings and XBRL facts vs Ask the filings
+ * and What changed (?tab=text; Numbers by default).
  */
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { AskPanel } from "@/components/ask-panel";
+import { ReportTabs } from "@/components/report-tabs";
 import { RiskChanges } from "@/components/risk-changes";
 import { SearchForm } from "@/components/search-form";
 import { getProfile } from "@/metrics/profiles";
@@ -15,6 +19,7 @@ import { filingDocumentUrl } from "@/lib/sec/urls";
 import { formatMoney, formatMonthDay } from "@/lib/web/format";
 import { listCompanies, loadReport, toFact, type ReportData } from "@/lib/web/queries";
 import { buildInputTable, buildRatioTable, describeRedFlags, Footnotes, profileTags } from "@/lib/web/report";
+import { parseTab, type ReportTab } from "@/lib/web/tabs";
 import { describeYears, yearsInRange } from "@/lib/web/years";
 
 export default function CompanyPage({ params, searchParams }: PageProps<"/company/[ticker]">) {
@@ -48,7 +53,7 @@ async function Report({ params, searchParams }: Pick<PageProps<"/company/[ticker
       </header>
       <CompanySection report={report} />
       {report.range ? (
-        <YearSections report={report} years={yearsInRange(report.range)} />
+        <YearSections report={report} years={yearsInRange(report.range)} initialTab={parseTab(query.tab)} />
       ) : (
         <p>No 10-K has been downloaded for this company yet, so there are no years to show.</p>
       )}
@@ -116,7 +121,7 @@ function CompanySection({ report }: { report: ReportData }) {
   );
 }
 
-function YearSections({ report, years }: { report: ReportData; years: number[] }) {
+function YearSections({ report, years, initialTab }: { report: ReportData; years: number[]; initialTab: ReportTab }) {
   const own = getProfile(report.company.sector_profile);
   const profile = own ?? retailProfile;
   const facts = report.facts.map(toFact);
@@ -134,7 +139,7 @@ function YearSections({ report, years }: { report: ReportData; years: number[] }
   const inRange = report.filings.filter((f) => years.includes(f.fiscal_year));
   const passages = inRange.reduce((sum, f) => sum + (f.passages ?? 0), 0);
 
-  return (
+  const numbers = (
     <>
       {!own && (
         <p className="text-sm">
@@ -277,23 +282,6 @@ function YearSections({ report, years }: { report: ReportData; years: number[] }
         </div>
       </Section>
 
-      <Section title="Ask the filings" source="Milestone 3 · POST /api/ask: hybrid search → Claude with citations → number check against XBRL">
-        <AskPanel
-          ticker={report.company.ticker}
-          companyName={report.company.name}
-          fromYear={years[0]!}
-          toYear={years.at(-1)!}
-          passageCount={passages}
-        />
-      </Section>
-
-      <Section
-        title="What changed"
-        source="Milestone 5 · Risk Factors compared year over year: code finds the changes → risk_changes; Claude (Haiku, Batch API) summarizes and rates them"
-      >
-        <RiskChanges rows={report.riskChanges} />
-      </Section>
-
       <Section
         title={`All XBRL facts for FY${latest} (${latestFacts.length})`}
         source="Milestone 1 · financial_facts. Facts marked ✓ are read by the profile; the rest are candidates for new metrics."
@@ -326,4 +314,27 @@ function YearSections({ report, years }: { report: ReportData; years: number[] }
       </Section>
     </>
   );
+
+  const text = (
+    <>
+      <Section title="Ask the filings" source="Milestone 3 · POST /api/ask: hybrid search → Claude with citations → number check against XBRL">
+        <AskPanel
+          ticker={report.company.ticker}
+          companyName={report.company.name}
+          fromYear={years[0]!}
+          toYear={years.at(-1)!}
+          passageCount={passages}
+        />
+      </Section>
+
+      <Section
+        title="What changed"
+        source="Milestone 5 · Risk Factors compared year over year: code finds the changes → risk_changes; Claude (Haiku, Batch API) summarizes and rates them"
+      >
+        <RiskChanges rows={report.riskChanges} />
+      </Section>
+    </>
+  );
+
+  return <ReportTabs initialTab={initialTab} numbers={numbers} text={text} />;
 }
