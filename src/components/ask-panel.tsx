@@ -7,10 +7,19 @@
  * and highlighting the cited passage (decisions 2026-11-24).
  * Talks only to our own routes: POST /api/ask and GET /api/section.
  */
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
 import type { AskResponse, AskSource } from "@/lib/qa/ask";
 import { FilingViewer } from "./filing-viewer";
 import { splitBold } from "@/lib/web/inline";
+import {
+  clampPanelWidth,
+  DEFAULT_PANEL_WIDTH,
+  MIN_PANEL_WIDTH,
+  PANEL_KEY_STEP,
+  PANEL_WIDTH_STORAGE_KEY,
+  parseStoredWidth,
+  widthFromPointer,
+} from "@/lib/web/panel-width";
 import type { SectionView } from "@/lib/web/section";
 
 interface Props {
@@ -70,6 +79,18 @@ export function AskPanel({ ticker, companyName, fromYear, toYear, passageCount }
   // The side panel shows the original 10-K instead of the parsed section.
   const [viewerOpen, setViewerOpen] = useState(false);
   const highlightRef = useRef<HTMLDivElement | null>(null);
+  // Panel width on wider screens, dragged by its left edge and remembered in this browser.
+  const [panelWidth, setPanelWidth] = useState(() => {
+    if (typeof window === "undefined") return DEFAULT_PANEL_WIDTH;
+    try {
+      return clampPanelWidth(parseStoredWidth(window.localStorage.getItem(PANEL_WIDTH_STORAGE_KEY)), window.innerWidth);
+    } catch {
+      return DEFAULT_PANEL_WIDTH;
+    }
+  });
+  // State drives the styling; the ref answers "is a drag on?" at once, before React re-renders.
+  const [resizing, setResizing] = useState(false);
+  const draggingRef = useRef(false);
 
   async function ask() {
     const q = question.trim();
@@ -116,6 +137,57 @@ export function AskPanel({ ticker, companyName, fromYear, toYear, passageCount }
     } catch {
       setSectionError("Couldn't load this section.");
     }
+  }
+
+  // While the panel is open on a wider screen, the page makes room for it so
+  // the answer wraps beside the panel instead of hiding under it.
+  useEffect(() => {
+    if (!panelOpen) return;
+    const wide = window.matchMedia("(min-width: 640px)");
+    const apply = () => {
+      document.body.style.paddingRight = wide.matches ? `${clampPanelWidth(panelWidth, window.innerWidth)}px` : "";
+    };
+    apply();
+    wide.addEventListener("change", apply);
+    window.addEventListener("resize", apply);
+    return () => {
+      wide.removeEventListener("change", apply);
+      window.removeEventListener("resize", apply);
+      document.body.style.paddingRight = "";
+    };
+  }, [panelOpen, panelWidth]);
+
+  // Remember the width once a drag ends (storage can be blocked; the default then applies).
+  useEffect(() => {
+    if (resizing) return;
+    try {
+      window.localStorage.setItem(PANEL_WIDTH_STORAGE_KEY, String(panelWidth));
+    } catch {
+      // Not remembered; nothing else depends on it.
+    }
+  }, [panelWidth, resizing]);
+
+  function startResize(e: PointerEvent<HTMLDivElement>) {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    draggingRef.current = true;
+    setResizing(true);
+  }
+  function moveResize(e: PointerEvent<HTMLDivElement>) {
+    if (draggingRef.current) setPanelWidth(widthFromPointer(e.clientX, window.innerWidth));
+  }
+  function endResize(e: PointerEvent<HTMLDivElement>) {
+    if (!draggingRef.current) return;
+    draggingRef.current = false;
+    setResizing(false);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+  }
+  function resizeByKey(e: KeyboardEvent<HTMLDivElement>) {
+    // The handle is the panel's left edge: left widens, right narrows.
+    const step = e.key === "ArrowLeft" ? PANEL_KEY_STEP : e.key === "ArrowRight" ? -PANEL_KEY_STEP : 0;
+    if (!step) return;
+    e.preventDefault();
+    setPanelWidth((w) => clampPanelWidth(w + step, window.innerWidth));
   }
 
   // Bring the cited passage into view whenever the highlight or section changes.
@@ -230,8 +302,29 @@ export function AskPanel({ ticker, companyName, fromYear, toYear, passageCount }
       {panelOpen && activeSource && (
         <aside
           aria-label="Cited 10-K section"
-          className="fixed inset-y-0 right-0 z-30 flex w-full flex-col border-l border-gray-300 bg-white shadow-lg sm:w-[30rem]"
+          style={{ "--panel-w": `${panelWidth}px` } as CSSProperties}
+          // Phones: full width. Wider: the dragged width, kept between 320px and leaving the page 360px.
+          // While dragging, the 10-K frame ignores the pointer so it can't swallow the drag.
+          className={`fixed inset-y-0 right-0 z-30 flex w-full flex-col border-l border-gray-300 bg-white shadow-lg sm:w-[max(320px,min(var(--panel-w),calc(100vw-360px)))] ${resizing ? "select-none [&_iframe]:pointer-events-none" : ""}`}
         >
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize the source panel"
+            aria-valuenow={panelWidth}
+            aria-valuemin={MIN_PANEL_WIDTH}
+            tabIndex={0}
+            title="Drag to resize (double-click to reset)"
+            onPointerDown={startResize}
+            onPointerMove={moveResize}
+            onPointerUp={endResize}
+            onPointerCancel={endResize}
+            onKeyDown={resizeByKey}
+            onDoubleClick={() => setPanelWidth(clampPanelWidth(DEFAULT_PANEL_WIDTH, window.innerWidth))}
+            className="group absolute inset-y-0 -left-2 z-10 hidden w-4 cursor-col-resize touch-none sm:block"
+          >
+            <span className="absolute top-1/2 left-1/2 h-12 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-gray-300 group-hover:bg-gray-500 group-focus-visible:bg-gray-500" />
+          </div>
           <div className="flex items-start justify-between gap-2 border-b border-gray-200 p-3">
             <div className="text-xs">
               <p className="font-semibold">
