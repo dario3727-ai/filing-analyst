@@ -9,6 +9,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import type { AskResponse, AskSource } from "@/lib/qa/ask";
+import { FilingViewer } from "./filing-viewer";
 import { splitBold } from "@/lib/web/inline";
 import type { SectionView } from "@/lib/web/section";
 
@@ -66,6 +67,8 @@ export function AskPanel({ ticker, companyName, fromYear, toYear, passageCount }
   const [section, setSection] = useState<SectionView | null>(null);
   const [sectionError, setSectionError] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
+  // The full original 10-K, opened from the side panel.
+  const [viewerOpen, setViewerOpen] = useState(false);
   const highlightRef = useRef<HTMLDivElement | null>(null);
 
   async function ask() {
@@ -238,9 +241,14 @@ export function AskPanel({ ticker, companyName, fromYear, toYear, passageCount }
                   <p>
                     Item {section.section.item}: {section.section.title} (pp. {section.section.pageStart}–{section.section.pageEnd})
                   </p>
-                  <a href={section.filing.secUrl} target="_blank" rel="noopener noreferrer" className="underline">
-                    Open the filing on sec.gov
-                  </a>
+                  <p className="mt-1 flex flex-wrap gap-x-3">
+                    <button type="button" onClick={() => setViewerOpen(true)} className="underline">
+                      View in the full 10-K
+                    </button>
+                    <a href={section.filing.secUrl} target="_blank" rel="noopener noreferrer" className="underline">
+                      Open the filing on sec.gov
+                    </a>
+                  </p>
                 </>
               )}
             </div>
@@ -279,6 +287,16 @@ export function AskPanel({ ticker, companyName, fromYear, toYear, passageCount }
             })}
           </div>
         </aside>
+      )}
+
+      {viewerOpen && activeSource && !isXbrl(activeSource) && (
+        <FilingViewer
+          passageId={activeSource.passageId}
+          passageText={activeSource.citedText}
+          title={section ? `${section.company.name} FY${section.filing.fiscalYear} ${section.filing.form}: source ${activeSource.n}` : sourceLabel(activeSource)}
+          secUrl={section?.filing.secUrl ?? null}
+          onClose={() => setViewerOpen(false)}
+        />
       )}
     </div>
   );
