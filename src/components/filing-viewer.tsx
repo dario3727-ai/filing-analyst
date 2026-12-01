@@ -1,14 +1,15 @@
 "use client";
 
 /**
- * Full-screen viewer for the original 10-K (decisions 2026-11-30). Loads
- * GET /api/filing in a locked-down frame (no scripts run inside it), then,
- * from this page, finds the cited passage's opening words in the filing's
- * text, highlights them and scrolls there. If the spot can't be pinpointed
- * (some table rows, passages across a page break) it says so and shows the
- * filing from the top.
+ * The original 10-K, shown inside the citation side panel (decisions
+ * 2026-11-30). Loads GET /api/filing in a locked-down frame (no scripts run
+ * inside it); the filing's text wraps to the panel's width. Then, from this
+ * page, finds the cited passage's opening words in the filing's text,
+ * highlights them and scrolls there. If the spot can't be pinpointed (some
+ * table rows, passages across a page break) it says so and shows the filing
+ * from the top.
  */
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { locate, snippetFor } from "@/lib/web/find-in-text";
 
 interface Props {
@@ -16,8 +17,6 @@ interface Props {
   /** The cited passage's text, used to find it in the filing. */
   passageText: string;
   title: string;
-  secUrl: string | null;
-  onClose: () => void;
 }
 
 type Status = "loading" | "found" | "not_found" | "error";
@@ -59,15 +58,9 @@ function highlight(doc: Document, passageText: string): HTMLElement | null {
   return first;
 }
 
-export function FilingViewer({ passageId, passageText, title, secUrl, onClose }: Props) {
+export function FilingViewer({ passageId, passageText, title }: Props) {
   const frame = useRef<HTMLIFrameElement | null>(null);
   const [status, setStatus] = useState<Status>("loading");
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
 
   function onLoad() {
     const doc = frame.current?.contentDocument;
@@ -87,26 +80,13 @@ export function FilingViewer({ passageId, passageText, title, secUrl, onClose }:
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Full 10-K" className="fixed inset-0 z-50 flex flex-col bg-white">
-      <div className="flex items-start justify-between gap-2 border-b border-gray-300 p-3 text-xs">
-        <div>
-          <p className="font-semibold">{title}</p>
-          <p className="text-gray-600">
-            {status === "loading" && "Loading the full 10-K (a few MB)…"}
-            {status === "found" && "The cited passage is highlighted in yellow."}
-            {status === "not_found" && "Couldn't pinpoint the cited passage in the original layout; showing the filing from the top."}
-            {status === "error" && "Couldn't load the filing."}
-          </p>
-          {secUrl && (
-            <a href={secUrl} target="_blank" rel="noopener noreferrer" className="underline">
-              Open on sec.gov
-            </a>
-          )}
-        </div>
-        <button type="button" onClick={onClose} className="rounded border border-gray-400 px-3 py-1">
-          Back to the answer
-        </button>
-      </div>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <p className="border-b border-gray-200 px-3 py-1 text-xs text-gray-600">
+        {status === "loading" && "Loading the full 10-K (a few MB)…"}
+        {status === "found" && "The cited passage is highlighted in yellow."}
+        {status === "not_found" && "Couldn't pinpoint the cited passage in the original layout; showing the filing from the top."}
+        {status === "error" && "Couldn't load the filing."}
+      </p>
       <iframe
         ref={frame}
         title={title}

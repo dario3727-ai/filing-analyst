@@ -67,7 +67,7 @@ export function AskPanel({ ticker, companyName, fromYear, toYear, passageCount }
   const [section, setSection] = useState<SectionView | null>(null);
   const [sectionError, setSectionError] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
-  // The full original 10-K, opened from the side panel.
+  // The side panel shows the original 10-K instead of the parsed section.
   const [viewerOpen, setViewerOpen] = useState(false);
   const highlightRef = useRef<HTMLDivElement | null>(null);
 
@@ -79,6 +79,7 @@ export function AskPanel({ ticker, companyName, fromYear, toYear, passageCount }
     setResult(null);
     setPanelOpen(false);
     setActiveSource(null);
+    setViewerOpen(false);
     try {
       const res = await fetch("/api/ask", {
         method: "POST",
@@ -242,8 +243,8 @@ export function AskPanel({ ticker, companyName, fromYear, toYear, passageCount }
                     Item {section.section.item}: {section.section.title} (pp. {section.section.pageStart}–{section.section.pageEnd})
                   </p>
                   <p className="mt-1 flex flex-wrap gap-x-3">
-                    <button type="button" onClick={() => setViewerOpen(true)} className="underline">
-                      View in the full 10-K
+                    <button type="button" onClick={() => setViewerOpen((open) => !open)} className="underline">
+                      {viewerOpen ? "Back to the section" : "View in the full 10-K"}
                     </button>
                     <a href={section.filing.secUrl} target="_blank" rel="noopener noreferrer" className="underline">
                       Open the filing on sec.gov
@@ -256,6 +257,15 @@ export function AskPanel({ ticker, companyName, fromYear, toYear, passageCount }
               ×
             </button>
           </div>
+          {viewerOpen && section && !isXbrl(activeSource) ? (
+            // Keyed by passage so a new citation reloads the frame and re-highlights.
+            <FilingViewer
+              key={activeSource.passageId}
+              passageId={activeSource.passageId}
+              passageText={activeSource.citedText}
+              title={`${section.company.name} FY${section.filing.fiscalYear} ${section.filing.form}, full filing`}
+            />
+          ) : (
           <div className="flex-1 overflow-y-auto p-3 text-sm leading-6">
             {isXbrl(activeSource) && (
               <div className="rounded bg-yellow-100 p-2 outline outline-yellow-300">
@@ -286,17 +296,8 @@ export function AskPanel({ ticker, companyName, fromYear, toYear, passageCount }
               );
             })}
           </div>
+          )}
         </aside>
-      )}
-
-      {viewerOpen && activeSource && !isXbrl(activeSource) && (
-        <FilingViewer
-          passageId={activeSource.passageId}
-          passageText={activeSource.citedText}
-          title={section ? `${section.company.name} FY${section.filing.fiscalYear} ${section.filing.form}: source ${activeSource.n}` : sourceLabel(activeSource)}
-          secUrl={section?.filing.secUrl ?? null}
-          onClose={() => setViewerOpen(false)}
-        />
       )}
     </div>
   );
