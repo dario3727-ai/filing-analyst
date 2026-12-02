@@ -4,7 +4,8 @@
  * Ask the filings: a question box for the company and years on the page,
  * and the answer with a book button after each cited part (decisions
  * 2026-11-24). A book button opens the site-wide 10-K panel at the cited
- * passage (filing-panel.tsx, decisions 2026-12-02).
+ * passage (filing-panel.tsx, decisions 2026-12-02); while that passage is
+ * showing the book is open, and clicking it again closes the panel.
  * Talks only to our own route POST /api/ask; the panel does the rest.
  */
 import { useState } from "react";
@@ -120,12 +121,13 @@ export function AskPanel({ ticker, companyName, fromYear, toYear, passageCount }
                     <button
                       key={n}
                       type="button"
-                      title={`Source ${n}: ${sourceLabel(s)}`}
+                      title={active ? "Close the 10-K panel" : `Source ${n}: ${sourceLabel(s)}`}
                       aria-label={`Open source ${n}: ${sourceLabel(s)}`}
-                      onClick={() => panel.showCitation(s)}
+                      aria-pressed={active}
+                      onClick={() => (active ? panel.close() : panel.showCitation(s))}
                       className={`mx-0.5 inline-flex items-center gap-0.5 rounded border px-1 align-baseline text-xs ${active ? "border-black bg-black text-white" : "border-gray-300 text-gray-700 hover:border-gray-500"}`}
                     >
-                      <BookIcon />
+                      <BookIcon open={active} />
                       {n}
                     </button>
                   );
@@ -138,14 +140,23 @@ export function AskPanel({ ticker, companyName, fromYear, toYear, passageCount }
             <div className="text-xs">
               <p className="font-semibold">Sources</p>
               <ol className="flex flex-col gap-1">
-                {result.sources.map((s) => (
+                {result.sources.map((s) => {
+                  const active = panel.isOpen && panel.activeCitation?.passageId === s.passageId;
+                  return (
                   <li key={s.n}>
-                    <button type="button" onClick={() => panel.showCitation(s)} className="inline-flex items-center gap-1 text-left underline">
-                      <BookIcon />
+                    <button
+                      type="button"
+                      aria-pressed={active}
+                      title={active ? "Close the 10-K panel" : undefined}
+                      onClick={() => (active ? panel.close() : panel.showCitation(s))}
+                      className={`inline-flex items-center gap-1 text-left underline ${active ? "font-semibold" : ""}`}
+                    >
+                      <BookIcon open={active} />
                       {s.n}. {sourceLabel(s)}
                     </button>
                   </li>
-                ))}
+                  );
+                })}
               </ol>
             </div>
           )}

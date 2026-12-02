@@ -57,6 +57,8 @@ interface FilingPanelApi {
   openPassage(filingId: number, ticker: string, passageText: string): void;
   /** The passage highlighted when the panel was opened with `openPassage`, else null. */
   activePassage: string | null;
+  /** Slides the panel away; what it shows stays loaded. */
+  close(): void;
 }
 
 const PanelContext = createContext<FilingPanelApi | null>(null);
@@ -319,6 +321,7 @@ export function FilingPanelProvider({ children }: { children: ReactNode }) {
       openFiling,
       openPassage,
       activePassage: citation ? null : (doc?.passageText ?? null),
+      close: () => setOpen(false),
     }),
     [open, citation, showCitation, openFiling, openPassage, doc?.passageText],
   );
@@ -464,29 +467,42 @@ export function OpenFilingButton({ filingId, ticker, children }: { filingId: num
   );
 }
 
-/** The small book drawn on citation and risk-factor buttons. */
-export function SmallBookIcon() {
+/** The small book drawn on citation and risk-factor buttons: closed, or open while its passage is showing. */
+export function SmallBookIcon({ open = false }: { open?: boolean }) {
   return (
-    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-      <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14z" />
-      <path d="M6.5 17A2.5 2.5 0 0 0 4 19.5 2.5 2.5 0 0 0 6.5 22H20v-5" />
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+      {open ? (
+        <>
+          <path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z" />
+          <path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z" />
+        </>
+      ) : (
+        <>
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14z" />
+          <path d="M6.5 17A2.5 2.5 0 0 0 4 19.5 2.5 2.5 0 0 0 6.5 22H20v-5" />
+        </>
+      )}
     </svg>
   );
 }
 
-/** A book button that opens a 10-K at a passage, highlighted (used for each risk factor in What changed). */
+/**
+ * A book button that opens a 10-K at a passage, highlighted (used for each risk factor in What changed).
+ * While its passage is showing it's an open book, and clicking it again closes the panel.
+ */
 export function OpenPassageButton({ filingId, ticker, passageText, label }: { filingId: number; ticker: string; passageText: string; label: string }) {
-  const { openPassage, isOpen, activePassage } = useFilingPanel();
+  const { openPassage, isOpen, activePassage, close } = useFilingPanel();
   const active = isOpen && activePassage === passageText;
   return (
     <button
       type="button"
-      title={label}
+      title={active ? "Close the 10-K panel" : label}
       aria-label={label}
-      onClick={() => openPassage(filingId, ticker, passageText)}
+      aria-pressed={active}
+      onClick={() => (active ? close() : openPassage(filingId, ticker, passageText))}
       className={`mr-1 inline-flex items-center rounded border px-1 py-0.5 align-middle ${active ? "border-black bg-black text-white" : "border-gray-300 text-gray-700 hover:border-gray-500"}`}
     >
-      <SmallBookIcon />
+      <SmallBookIcon open={active} />
     </button>
   );
 }
