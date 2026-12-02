@@ -1,5 +1,5 @@
 /**
- * Landing page: the name, a company search box and a year slider. Bare-bones
+ * Landing page: the name and a company search box. Bare-bones
  * on purpose (milestone 2.5); design comes in milestone 4.
  */
 import { Suspense } from "react";

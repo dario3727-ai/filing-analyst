@@ -1,41 +1,42 @@
 "use client";
 
 /**
- * Company search box with suggestions, plus the year slider for the chosen
- * company. Enter (or a click on a suggestion and then Enter) opens
- * /company/TICKER?from=YYYY&to=YYYY. Only companies already ingested match.
+ * Company search box with suggestions. Enter (or a click on a suggestion)
+ * opens /company/TICKER, which picks its own years: the latest 3 for the
+ * numbers and the latest 2 downloaded 10-Ks for the text (decisions
+ * 2026-12-01). Only companies already ingested match.
  */
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { exactCompany, matchCompanies, type CompanyOption } from "@/lib/web/search";
-import { resolveRange, type YearRange } from "@/lib/web/years";
-import { YearSlider } from "./year-slider";
 
 interface Props {
   companies: readonly CompanyOption[];
-  /** Prefill (results page): the company and range currently shown. */
+  /** Prefill (results page): the company currently shown. */
   initialTicker?: string;
-  initialRange?: YearRange | null;
 }
 
-export function SearchForm({ companies, initialTicker, initialRange }: Props) {
+export function SearchForm({ companies, initialTicker }: Props) {
   const router = useRouter();
   const initial = initialTicker ? exactCompany(companies, initialTicker) : undefined;
   const [query, setQuery] = useState(initial ? `${initial.ticker} · ${initial.name}` : "");
   const [selected, setSelected] = useState<CompanyOption | undefined>(initial);
-  const [range, setRange] = useState<YearRange | null>(initialRange ?? (initial ? resolveRange(initial.years) : null));
   const [highlight, setHighlight] = useState(0);
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   const suggestions = selected ? [] : matchCompanies(companies, query);
 
+  function go(company: CompanyOption) {
+    router.push(`/company/${company.ticker}`);
+  }
+
   function choose(company: CompanyOption) {
     setSelected(company);
     setQuery(`${company.ticker} · ${company.name}`);
-    setRange(resolveRange(company.years));
     setOpen(false);
     setMessage(null);
+    go(company);
   }
 
   function submit() {
@@ -44,9 +45,7 @@ export function SearchForm({ companies, initialTicker, initialRange }: Props) {
       setMessage(query.trim() === "" ? "Type a company name or ticker." : `No loaded company matches "${query.trim()}".`);
       return;
     }
-    const chosen = range && selected === company ? range : resolveRange(company.years);
-    const params = chosen ? `?from=${chosen.from}&to=${chosen.to}` : "";
-    router.push(`/company/${company.ticker}${params}`);
+    go(company);
   }
 
   return (
@@ -104,21 +103,6 @@ export function SearchForm({ companies, initialTicker, initialRange }: Props) {
               </li>
             ))}
           </ul>
-        )}
-      </div>
-
-      <div className="px-5">
-        {selected && range ? (
-          <>
-            <p className="mb-1 text-sm">
-              Fiscal years: {range.from === range.to ? range.from : `${range.from}–${range.to}`}
-            </p>
-            <YearSlider years={selected.years} value={range} onChange={setRange} />
-          </>
-        ) : selected ? (
-          <YearSlider years={selected.years} value={{ from: 0, to: 0 }} onChange={() => {}} />
-        ) : (
-          <p className="text-sm text-gray-500">Pick a company to choose its fiscal years.</p>
         )}
       </div>
 

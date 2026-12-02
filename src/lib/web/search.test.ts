@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { exactCompany, matchCompanies } from "./search.ts";
 
 const companies = [
-  { ticker: "WMT", name: "Walmart Inc.", years: [2023, 2024, 2025] },
-  { ticker: "TGT", name: "Target Corp", years: [2023, 2024, 2025] },
-  { ticker: "GAP", name: "Gap Inc", years: [2025] },
-  { ticker: "FIVE", name: "Five Below, Inc", years: [2025] },
+  { ticker: "WMT", name: "Walmart Inc." },
+  { ticker: "TGT", name: "Target Corp" },
+  { ticker: "GAP", name: "Gap Inc" },
+  { ticker: "FIVE", name: "Five Below, Inc" },
 ];
 
 describe("matchCompanies", () => {

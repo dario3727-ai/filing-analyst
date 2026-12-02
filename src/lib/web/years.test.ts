@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { describeYears, parseYear, resolveRange, selectableYears, yearsInRange } from "./years.ts";
+import {
+  describeYears,
+  fiscalYearsLabel,
+  initialNumberCount,
+  isShown,
+  nextPriorYear,
+  numberYears,
+  parseCount,
+  selectableYears,
+  textYears,
+  urlWithCount,
+  yearsInRange,
+} from "./years.ts";
 
 describe("selectableYears", () => {
   it("keeps only the latest unbroken run, so a gap can't be selected", () => {
@@ -14,31 +26,73 @@ describe("selectableYears", () => {
   });
 });
 
-describe("parseYear", () => {
-  it("accepts four digits only", () => {
-    expect(parseYear("2024")).toBe(2024);
-    expect(parseYear("24")).toBeUndefined();
-    expect(parseYear("2024abc")).toBeUndefined();
-    expect(parseYear(["2024"])).toBeUndefined();
-    expect(parseYear(undefined)).toBeUndefined();
+describe("numberYears", () => {
+  it("takes the latest 10 years ending at the newest fact year", () => {
+    expect(numberYears({ first: 2007, last: 2025 })).toEqual(yearsInRange({ from: 2016, to: 2025 }));
+  });
+  it("never starts before the first fact year", () => {
+    expect(numberYears({ first: 2022, last: 2025 })).toEqual([2022, 2023, 2024, 2025]);
+  });
+  it("is empty without facts", () => {
+    expect(numberYears(null)).toEqual([]);
   });
 });
 
-describe("resolveRange", () => {
+describe("parseCount and initialNumberCount", () => {
+  it("reads small whole numbers within the limits", () => {
+    expect(parseCount("5", 3, 1, 10)).toBe(5);
+    expect(parseCount("40", 3, 1, 10)).toBe(10);
+    expect(parseCount("0", 3, 1, 10)).toBe(1);
+  });
+  it("falls back for anything else", () => {
+    expect(parseCount(undefined, 3, 1, 10)).toBe(3);
+    expect(parseCount("2.5", 3, 1, 10)).toBe(3);
+    expect(parseCount(["5"], 3, 1, 10)).toBe(3);
+  });
+  it("defaults numbers to 3, capped by what's available", () => {
+    expect(initialNumberCount(undefined, 10)).toBe(3);
+    expect(initialNumberCount(undefined, 2)).toBe(2);
+    expect(initialNumberCount("8", 10)).toBe(8);
+    expect(initialNumberCount("8", 0)).toBe(0);
+  });
+});
+
+describe("textYears and nextPriorYear", () => {
   const run = [2023, 2024, 2025];
-  it("defaults to the whole run", () => {
-    expect(resolveRange(run)).toEqual({ from: 2023, to: 2025 });
-    expect(resolveRange(run, "junk", undefined)).toEqual({ from: 2023, to: 2025 });
+  it("defaults to the latest two downloaded years", () => {
+    expect(textYears(run, undefined)).toEqual([2024, 2025]);
   });
-  it("keeps a valid range", () => {
-    expect(resolveRange(run, "2024", "2024")).toEqual({ from: 2024, to: 2024 });
+  it("adds prior years on request, up to the whole run", () => {
+    expect(textYears(run, "3")).toEqual(run);
+    expect(textYears(run, "9")).toEqual(run);
   });
-  it("pulls out-of-range ends in and swaps reversed ends", () => {
-    expect(resolveRange(run, "2010", "2030")).toEqual({ from: 2023, to: 2025 });
-    expect(resolveRange(run, "2025", "2023")).toEqual({ from: 2023, to: 2025 });
+  it("never shows fewer than two, or all there is", () => {
+    expect(textYears(run, "1")).toEqual([2024, 2025]);
+    expect(textYears([2025], undefined)).toEqual([2025]);
+    expect(textYears([], undefined)).toEqual([]);
   });
-  it("returns null when nothing is downloaded", () => {
-    expect(resolveRange([], "2023", "2025")).toBeNull();
+  it("offers the year before the oldest shown only when it's downloaded", () => {
+    expect(nextPriorYear(run, [2024, 2025])).toBe(2023);
+    expect(nextPriorYear(run, run)).toBeNull();
+    expect(nextPriorYear([], [])).toBeNull();
+  });
+});
+
+describe("urlWithCount", () => {
+  it("records a count and keeps other parameters", () => {
+    expect(urlWithCount("http://x/company/TGT?tab=text", "years", 5, 3)).toBe("/company/TGT?tab=text&years=5");
+  });
+  it("leaves the default out of the URL", () => {
+    expect(urlWithCount("http://x/company/TGT?years=5&tab=text", "years", 3, 3)).toBe("/company/TGT?tab=text");
+  });
+});
+
+describe("isShown", () => {
+  it("shows the newest `count` years", () => {
+    expect(isShown(0, 3)).toBe(true);
+    expect(isShown(2, 3)).toBe(true);
+    expect(isShown(3, 3)).toBe(false);
+    expect(isShown(-1, 3)).toBe(false);
   });
 });
 
@@ -50,5 +104,13 @@ describe("yearsInRange and describeYears", () => {
     expect(describeYears([2023, 2020, 2021])).toBe("2020–2021, 2023");
     expect(describeYears([2024])).toBe("2024");
     expect(describeYears([])).toBe("");
+  });
+});
+
+describe("fiscalYearsLabel", () => {
+  it("labels a run, a single year and none", () => {
+    expect(fiscalYearsLabel([2023, 2024, 2025])).toBe("FY2023–FY2025");
+    expect(fiscalYearsLabel([2025])).toBe("FY2025");
+    expect(fiscalYearsLabel([])).toBe("none");
   });
 });

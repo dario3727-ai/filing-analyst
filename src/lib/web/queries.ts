@@ -13,7 +13,7 @@ import type { Fact } from "../../metrics/resolve.ts";
 import type { RatioRow, RedFlagRow } from "./report.ts";
 import type { RiskChangeRecord } from "./risk-view.ts";
 import type { CompanyOption } from "./search.ts";
-import { resolveRange, selectableYears, type YearRange } from "./years.ts";
+import { numberYears, selectableYears, textYears, type YearRange } from "./years.ts";
 
 /** Hard cap on paged fact reads: 10 pages × 1,000 rows. */
 const FACT_PAGE_SIZE = 1000;
@@ -31,17 +31,9 @@ function check<T>(result: { data: T; error: { message: string } | null }, what: 
   return result.data;
 }
 
-/** Every ingested company with the years its slider offers. */
+/** Every ingested company, for the search box. */
 export async function listCompanies(): Promise<CompanyOption[]> {
-  const rows = check(
-    await db().from("companies").select("ticker, name, filings(fiscal_year, storage_path)").order("ticker"),
-    "companies",
-  ) as unknown as { ticker: string; name: string; filings: { fiscal_year: number; storage_path: string | null }[] }[];
-  return rows.map((c) => ({
-    ticker: c.ticker,
-    name: c.name,
-    years: selectableYears(c.filings.filter((f) => f.storage_path !== null).map((f) => f.fiscal_year)),
-  }));
+  return check(await db().from("companies").select("ticker, name").order("ticker"), "companies") as unknown as CompanyOption[];
 }
 
 export interface CompanyRow {
@@ -65,7 +57,7 @@ export interface FilingWithSections {
   storage_path: string | null;
   status: string;
   sections: { item: string; title: string; page_start: number; page_end: number; word_count: number }[];
-  /** Passages stored for this filing (only counted for filings in the range). */
+  /** Passages stored for this filing (counted for downloaded filings only). */
   passages: number | null;
 }
 
@@ -81,19 +73,21 @@ export interface FactRow {
 
 export interface ReportData {
   company: CompanyRow;
-  /** Years the slider offers for this company. */
+  /** The latest unbroken run of downloaded 10-K years: what the text years can draw on. */
   selectable: number[];
-  /** null when the company has no downloaded 10-K. */
-  range: YearRange | null;
+  /** Up to 10 fiscal years the numbers tables can show, oldest first (the page shows the latest 3 by default). */
+  numberYears: number[];
+  /** Fiscal years Ask the filings and What changed cover, oldest first; empty without a downloaded 10-K. */
+  textYears: number[];
   filings: FilingWithSections[];
-  /** Facts for the fiscal years in the range. */
+  /** Facts for the number years. */
   facts: FactRow[];
   ratios: RatioRow[];
   redFlags: RedFlagRow[];
   /** Earliest and latest fiscal year with any stored XBRL fact. */
   factYears: { first: number; last: number } | null;
   totalFacts: number;
-  /** Risk Factors comparisons whose later year is in the range. */
+  /** Risk Factors comparisons whose two years are both text years. */
   riskChanges: RiskChangeRecord[];
 }
 
@@ -120,8 +114,12 @@ async function factsInRange(client: SupabaseClient, companyId: number, range: Ye
   throw new Error(`More than ${MAX_FACT_PAGES * FACT_PAGE_SIZE} facts in the range; raise the cap deliberately.`);
 }
 
-/** Everything the results page shows for one company and year range; null if the ticker isn't loaded. */
-export async function loadReport(ticker: string, from: unknown, to: unknown): Promise<ReportData | null> {
+/**
+ * Everything the results page shows for one company; null if the ticker
+ * isn't loaded. `textYearsParam` is ?textYears= (how many downloaded years
+ * the text covers; default 2).
+ */
+export async function loadReport(ticker: string, textYearsParam: unknown): Promise<ReportData | null> {
   const client = db();
   const company = check(
     await client
@@ -145,7 +143,8 @@ export async function loadReport(ticker: string, from: unknown, to: unknown): Pr
   ) as unknown as Omit<FilingWithSections, "passages">[];
 
   const selectable = selectableYears(filingRows.filter((f) => f.storage_path !== null).map((f) => f.fiscal_year));
-  const range = resolveRange(selectable, from, to);
+  const text = textYears(selectable, textYearsParam);
+  const textRange: YearRange | null = text.length > 0 ? { from: text[0]!, to: text.at(-1)! } : null;
 
   const countFacts = client.from("financial_facts").select("id", { count: "exact", head: true }).eq("company_id", company.id);
   const yearEdge = (ascending: boolean) =>
@@ -153,9 +152,15 @@ export async function loadReport(ticker: string, from: unknown, to: unknown): Pr
   const countPassages = (filingId: number) =>
     client.from("chunks").select("id", { count: "exact", head: true }).eq("filing_id", filingId);
 
-  const inRange = (f: { fiscal_year: number }) => range !== null && f.fiscal_year >= range.from && f.fiscal_year <= range.to;
+  // The number years depend on the newest and oldest fact years, so those come first.
+  const [total, first, last] = await Promise.all([countFacts, yearEdge(true), yearEdge(false)]);
+  const firstYear = (first.data as { fiscal_year: number }[] | null)?.[0]?.fiscal_year;
+  const lastYear = (last.data as { fiscal_year: number }[] | null)?.[0]?.fiscal_year;
+  const factYears = firstYear !== undefined && lastYear !== undefined ? { first: firstYear, last: lastYear } : null;
+  const numbers = numberYears(factYears);
+  const range: YearRange | null = numbers.length > 0 ? { from: numbers[0]!, to: numbers.at(-1)! } : null;
 
-  const [facts, ratios, redFlags, total, first, last, passages, riskChanges] = await Promise.all([
+  const [facts, ratios, redFlags, passages, riskChanges] = await Promise.all([
     range ? factsInRange(client, company.id, range) : Promise.resolve([]),
     range
       ? client
@@ -175,36 +180,32 @@ export async function loadReport(ticker: string, from: unknown, to: unknown): Pr
           .lte("fiscal_year", range.to)
           .then((r) => check(r, "red flags") as unknown as RedFlagRow[])
       : Promise.resolve([]),
-    countFacts,
-    yearEdge(true),
-    yearEdge(false),
-    Promise.all(filingRows.map((f) => (inRange(f) ? countPassages(f.id).then((r) => r.count ?? 0) : Promise.resolve(null)))),
-    range
+    Promise.all(filingRows.map((f) => (f.storage_path !== null ? countPassages(f.id).then((r) => r.count ?? 0) : Promise.resolve(null)))),
+    textRange
       ? client
           .from("risk_changes")
           .select(
             "from_year, to_year, position, kind, category, old_title, new_title, old_text, new_text, diff, words_added, words_removed, numbers_only, summary, materiality",
           )
           .eq("company_id", company.id)
-          .gte("to_year", range.from)
-          .lte("to_year", range.to)
+          // Both years of a comparison must be text years: no pair reaching outside them.
+          .gte("from_year", textRange.from)
+          .lte("to_year", textRange.to)
           .order("position")
           .then((r) => check(r, "risk changes") as unknown as RiskChangeRecord[])
       : Promise.resolve([]),
   ]);
 
-  const firstYear = (first.data as { fiscal_year: number }[] | null)?.[0]?.fiscal_year;
-  const lastYear = (last.data as { fiscal_year: number }[] | null)?.[0]?.fiscal_year;
-
   return {
     company,
     selectable,
-    range,
+    numberYears: numbers,
+    textYears: text,
     filings: filingRows.map((f, i) => ({ ...f, passages: passages[i] ?? null })),
     facts,
     ratios: ratios.map((r) => ({ ...r, value: r.value === null ? null : Number(r.value) })),
     redFlags,
-    factYears: firstYear !== undefined && lastYear !== undefined ? { first: firstYear, last: lastYear } : null,
+    factYears,
     totalFacts: total.count ?? 0,
     riskChanges,
   };

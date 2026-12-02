@@ -1,7 +1,10 @@
 /**
- * Results page: /company/WMT?from=2023&to=2025. Lists everything the
- * pipeline has stored for one company and year range, unstyled, with each
- * section labeled by the milestone that produces it (milestone 2.5).
+ * Results page: /company/WMT. Lists everything the pipeline has stored for
+ * one company, unstyled, with each section labeled by the milestone that
+ * produces it (milestone 2.5). Numbers and text pick their years apart
+ * (decisions 2026-12-01): numbers show the latest 3 fiscal years, widened
+ * or narrowed in place (?years=5); text covers the latest 2 downloaded
+ * 10-Ks, with the next prior one addable (?textYears=3).
  * Below the company details, Numbers / Text tabs split the sections:
  * financials, ratios, red flags, filings and XBRL facts vs Ask the filings
  * and What changed (?tab=text; Numbers by default).
@@ -10,9 +13,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { AskPanel } from "@/components/ask-panel";
+import { NoneShown, NumbersYears, ShownForAge, YearCell } from "@/components/numbers-years";
 import { ReportTabs } from "@/components/report-tabs";
 import { RiskChanges } from "@/components/risk-changes";
 import { SearchForm } from "@/components/search-form";
+import { TextYears } from "@/components/text-years";
 import { getProfile } from "@/metrics/profiles";
 import { retailProfile } from "@/metrics/profiles/retail";
 import { filingDocumentUrl } from "@/lib/sec/urls";
@@ -20,7 +25,7 @@ import { formatMoney, formatMonthDay } from "@/lib/web/format";
 import { listCompanies, loadReport, toFact, type ReportData } from "@/lib/web/queries";
 import { buildInputTable, buildRatioTable, describeRedFlags, Footnotes, profileTags } from "@/lib/web/report";
 import { parseTab, type ReportTab } from "@/lib/web/tabs";
-import { describeYears, yearsInRange } from "@/lib/web/years";
+import { describeYears, fiscalYearsLabel, initialNumberCount, nextPriorYear } from "@/lib/web/years";
 
 export default function CompanyPage({ params, searchParams }: PageProps<"/company/[ticker]">) {
   return (
@@ -35,7 +40,7 @@ export default function CompanyPage({ params, searchParams }: PageProps<"/compan
 async function Report({ params, searchParams }: Pick<PageProps<"/company/[ticker]">, "params" | "searchParams">) {
   const { ticker } = await params;
   const query = await searchParams;
-  const [report, companies] = await Promise.all([loadReport(ticker, query.from, query.to), listCompanies()]);
+  const [report, companies] = await Promise.all([loadReport(ticker, query.textYears), listCompanies()]);
   if (!report) notFound();
 
   return (
@@ -44,19 +49,10 @@ async function Report({ params, searchParams }: Pick<PageProps<"/company/[ticker
         <Link href="/" className="text-2xl font-semibold">
           Filer
         </Link>
-        <SearchForm
-          key={`${report.company.ticker}-${report.range?.from}-${report.range?.to}`}
-          companies={companies}
-          initialTicker={report.company.ticker}
-          initialRange={report.range}
-        />
+        <SearchForm key={report.company.ticker} companies={companies} initialTicker={report.company.ticker} />
       </header>
       <CompanySection report={report} />
-      {report.range ? (
-        <YearSections report={report} years={yearsInRange(report.range)} initialTab={parseTab(query.tab)} />
-      ) : (
-        <p>No 10-K has been downloaded for this company yet, so there are no years to show.</p>
-      )}
+      <YearSections report={report} initialTab={parseTab(query.tab)} initialCount={initialNumberCount(query.years, report.numberYears.length)} />
     </>
   );
 }
@@ -75,6 +71,8 @@ function Section({ title, source, children }: { title: string; source: string; c
 
 const th = "border border-gray-300 px-2 py-1 text-left font-medium";
 const td = "border border-gray-300 px-2 py-1 align-top";
+// The label column stays put while a wide (up to 10-year) table scrolls sideways.
+const sticky = "sticky left-0 z-[1] bg-white";
 
 function Sup({ notes }: { notes: number[] }) {
   return notes.length > 0 ? <sup className="text-gray-500">{notes.join(",")}</sup> : null;
@@ -96,16 +94,15 @@ function NoteList({ notes }: { notes: Footnotes }) {
 
 function CompanySection({ report }: { report: ReportData }) {
   const { company, filings, selectable, factYears } = report;
-  const notSelectable = filings.map((f) => f.fiscal_year).filter((y) => !selectable.includes(y));
+  const notDownloaded = filings.filter((f) => f.storage_path === null).map((f) => f.fiscal_year);
   return (
     <Section title={`${company.name} (${company.ticker})`} source="Milestone 1 · SEC submissions API → companies, filings">
       <ul className="text-sm">
         <li>CIK {company.cik} · SIC {company.sic_code ?? "unknown"} · sector profile: {company.sector_profile}</li>
         <li>Fiscal year ends: {company.fiscal_year_end ? formatMonthDay(company.fiscal_year_end) : "unknown"}</li>
         <li>
-          Showing fiscal {report.range ? describeYears(yearsInRange(report.range)) : "none"} · slider offers{" "}
-          {describeYears(selectable) || "none"}
-          {notSelectable.length > 0 && <> · listed but not downloaded: {describeYears(notSelectable)}</>}
+          10-Ks downloaded: {describeYears(selectable) || "none"}
+          {notDownloaded.length > 0 && <> · listed but not downloaded: {describeYears(notDownloaded)}</>}
         </li>
         <li>
           XBRL facts stored: {report.totalFacts.toLocaleString("en-US")}
@@ -121,7 +118,10 @@ function CompanySection({ report }: { report: ReportData }) {
   );
 }
 
-function YearSections({ report, years, initialTab }: { report: ReportData; years: number[]; initialTab: ReportTab }) {
+function YearSections({ report, initialTab, initialCount }: { report: ReportData; initialTab: ReportTab; initialCount: number }) {
+  const years = report.numberYears;
+  // A year's age: how many years before the newest one it is (0 = newest). Columns hide by age.
+  const ageOf = (year: number) => years.at(-1)! - year;
   const own = getProfile(report.company.sector_profile);
   const profile = own ?? retailProfile;
   const facts = report.facts.map(toFact);
@@ -132,15 +132,19 @@ function YearSections({ report, years, initialTab }: { report: ReportData; years
   const ratios = buildRatioTable(report.ratios, profile, years, ratioNotes);
   const flags = describeRedFlags(report.redFlags, profile);
   const used = profileTags(profile);
-  const latest = years.at(-1)!;
+  const latest = years.at(-1);
   const latestFacts = report.facts
     .filter((f) => f.fiscal_year === latest)
     .sort((a, b) => a.concept.localeCompare(b.concept) || a.period_end.localeCompare(b.period_end));
-  const inRange = report.filings.filter((f) => years.includes(f.fiscal_year));
-  const passages = inRange.reduce((sum, f) => sum + (f.passages ?? 0), 0);
+  const downloaded = report.filings.filter((f) => f.storage_path !== null);
+  const textYears = report.textYears;
+  const passages = downloaded.filter((f) => textYears.includes(f.fiscal_year)).reduce((sum, f) => sum + (f.passages ?? 0), 0);
 
-  const numbers = (
-    <>
+  const numbers =
+    years.length === 0 ? (
+      <p>No XBRL financial data is stored for this company yet.</p>
+    ) : (
+    <NumbersYears years={years} initialCount={initialCount}>
       {!own && (
         <p className="text-sm">
           No sector profile for &quot;{report.company.sector_profile}&quot;: retail metrics are applied as a crash test.
@@ -152,25 +156,25 @@ function YearSections({ report, years, initialTab }: { report: ReportData; years
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr>
-                <th className={th}>Input</th>
+                <th className={`${th} ${sticky}`}>Input</th>
                 {years.map((y) => (
-                  <th key={y} className={th}>
+                  <YearCell key={y} age={ageOf(y)} header className={th}>
                     FY{y}
-                  </th>
+                  </YearCell>
                 ))}
               </tr>
             </thead>
             <tbody>
               {inputs.map((row) => (
                 <tr key={row.id}>
-                  <td className={td}>
+                  <td className={`${td} ${sticky}`}>
                     {row.label}
                     <Sup notes={row.footnotes} />
                   </td>
                   {row.cells.map((c, i) => (
-                    <td key={years[i]} className={`${td} text-right tabular-nums`} title={c?.tag}>
+                    <YearCell key={years[i]} age={ageOf(years[i]!)} className={`${td} text-right tabular-nums`} title={c?.tag}>
                       {c ? formatMoney(c.value, row.unit) : "—"}
-                    </td>
+                    </YearCell>
                   ))}
                 </tr>
               ))}
@@ -185,26 +189,26 @@ function YearSections({ report, years, initialTab }: { report: ReportData; years
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr>
-                <th className={th}>Metric</th>
+                <th className={`${th} ${sticky}`}>Metric</th>
                 {years.map((y) => (
-                  <th key={y} className={th}>
+                  <YearCell key={y} age={ageOf(y)} header className={th}>
                     FY{y}
-                  </th>
+                  </YearCell>
                 ))}
               </tr>
             </thead>
             <tbody>
               {ratios.map((row) => (
                 <tr key={row.id}>
-                  <td className={td}>
+                  <td className={`${td} ${sticky} min-w-[12rem]`}>
                     {row.label}
                     <div className="text-xs text-gray-500">{row.description}</div>
                   </td>
                   {row.cells.map((c, i) => (
-                    <td key={years[i]} className={`${td} text-right tabular-nums ${c.notApplicable ? "text-gray-500" : ""}`}>
+                    <YearCell key={years[i]} age={ageOf(years[i]!)} className={`${td} text-right tabular-nums ${c.notApplicable ? "text-gray-500" : ""}`}>
                       {c.text}
                       <Sup notes={c.footnotes} />
-                    </td>
+                    </YearCell>
                   ))}
                 </tr>
               ))}
@@ -215,21 +219,22 @@ function YearSections({ report, years, initialTab }: { report: ReportData; years
       </Section>
 
       <Section title="Red flags" source="Milestone 1 · rules in the sector profile → red_flags">
-        {flags.length === 0 ? (
-          <p className="text-sm">No red flags fired in the selected years.</p>
-        ) : (
-          <ul className="flex flex-col gap-2 text-sm">
-            {flags.map((f) => (
-              <li key={`${f.fiscalYear}-${f.rule}`}>
+        <NoneShown ages={flags.map((f) => ageOf(f.fiscalYear))}>
+          <p className="text-sm">No red flags fired in the years shown.</p>
+        </NoneShown>
+        <ul className="flex flex-col gap-2 text-sm empty:hidden">
+          {flags.map((f) => (
+            <ShownForAge key={`${f.fiscalYear}-${f.rule}`} age={ageOf(f.fiscalYear)}>
+              <li>
                 <strong>
                   FY{f.fiscalYear}: {f.label}
                 </strong>{" "}
                 · {f.detail}
                 <div className="text-xs text-gray-500">Rule: {f.threshold}</div>
               </li>
-            ))}
-          </ul>
-        )}
+            </ShownForAge>
+          ))}
+        </ul>
         <p className="text-xs text-gray-500">
           Rules checked: {profile.redFlags.map((r) => r.label).join("; ")}.
         </p>
@@ -249,7 +254,7 @@ function YearSections({ report, years, initialTab }: { report: ReportData; years
               </tr>
             </thead>
             <tbody>
-              {inRange.map((f) => (
+              {downloaded.map((f) => (
                 <tr key={f.id}>
                   <td className={td}>
                     <a className="underline" href={filingDocumentUrl(report.company.cik, f.accession_no, f.primary_document)}>
@@ -312,17 +317,24 @@ function YearSections({ report, years, initialTab }: { report: ReportData; years
           </div>
         </details>
       </Section>
-    </>
-  );
+    </NumbersYears>
+    );
 
-  const text = (
+  const text =
+    textYears.length === 0 ? (
+      <p>No 10-K has been downloaded for this company yet, so there is no filing text to search.</p>
+    ) : (
     <>
+      <TextYears years={textYears} addable={nextPriorYear(report.selectable, textYears)} />
+
       <Section title="Ask the filings" source="Milestone 3 · POST /api/ask: hybrid search → Claude with citations → number check against XBRL">
         <AskPanel
+          // A new set of years starts a fresh Ask: an answer belongs to the years it searched.
+          key={fiscalYearsLabel(textYears)}
           ticker={report.company.ticker}
           companyName={report.company.name}
-          fromYear={years[0]!}
-          toYear={years.at(-1)!}
+          fromYear={textYears[0]!}
+          toYear={textYears.at(-1)!}
           passageCount={passages}
         />
       </Section>

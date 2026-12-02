@@ -6,8 +6,6 @@
 export interface CompanyOption {
   ticker: string;
   name: string;
-  /** Downloaded 10-K years the slider may offer (latest unbroken run). */
-  years: number[];
 }
 
 /**

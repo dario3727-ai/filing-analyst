@@ -27,7 +27,7 @@ Ratios still matter here, as the supporting layer:
 
 - **Sector:** retail only, chosen on purpose. Retailers report similar metrics (revenue, cost of goods sold, inventory), so ratios and red flags behave consistently.
 - **Companies:** Walmart, Target, Costco, Kroger, Gap and Five Below, plus Adobe (software) used only as a crash test.
-- **Filings:** 10-Ks only, for a window of fiscal years chosen at ingestion (for example 2023–2025 while developing, longer for the demo). All XBRL financial data is stored for every year, and users pick a year range within what's loaded.
+- **Filings:** 10-Ks only, for a window of fiscal years chosen at ingestion (for example 2023–2025 while developing, longer for the demo). All XBRL financial data is stored for every year. The numbers show the latest 3 years (up to 10 on request); the text features cover the latest 2 downloaded 10-Ks, and earlier downloaded years can be added.
 - **Out of scope for v1:** 10-Qs and 8-Ks, banks and insurers, loading companies on demand, user accounts.
 
 The code is built so new sectors can be added later through sector profiles (see [CLAUDE.md](CLAUDE.md)), without rewriting the ratio engine.
