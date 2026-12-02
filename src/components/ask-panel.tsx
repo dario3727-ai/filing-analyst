@@ -5,7 +5,7 @@
  * the answer with a book button after each cited part, and a panel on the
  * right showing the whole 10-K section a citation comes from, scrolled to
  * and highlighting the cited passage (decisions 2026-11-24).
- * Talks only to our own routes: POST /api/ask and GET /api/section.
+ * Talks only to our own routes: POST /api/ask, GET /api/section and GET /api/filing.
  */
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
 import type { AskResponse, AskSource } from "@/lib/qa/ask";
@@ -190,10 +190,10 @@ export function AskPanel({ ticker, companyName, fromYear, toYear, passageCount }
     setPanelWidth((w) => clampPanelWidth(w + step, window.innerWidth));
   }
 
-  // Bring the cited passage into view whenever the highlight or section changes.
+  // Bring the cited passage into view whenever the highlight or section changes, or the section view comes back.
   useEffect(() => {
     if (panelOpen && section && highlightRef.current) highlightRef.current.scrollIntoView({ block: "center" });
-  }, [panelOpen, section, activeSource]);
+  }, [panelOpen, section, activeSource, viewerOpen]);
 
   const sourceByN = new Map(result?.sources.map((s) => [s.n, s]) ?? []);
   const unverified = result?.numbers.figures.filter((f) => f.status === "unverified") ?? [];
@@ -350,16 +350,21 @@ export function AskPanel({ ticker, companyName, fromYear, toYear, passageCount }
               ×
             </button>
           </div>
-          {viewerOpen && section && !isXbrl(activeSource) ? (
-            // Keyed by passage so a new citation reloads the frame and re-highlights.
+          {/* The body: the full 10-K (once loaded) fills it, and the section view sits on top until the 10-K is asked for. */}
+          <div className="relative flex min-h-0 flex-1 flex-col">
+          {section && !isXbrl(activeSource) && (
+            // Mounted as soon as a 10-K source opens, hidden until asked for, so the full filing opens
+            // instantly. Keyed by filing: another citation from the same 10-K only moves the highlight.
             <FilingViewer
-              key={activeSource.passageId}
-              passageId={activeSource.passageId}
+              key={section.filing.id}
+              filingId={section.filing.id}
               passageText={activeSource.citedText}
               title={`${section.company.name} FY${section.filing.fiscalYear} ${section.filing.form}, full filing`}
+              visible={viewerOpen}
             />
-          ) : (
-          <div className="flex-1 overflow-y-auto p-3 text-sm leading-6">
+          )}
+          {!(viewerOpen && section && !isXbrl(activeSource)) && (
+          <div className="absolute inset-0 overflow-y-auto bg-white p-3 text-sm leading-6">
             {isXbrl(activeSource) && (
               <div className="rounded bg-yellow-100 p-2 outline outline-yellow-300">
                 <p className="whitespace-pre-wrap">{activeSource.citedText}</p>
@@ -390,6 +395,7 @@ export function AskPanel({ ticker, companyName, fromYear, toYear, passageCount }
             })}
           </div>
           )}
+          </div>
         </aside>
       )}
     </div>

@@ -1,10 +1,11 @@
 /**
- * GET /api/filing?passage=123
- * The original 10-K a cited passage comes from, as stored in the private
+ * GET /api/filing?filing=45
+ * The original 10-K of a filing (the one a cited passage comes from), as stored in the private
  * raw-filings bucket, for the full-filing viewer (decisions 2026-11-30).
  * Server only: reading the bucket needs the secret key. The HTML is outside
  * content, so the response's Content-Security-Policy allows no scripts and
- * only this site may frame it.
+ * only this site may frame it. Keyed by filing, not passage, so the browser
+ * keeps one copy per 10-K for every citation from it (decisions 2026-12-02).
  */
 import { createClient } from "@supabase/supabase-js";
 import { decodeFiling } from "@/lib/filings/blocks";
@@ -18,8 +19,8 @@ function text(status: number, message: string): Response {
 }
 
 export async function GET(request: Request): Promise<Response> {
-  const passageId = parsePassageId(new URL(request.url).searchParams.get("passage"));
-  if (passageId === undefined) return text(400, "passage must be a passage id.");
+  const filingId = parsePassageId(new URL(request.url).searchParams.get("filing"));
+  if (filingId === undefined) return text(400, "filing must be a filing id.");
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const secret = process.env.SUPABASE_SECRET_KEY;
@@ -27,16 +28,13 @@ export async function GET(request: Request): Promise<Response> {
   const db = createClient(url, secret, { auth: { persistSession: false } });
 
   try {
-    const { data: chunk, error } = await db.from("chunks").select("filing_id").eq("id", passageId).maybeSingle();
-    if (error) throw new Error(error.message);
-    if (!chunk) return text(404, "No such passage. It may have been replaced when the filing was re-parsed.");
-
     const { data: filing, error: filingError } = await db
       .from("filings")
       .select("storage_path, accession_no, companies(cik)")
-      .eq("id", (chunk as { filing_id: number }).filing_id)
-      .single();
+      .eq("id", filingId)
+      .maybeSingle();
     if (filingError) throw new Error(filingError.message);
+    if (!filing) return text(404, "No such filing.");
     // Untyped supabase-js row; the select above names these columns.
     const f = filing as unknown as { storage_path: string | null; accession_no: string; companies: { cik: string } };
     if (!f.storage_path) return text(404, "This filing hasn't been downloaded.");
@@ -50,8 +48,8 @@ export async function GET(request: Request): Promise<Response> {
         "Content-Type": "text/html; charset=utf-8",
         "Content-Security-Policy": FILING_CSP,
         "X-Content-Type-Options": "nosniff",
-        // A filed 10-K never changes: let the browser keep it for a day.
-        "Cache-Control": "private, max-age=86400",
+        // A filed 10-K never changes: let the browser keep it for a week without asking again.
+        "Cache-Control": "private, max-age=604800, immutable",
       },
     });
   } catch (error) {

@@ -20,14 +20,15 @@ export interface SectionPassage {
 
 export interface SectionView {
   company: { name: string; ticker: string };
-  filing: { fiscalYear: number; form: string; periodEnd: string; filedAt: string; secUrl: string };
+  /** `id` is the filings row, used for the full-10-K link (one per filing, so the browser keeps one copy). */
+  filing: { id: number; fiscalYear: number; form: string; periodEnd: string; filedAt: string; secUrl: string };
   section: { item: string; title: string; pageStart: number; pageEnd: number };
   passages: SectionPassage[];
 }
 
 export interface SectionRows {
   section: { item: string; title: string; page_start: number; page_end: number };
-  filing: { fiscal_year: number; form: string; period_end: string; filed_at: string; accession_no: string; primary_document: string };
+  filing: { id: number | string; fiscal_year: number; form: string; period_end: string; filed_at: string; accession_no: string; primary_document: string };
   company: { cik: string; name: string; ticker: string };
   chunks: { id: number | string; chunk_index: number; kind: string; heading: string | null; page_start: number; page_end: number; content: string }[];
 }
@@ -36,6 +37,7 @@ export function toSectionView(rows: SectionRows): SectionView {
   return {
     company: { name: rows.company.name, ticker: rows.company.ticker },
     filing: {
+      id: Number(rows.filing.id),
       fiscalYear: rows.filing.fiscal_year,
       form: rows.filing.form,
       periodEnd: rows.filing.period_end,
@@ -62,7 +64,7 @@ export function toSectionView(rows: SectionRows): SectionView {
   };
 }
 
-/** "123" → 123; anything that isn't a positive whole number → undefined. */
+/** "123" → 123; anything that isn't a positive whole number → undefined. Used for passage and filing ids. */
 export function parsePassageId(value: string | null): number | undefined {
   if (value === null || !/^\d{1,12}$/.test(value)) return undefined;
   const n = Number(value);
@@ -83,7 +85,7 @@ export async function loadSection(db: SupabaseClient, passageId: number): Promis
     db
       .from("sections")
       .select(
-        "item, title, page_start, page_end, filings(fiscal_year, form, period_end, filed_at, accession_no, primary_document, companies(cik, name, ticker))",
+        "item, title, page_start, page_end, filings(id, fiscal_year, form, period_end, filed_at, accession_no, primary_document, companies(cik, name, ticker))",
       )
       .eq("id", sectionId)
       .single(),

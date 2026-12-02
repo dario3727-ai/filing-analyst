@@ -6,6 +6,7 @@ describe("toSectionView", () => {
     const view = toSectionView({
       section: { item: "7", title: "MANAGEMENT'S DISCUSSION", page_start: 33, page_end: 46 },
       filing: {
+        id: "45",
         fiscal_year: 2025,
         form: "10-K",
         period_end: "2026-01-31",
@@ -19,6 +20,7 @@ describe("toSectionView", () => {
         { id: "11", chunk_index: 0, kind: "text", heading: null, page_start: 33, page_end: 33, content: "Overview text." },
       ],
     });
+    expect(view.filing.id).toBe(45);
     expect(view.filing.secUrl).toBe("https://www.sec.gov/Archives/edgar/data/104169/000010416926000010/wmt-20260131.htm");
     expect(view.section).toEqual({ item: "7", title: "MANAGEMENT'S DISCUSSION", pageStart: 33, pageEnd: 46 });
     expect(view.passages.map((p) => [p.id, p.kind])).toEqual([

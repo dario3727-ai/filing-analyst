@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { FILING_CSP, prepareFilingHtml, secFolderUrl } from "./filing-html.ts";
+import { FILING_CSP, filingViewUrl, prepareFilingHtml, secFolderUrl } from "./filing-html.ts";
+
+describe("filingViewUrl", () => {
+  it("gives one link per filing and rejects bad ids", () => {
+    expect(filingViewUrl(45)).toBe("/api/filing?filing=45");
+    expect(() => filingViewUrl(0)).toThrow();
+    expect(() => filingViewUrl(1.5)).toThrow();
+  });
+});
 
 describe("secFolderUrl", () => {
   it("builds the filing's SEC folder and rejects bad input", () => {

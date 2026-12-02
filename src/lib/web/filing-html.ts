@@ -5,6 +5,16 @@
  * blocked by the route's Content-Security-Policy, not here.
  */
 
+/**
+ * The in-app link to a filing's original 10-K. One link per filing, never per
+ * passage, so the browser's saved copy is reused for every citation from that
+ * filing; everything that loads the 10-K must build its link here.
+ */
+export function filingViewUrl(filingId: number): string {
+  if (!Number.isSafeInteger(filingId) || filingId <= 0) throw new Error("Invalid filing id");
+  return `/api/filing?filing=${filingId}`;
+}
+
 /** The SEC folder for a filing: https://www.sec.gov/Archives/edgar/data/<cik>/<accession without dashes>/ */
 export function secFolderUrl(cik: string, accessionNo: string): string {
   if (!/^\d{1,10}$/.test(cik) || !/^\d{10}-\d{2}-\d{6}$/.test(accessionNo)) throw new Error("Invalid CIK or accession number");
