@@ -29,6 +29,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import type { AskSource } from "@/lib/qa/ask";
 import { isXbrl, sourceLabel } from "@/lib/web/citation";
@@ -112,6 +113,8 @@ function OpenBookIcon() {
   );
 }
 
+const subscribeToNothing = () => () => {};
+
 /** The panel's width on wider screens: the dragged width, kept between 320px and leaving the page 360px. */
 const PANEL_WIDTH_CSS = "max(320px,min(var(--panel-w),calc(100vw - 360px)))";
 
@@ -122,6 +125,8 @@ export function FilingPanelProvider({ children }: { children: ReactNode }) {
   const [note, setNote] = useState<string | null>(null);
   const [doc, setDoc] = useState<Doc | null>(null);
   const [choices, setChoices] = useState<FilingChoices | null>(null);
+  // False on the server and during hydration, true once running in the browser.
+  const hydrated = useSyncExternalStore(subscribeToNothing, () => true, () => false);
   // The company page being viewed, read from the address (/company/TGT) so it's known at once, even
   // before the page's data loads; used for "open its latest 10-K".
   const pathname = usePathname();
@@ -257,6 +262,13 @@ export function FilingPanelProvider({ children }: { children: ReactNode }) {
     };
   }, [open, panelWidth]);
 
+  // The page slides over in step with the panel, except while dragging (it would lag behind the handle)
+  // or when the reader prefers less motion.
+  useEffect(() => {
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.body.style.transition = resizing || reduce ? "" : "padding-right 200ms ease-out";
+  }, [resizing]);
+
   // Remember the width once a drag ends.
   useEffect(() => {
     if (resizing) return;
@@ -296,9 +308,12 @@ export function FilingPanelProvider({ children }: { children: ReactNode }) {
   );
 
   const xbrl = citation !== null && isXbrl(citation);
-  const waitingForSource = citation !== null && !xbrl && !section;
-  const covered = xbrl || waitingForSource || note !== null || !doc;
   const picker = doc && choices?.ticker === doc.ticker && choices.filings.length > 0 ? choices : null;
+  // While a citation's details load, the 10-K is covered (so a different filing never shows under the new
+  // header) unless it's already the right one: then it stays in view and scrolls to the passage.
+  const likelyFilingId = citation && picker ? picker.filings.find((f) => f.fiscalYear === citation.fiscalYear)?.id : undefined;
+  const waitingForSource = citation !== null && !xbrl && !section && likelyFilingId !== doc?.filingId;
+  const covered = xbrl || waitingForSource || note !== null || !doc;
   const openChoice = picker?.filings.find((f) => f.id === doc?.filingId);
   const title = citation
     ? `Source ${citation.n}: ${xbrl ? sourceLabel(citation) : section ? `${section.company.name} FY${section.filing.fiscalYear} ${section.filing.form}` : sourceLabel(citation)}`
@@ -323,20 +338,21 @@ export function FilingPanelProvider({ children }: { children: ReactNode }) {
         // see this browser's saved width, so a width-based style on first render wouldn't match.
         style={open ? { ...panelStyle, right: `calc(${PANEL_WIDTH_CSS} + 16px)` } : undefined}
         // Phones: the open panel is full width, so its × closes it and this button steps aside.
-        className={`fixed top-4 right-4 z-40 h-11 w-11 items-center justify-center rounded-full border border-gray-300 bg-white text-black shadow-md hover:border-gray-500 ${open ? "hidden sm:flex" : "flex"}`}
+        className={`fixed top-4 right-4 z-40 h-11 w-11 transition-[right] duration-200 ease-out motion-reduce:transition-none items-center justify-center rounded-full border border-gray-300 bg-white text-black shadow-md hover:border-gray-500 ${open ? "hidden sm:flex" : "flex"}`}
       >
         {open ? <OpenBookIcon /> : <ClosedBookIcon />}
       </button>
 
-      {/* Rendered once anything has been opened, then kept: closing slides it away so the 10-K stays loaded. */}
-      {(open || doc || citation) && (
+      {/* Rendered once the page is running in the browser, closed, so opening can slide it in; closing slides
+          it away and the 10-K stays loaded. Not on the server: it can't know this browser's saved width. */}
+      {hydrated && (
         <aside
           id="filing-panel"
           aria-label="10-K panel"
           inert={!open}
           style={panelStyle}
           // Phones: full width. Wider: the dragged width. While dragging, the 10-K frame ignores the pointer so it can't swallow the drag.
-          className={`fixed inset-y-0 right-0 z-30 flex w-full flex-col border-l border-gray-300 bg-white transition-transform duration-200 sm:w-[max(320px,min(var(--panel-w),calc(100vw-360px)))] ${open ? "translate-x-0 shadow-lg" : "translate-x-full"} ${resizing ? "select-none [&_iframe]:pointer-events-none" : ""}`}
+          className={`fixed inset-y-0 right-0 z-30 flex w-full flex-col border-l border-gray-300 bg-white transition-transform duration-200 ease-out motion-reduce:transition-none sm:w-[max(320px,min(var(--panel-w),calc(100vw-360px)))] ${open ? "translate-x-0 shadow-lg" : "translate-x-full"} ${resizing ? "select-none [&_iframe]:pointer-events-none" : ""}`}
         >
           <div
             role="separator"

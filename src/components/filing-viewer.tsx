@@ -9,6 +9,9 @@
  * pinpointed (some table rows, passages across a page break) it says so.
  *
  * - Another citation from the same filing just moves the highlight; no reload.
+ *   While the 10-K is showing, it scrolls there quickly (scroll-motion.ts)
+ *   instead of jumping, so the reader sees where the citation took them. The
+ *   first placement after loading, and a remembered spot, are instant.
  * - `initialScroll` puts a 10-K back where it was last read; scrolling is
  *   reported (`onScroll`, at most every 300 ms) so the panel can remember it.
  * - While covered (an XBRL source, a loading note) it stays loaded and laid
@@ -19,6 +22,7 @@
 import { useEffect, useRef, useState } from "react";
 import { filingViewUrl } from "@/lib/web/filing-html";
 import { locate, snippetFor } from "@/lib/web/find-in-text";
+import { scrollDuration, scrollPositionAt } from "@/lib/web/scroll-motion";
 
 interface Props {
   filingId: number;
@@ -60,12 +64,38 @@ function clearHighlights(doc: Document) {
   }
 }
 
-/** Scrolls only inside the filing's frame (scrollIntoView could also move the page around the panel). */
-function centerInFrame(mark: HTMLElement) {
-  const win = mark.ownerDocument.defaultView;
-  if (!win) return;
-  win.scrollTo({ top: Math.max(0, mark.getBoundingClientRect().top + win.scrollY - win.innerHeight / 2) });
+/** The frame scroll position that centers the highlight (scrolling only inside the frame, never the page). */
+function centeredTop(mark: HTMLElement, win: Window): number {
+  return Math.max(0, mark.getBoundingClientRect().top + win.scrollY - win.innerHeight / 2);
 }
+
+/**
+ * Animates the frame's scroll to `to`, frame by frame. Returns a function that stops it. Stops on its own
+ * if the reader scrolls with the wheel or a finger, so it never fights them.
+ */
+function animateScroll(win: Window, to: number): () => void {
+  const from = win.scrollY;
+  const duration = scrollDuration(to - from);
+  const started = performance.now();
+  let frameId = 0;
+  const stop = () => {
+    cancelAnimationFrame(frameId);
+    win.removeEventListener("wheel", stop);
+    win.removeEventListener("touchstart", stop);
+  };
+  const step = (now: number) => {
+    const elapsed = now - started;
+    win.scrollTo({ top: scrollPositionAt(from, to, elapsed, duration) });
+    if (elapsed < duration) frameId = requestAnimationFrame(step);
+    else stop();
+  };
+  win.addEventListener("wheel", stop, { passive: true });
+  win.addEventListener("touchstart", stop, { passive: true });
+  frameId = requestAnimationFrame(step);
+  return stop;
+}
+
+const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Wraps the matched text in <mark>s (one per text node it spans) and returns the first. */
 function highlight(doc: Document, passageText: string): HTMLElement | null {
@@ -105,8 +135,20 @@ export function FilingViewer({ filingId, passageText, initialScroll, title, visi
   const frame = useRef<HTMLIFrameElement | null>(null);
   // Read once: this component is keyed by filing, so it's the spot for this 10-K's first load.
   const pendingScroll = useRef(initialScroll);
+  // Whether the 10-K has been placed once since loading (later citations animate), and if it's on screen.
+  const placedRef = useRef(false);
+  const visibleRef = useRef(visible);
+  const stopAnimation = useRef<(() => void) | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [status, setStatus] = useState<Status>("loading");
+
+  // Kept in a ref so a change of cover alone doesn't re-run the highlight (declared first: effects run in order).
+  useEffect(() => {
+    visibleRef.current = visible;
+  }, [visible]);
+
+  // Stop any scroll animation when this 10-K goes away.
+  useEffect(() => () => stopAnimation.current?.(), []);
 
   // Once the filing is in, and whenever the cited passage changes, (re)place the highlight and scroll.
   useEffect(() => {
@@ -123,8 +165,17 @@ export function FilingViewer({ filingId, passageText, initialScroll, title, visi
       }
       const restore = pendingScroll.current;
       pendingScroll.current = null;
-      if (restore !== null) doc.defaultView?.scrollTo({ top: restore });
-      else if (mark) centerInFrame(mark);
+      const win = doc.defaultView;
+      stopAnimation.current?.();
+      stopAnimation.current = null;
+      if (win && restore !== null) win.scrollTo({ top: restore });
+      else if (win && mark) {
+        const to = centeredTop(mark, win);
+        // Quick scroll when the reader is looking at this 10-K already; otherwise just be there.
+        if (placedRef.current && visibleRef.current && !prefersReducedMotion()) stopAnimation.current = animateScroll(win, to);
+        else win.scrollTo({ top: to });
+      }
+      placedRef.current = true;
       next = !passageText ? "plain" : mark ? "found" : "not_found";
     }
     // The frame's document is outside React: the result is only known after changing it here, so it's
