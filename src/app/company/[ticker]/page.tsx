@@ -344,7 +344,13 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
         title="What changed"
         source="Milestone 5 · Risk Factors compared year over year: code finds the changes → risk_changes; Claude (Haiku, Batch API) summarizes and rates them"
       >
-        <RiskChanges rows={report.riskChanges} />
+        <RiskChanges
+          rows={report.riskChanges}
+          filings={{
+            ticker: report.company.ticker,
+            idByYear: Object.fromEntries(report.filings.filter((f) => f.storage_path !== null).map((f) => [f.fiscal_year, Number(f.id)])),
+          }}
+        />
       </Section>
     </>
   );

@@ -53,6 +53,10 @@ interface FilingPanelApi {
   activeCitation: AskSource | null;
   showCitation(source: AskSource): void;
   openFiling(filingId: number, ticker: string): void;
+  /** Opens a 10-K at a passage that isn't an Ask citation (a risk factor), highlighted. */
+  openPassage(filingId: number, ticker: string, passageText: string): void;
+  /** The passage highlighted when the panel was opened with `openPassage`, else null. */
+  activePassage: string | null;
 }
 
 const PanelContext = createContext<FilingPanelApi | null>(null);
@@ -159,17 +163,22 @@ export function FilingPanelProvider({ children }: { children: ReactNode }) {
     };
   }, [docTicker]);
 
-  const openFiling = useCallback((filingId: number, ticker: string) => {
+  // Opens a 10-K, with a passage highlighted or (null) at the spot it was last read.
+  const showFiling = useCallback((filingId: number, ticker: string, passageText: string | null) => {
     requestedRef.current = null;
     setCitation(null);
     setSection(null);
     setNote(null);
     setOpen(true);
     setDoc((d) =>
-      d?.filingId === filingId ? { ...d, passageText: null } : { filingId, ticker, passageText: null, initialScroll: scrollFor(readMemory(), filingId) },
+      d?.filingId === filingId
+        ? { ...d, passageText }
+        : { filingId, ticker, passageText, initialScroll: passageText ? null : scrollFor(readMemory(), filingId) },
     );
-    writeMemory((m) => withOpen(m, filingId, ticker, null));
+    writeMemory((m) => withOpen(m, filingId, ticker, passageText));
   }, []);
+  const openFiling = useCallback((filingId: number, ticker: string) => showFiling(filingId, ticker, null), [showFiling]);
+  const openPassage = useCallback((filingId: number, ticker: string, passageText: string) => showFiling(filingId, ticker, passageText), [showFiling]);
 
   const showCitation = useCallback(
     (source: AskSource) => {
@@ -303,8 +312,15 @@ export function FilingPanelProvider({ children }: { children: ReactNode }) {
   }
 
   const api = useMemo<FilingPanelApi>(
-    () => ({ isOpen: open, activeCitation: citation, showCitation, openFiling }),
-    [open, citation, showCitation, openFiling],
+    () => ({
+      isOpen: open,
+      activeCitation: citation,
+      showCitation,
+      openFiling,
+      openPassage,
+      activePassage: citation ? null : (doc?.passageText ?? null),
+    }),
+    [open, citation, showCitation, openFiling, openPassage, doc?.passageText],
   );
 
   const xbrl = citation !== null && isXbrl(citation);
@@ -444,6 +460,33 @@ export function OpenFilingButton({ filingId, ticker, children }: { filingId: num
   return (
     <button type="button" className="text-left underline" onClick={() => openFiling(filingId, ticker)}>
       {children}
+    </button>
+  );
+}
+
+/** The small book drawn on citation and risk-factor buttons. */
+export function SmallBookIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+      <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14z" />
+      <path d="M6.5 17A2.5 2.5 0 0 0 4 19.5 2.5 2.5 0 0 0 6.5 22H20v-5" />
+    </svg>
+  );
+}
+
+/** A book button that opens a 10-K at a passage, highlighted (used for each risk factor in What changed). */
+export function OpenPassageButton({ filingId, ticker, passageText, label }: { filingId: number; ticker: string; passageText: string; label: string }) {
+  const { openPassage, isOpen, activePassage } = useFilingPanel();
+  const active = isOpen && activePassage === passageText;
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      onClick={() => openPassage(filingId, ticker, passageText)}
+      className={`mr-1 inline-flex items-center rounded border px-1 py-0.5 align-middle ${active ? "border-black bg-black text-white" : "border-gray-300 text-gray-700 hover:border-gray-500"}`}
+    >
+      <SmallBookIcon />
     </button>
   );
 }

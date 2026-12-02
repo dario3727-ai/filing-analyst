@@ -2,6 +2,7 @@
  * Arranges risk_changes rows for the What changed screen. Pure.
  * Per year pair: new risks, then removed, then reworded, most material
  * first (then most words changed); unchanged risks only counted.
+ * Each risk also says which 10-K to open it in (decisions 2026-12-02).
  */
 import { edits, type DiffOp, type Edit } from "../risks/diff.ts";
 
@@ -38,6 +39,18 @@ export interface RiskItem {
   edits: Edit[];
   /** Added or removed: the risk's full text. */
   text: string | null;
+  /**
+   * Where to read it in the original 10-K: new and reworded risks in the newer year's 10-K (the current
+   * wording), removed ones in the older year's (the last place they appear). `passageText` is the title
+   * and text, for finding and highlighting it.
+   */
+  source: { fiscalYear: number; passageText: string } | null;
+}
+
+function sourceOf(r: RiskChangeRecord): RiskItem["source"] {
+  const [year, title, text] = r.kind === "removed" ? [r.from_year, r.old_title, r.old_text] : [r.to_year, r.new_title, r.new_text];
+  const passageText = [title, text].filter((part): part is string => !!part && part.trim() !== "").join("\n\n");
+  return passageText === "" ? null : { fiscalYear: year, passageText };
 }
 
 export interface RiskPairView {
@@ -74,6 +87,7 @@ export function buildRiskView(rows: readonly RiskChangeRecord[]): RiskPairView[]
             numbersOnly: r.numbers_only,
             edits: r.kind === "modified" ? edits(r.diff) : [],
             text: r.kind === "added" ? r.new_text : r.kind === "removed" ? r.old_text : null,
+            source: sourceOf(r),
           }),
         )
         .sort(

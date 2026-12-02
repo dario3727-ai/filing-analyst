@@ -125,8 +125,8 @@ function highlight(doc: Document, passageText: string): HTMLElement | null {
 
 const MESSAGE: Record<Status, string | null> = {
   loading: "Loading the full 10-K (a few MB)…",
-  found: "The cited passage is highlighted in yellow.",
-  not_found: "Couldn't pinpoint the cited passage in the original layout.",
+  found: "The passage is highlighted in yellow.",
+  not_found: "Couldn't pinpoint the passage in the original layout.",
   plain: null,
   error: "Couldn't load the filing.",
 };

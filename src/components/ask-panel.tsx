@@ -11,7 +11,7 @@ import { useState } from "react";
 import type { AskResponse } from "@/lib/qa/ask";
 import { sourceLabel } from "@/lib/web/citation";
 import { splitBold } from "@/lib/web/inline";
-import { useFilingPanel } from "./filing-panel";
+import { SmallBookIcon as BookIcon, useFilingPanel } from "./filing-panel";
 
 interface Props {
   ticker: string;
@@ -28,15 +28,6 @@ const STATUS_NOTE: Record<AskResponse["status"], string | null> = {
   declined: "This question was declined. Try rephrasing it.",
   truncated: "The answer was cut off before it finished.",
 };
-
-function BookIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-      <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14z" />
-      <path d="M6.5 17A2.5 2.5 0 0 0 4 19.5 2.5 2.5 0 0 0 6.5 22H20v-5" />
-    </svg>
-  );
-}
 
 function Rich({ text }: { text: string }) {
   return (

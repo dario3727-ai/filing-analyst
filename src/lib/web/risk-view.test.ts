@@ -47,4 +47,11 @@ describe("buildRiskView", () => {
     expect(view[0]!.items[2]!.edits).toEqual([{ before: "could require", after: "have required" }]);
     expect(view[1]).toMatchObject({ items: [], unchanged: 1 });
   });
+
+  it("says which 10-K to read each risk in: the newer year for new and reworded, the older for removed", () => {
+    const [added, removed, modified] = view[0]!.items;
+    expect(added!.source).toEqual({ fiscalYear: 2025, passageText: "AI agents\n\nShoppers use AI." });
+    expect(removed!.source).toEqual({ fiscalYear: 2024, passageText: "COVID-19\n\nStores closed." });
+    expect(modified!.source?.fiscalYear).toBe(2025);
+  });
 });
