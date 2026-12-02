@@ -9,12 +9,11 @@
  * table rows, passages across a page break) it says so and shows the filing
  * from the top.
  *
- * Instant opening (decisions 2026-12-02): the panel mounts this, hidden, as
- * soon as a 10-K source opens, so the filing is already loaded when "View in
- * the full 10-K" is pressed, and it stays loaded while hidden. Hidden means
- * covered by the section view at full size, not display:none or invisible:
- * browsers skip laying out hidden frames, and laying out a long filing is
- * what took over a second when it was shown. Another
+ * The panel's only view of a 10-K source (decisions 2026-12-02). Another
+ * citation from the same filing just moves the highlight; no reload. While
+ * an XBRL source shows, this stays loaded but covered (not display:none or
+ * invisible: browsers skip laying out hidden frames, and laying out a long
+ * filing took over a second when it reappeared). Another
  * citation from the same filing just moves the highlight; no reload.
  */
 import { useEffect, useRef, useState } from "react";
@@ -26,7 +25,7 @@ interface Props {
   /** The cited passage's text, used to find it in the filing. */
   passageText: string;
   title: string;
-  /** False while the panel shows the parsed section; the filing keeps loading in the background. */
+  /** False while covered by an XBRL source; the filing stays loaded underneath. */
   visible: boolean;
 }
 

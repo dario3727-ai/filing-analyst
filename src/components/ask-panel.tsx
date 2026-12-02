@@ -3,8 +3,8 @@
 /**
  * Ask the filings: a question box for the company and years on the page,
  * the answer with a book button after each cited part, and a panel on the
- * right showing the whole 10-K section a citation comes from, scrolled to
- * and highlighting the cited passage (decisions 2026-11-24).
+ * right showing the original 10-K a citation comes from, scrolled to and
+ * highlighting the cited passage (decisions 2026-11-24, 2026-12-02).
  * Talks only to our own routes: POST /api/ask, GET /api/section and GET /api/filing.
  */
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
@@ -71,14 +71,17 @@ export function AskPanel({ ticker, companyName, fromYear, toYear, passageCount }
   const [result, setResult] = useState<AskResponse | null>(null);
   const [asked, setAsked] = useState("");
 
-  // Side panel: which source is open, the section it belongs to, and whether the panel is showing.
+  // Side panel: which source is open, the section it belongs to (for the header and the filing id),
+  // and whether the panel is showing.
   const [activeSource, setActiveSource] = useState<AskSource | null>(null);
   const [section, setSection] = useState<SectionView | null>(null);
   const [sectionError, setSectionError] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
-  // The side panel shows the original 10-K instead of the parsed section.
-  const [viewerOpen, setViewerOpen] = useState(false);
-  const highlightRef = useRef<HTMLDivElement | null>(null);
+  // The 10-K in the panel. Kept while the next source's section loads, so a citation from the same
+  // filing only moves the highlight instead of reloading the frame.
+  const [doc, setDoc] = useState<{ filingId: number; title: string; passageText: string } | null>(null);
+  // The passage asked for last: a slower answer for an earlier click is ignored.
+  const requestedRef = useRef<number | null>(null);
   // Panel width on wider screens, dragged by its left edge and remembered in this browser.
   const [panelWidth, setPanelWidth] = useState(() => {
     if (typeof window === "undefined") return DEFAULT_PANEL_WIDTH;
@@ -100,7 +103,6 @@ export function AskPanel({ ticker, companyName, fromYear, toYear, passageCount }
     setResult(null);
     setPanelOpen(false);
     setActiveSource(null);
-    setViewerOpen(false);
     try {
       const res = await fetch("/api/ask", {
         method: "POST",
@@ -127,15 +129,27 @@ export function AskPanel({ ticker, companyName, fromYear, toYear, passageCount }
     // A reported XBRL figure is shown as is; nothing to fetch.
     if (isXbrl(source)) return;
     // Same section already loaded: just move the highlight.
-    if (section?.passages.some((p) => p.id === source.passageId)) return;
+    if (section?.passages.some((p) => p.id === source.passageId)) {
+      setDoc((d) => (d ? { ...d, passageText: source.citedText } : d));
+      return;
+    }
     setSection(null);
+    requestedRef.current = source.passageId;
     try {
       const res = await fetch(`/api/section?passage=${source.passageId}`);
       const body = (await res.json()) as SectionView | { error: string };
+      if (requestedRef.current !== source.passageId) return;
       if (!res.ok || "error" in body) setSectionError("error" in body ? body.error : `Request failed (${res.status}).`);
-      else setSection(body);
+      else {
+        setSection(body);
+        setDoc({
+          filingId: body.filing.id,
+          title: `${body.company.name} FY${body.filing.fiscalYear} ${body.filing.form}, full filing`,
+          passageText: source.citedText,
+        });
+      }
     } catch {
-      setSectionError("Couldn't load this section.");
+      if (requestedRef.current === source.passageId) setSectionError("Couldn't load this source.");
     }
   }
 
@@ -189,11 +203,6 @@ export function AskPanel({ ticker, companyName, fromYear, toYear, passageCount }
     e.preventDefault();
     setPanelWidth((w) => clampPanelWidth(w + step, window.innerWidth));
   }
-
-  // Bring the cited passage into view whenever the highlight or section changes, or the section view comes back.
-  useEffect(() => {
-    if (panelOpen && section && highlightRef.current) highlightRef.current.scrollIntoView({ block: "center" });
-  }, [panelOpen, section, activeSource, viewerOpen]);
 
   const sourceByN = new Map(result?.sources.map((s) => [s.n, s]) ?? []);
   const unverified = result?.numbers.figures.filter((f) => f.status === "unverified") ?? [];
@@ -331,70 +340,39 @@ export function AskPanel({ ticker, companyName, fromYear, toYear, passageCount }
                 Source {activeSource.n}: {isXbrl(activeSource) ? sourceLabel(activeSource) : section ? `${section.company.name} FY${section.filing.fiscalYear} ${section.filing.form}` : sourceLabel(activeSource)}
               </p>
               {section && !isXbrl(activeSource) && (
-                <>
-                  <p>
-                    Item {section.section.item}: {section.section.title} (pp. {section.section.pageStart}–{section.section.pageEnd})
-                  </p>
-                  <p className="mt-1 flex flex-wrap gap-x-3">
-                    <button type="button" onClick={() => setViewerOpen((open) => !open)} className="underline">
-                      {viewerOpen ? "Back to the section" : "View in the full 10-K"}
-                    </button>
-                    <a href={section.filing.secUrl} target="_blank" rel="noopener noreferrer" className="underline">
-                      Open the filing on sec.gov
-                    </a>
-                  </p>
-                </>
+                <p>
+                  Item {section.section.item}: {section.section.title} (pp. {section.section.pageStart}–{section.section.pageEnd})
+                </p>
               )}
             </div>
             <button type="button" onClick={() => setPanelOpen(false)} aria-label="Close the source panel" className="px-2 text-lg leading-none">
               ×
             </button>
           </div>
-          {/* The body: the full 10-K (once loaded) fills it, and the section view sits on top until the 10-K is asked for. */}
+          {/* The body: the 10-K fills it; an XBRL figure, a loading note or an error sits on top. */}
           <div className="relative flex min-h-0 flex-1 flex-col">
-          {section && !isXbrl(activeSource) && (
-            // Mounted as soon as a 10-K source opens, hidden until asked for, so the full filing opens
-            // instantly. Keyed by filing: another citation from the same 10-K only moves the highlight.
-            <FilingViewer
-              key={section.filing.id}
-              filingId={section.filing.id}
-              passageText={activeSource.citedText}
-              title={`${section.company.name} FY${section.filing.fiscalYear} ${section.filing.form}, full filing`}
-              visible={viewerOpen}
-            />
-          )}
-          {!(viewerOpen && section && !isXbrl(activeSource)) && (
-          <div className="absolute inset-0 overflow-y-auto bg-white p-3 text-sm leading-6">
-            {isXbrl(activeSource) && (
-              <div className="rounded bg-yellow-100 p-2 outline outline-yellow-300">
-                <p className="whitespace-pre-wrap">{activeSource.citedText}</p>
-                <p className="mt-2 text-xs text-gray-600">
-                  From the company&apos;s XBRL financial data: the tagged figures it files with its 10-K, the same numbers as the financial
-                  statements. Stored in financial_facts and shown in Key financials above.
-                </p>
+            {doc && (
+              // Keyed by filing: another citation from the same 10-K only moves the highlight. Covered,
+              // not removed, while an XBRL source shows, so coming back to it is instant.
+              <FilingViewer key={doc.filingId} filingId={doc.filingId} passageText={doc.passageText} title={doc.title} visible={!isXbrl(activeSource)} />
+            )}
+            {(isXbrl(activeSource) || !section || !doc || sectionError) && (
+              <div className="absolute inset-0 overflow-y-auto bg-white p-3 text-sm leading-6">
+                {isXbrl(activeSource) ? (
+                  <div className="rounded bg-yellow-100 p-2 outline outline-yellow-300">
+                    <p className="whitespace-pre-wrap">{activeSource.citedText}</p>
+                    <p className="mt-2 text-xs text-gray-600">
+                      From the company&apos;s XBRL financial data: the tagged figures it files with its 10-K, the same numbers as the financial
+                      statements. Stored in financial_facts and shown in Key financials above.
+                    </p>
+                  </div>
+                ) : sectionError ? (
+                  <p className="text-red-700">{sectionError}</p>
+                ) : (
+                  <p className="text-gray-500">Loading the 10-K…</p>
+                )}
               </div>
             )}
-            {!isXbrl(activeSource) && sectionError && <p className="text-red-700">{sectionError}</p>}
-            {!isXbrl(activeSource) && !section && !sectionError && <p className="text-gray-500">Loading the section…</p>}
-            {!isXbrl(activeSource) && section?.passages.map((p) => {
-              const cited = p.id === activeSource.passageId;
-              return (
-                <div
-                  key={p.id}
-                  ref={cited ? highlightRef : undefined}
-                  className={`mb-3 ${cited ? "rounded bg-yellow-100 p-2 outline outline-yellow-300" : ""}`}
-                >
-                  <p className="text-xs text-gray-400">
-                    p. {p.pageStart}
-                    {p.pageEnd !== p.pageStart ? `–${p.pageEnd}` : ""}
-                    {cited ? ` · cited as source ${activeSource.n}` : ""}
-                  </p>
-                  <p className={p.kind === "table" ? "font-mono text-xs whitespace-pre-wrap" : "whitespace-pre-wrap"}>{p.content}</p>
-                </div>
-              );
-            })}
-          </div>
-          )}
           </div>
         </aside>
       )}
