@@ -355,3 +355,20 @@ Calibrated on the six retailers, fiscal 2015–2025 (66 company-years); about a 
 - **Speed fix (same day):** moving the highlight to another part of a long 10-K took about 3 s. The search itself was under 1 ms; building the searchable copy of the text took the rest, because `find-in-text.ts` grew a string with `+=` and checked `endsWith(" ")` per character, which makes the engine re-copy the whole string each time (work grows with the square of the length). It now collects characters in arrays, joins once and remembers the last space in a variable. In the browser a switch now takes about 30 ms, and a citation from another filing about 190 ms. A test with 280,000 characters guards it (the old code took 7.5 s on it and fails).
 - **Left as is:** `/api/section` still returns the section's passages, which the panel no longer shows. They're small, and trimming them is a later clean-up.
 - **Alternatives:** keeping the toggle with the 10-K as the default (two views to maintain for little gain); keeping the sec.gov link (the in-app 10-K is the same document, and it's highlighted).
+
+## 2026-12-02: A site-wide 10-K panel with a book button
+- **Decision (user's request):** the 10-K side panel works on every page, not only from a citation in Ask the filings. A book button in the top right corner opens it and turns into an open book while it's open. The user chose:
+  - **What the book opens:** the 10-K last open, at the spot it was left; if none yet, the current company's latest downloaded 10-K. On the landing page with nothing read yet it says to open a company.
+  - **A year picker** in the panel header switches between the company's downloaded 10-Ks.
+  - **Remembered across reloads:** which 10-K is open, its highlighted passage (when opened from a citation) and the scroll spot of the last 20 10-Ks read, saved in this browser.
+  - The FY links in the "10-K filings and sections" table now open that 10-K in the panel instead of sec.gov.
+- **How:**
+  - The panel moved out of Ask the filings into `FilingPanelProvider` in the root layout. A layout isn't re-rendered when moving between pages, so the open 10-K, its scroll and the panel's state carry over (checked: going to the landing page kept the same frame at the same spot). Ask's citation buttons and the filings table call it through a React context (`useFilingPanel`).
+  - Closing slides the panel off-screen (`translate-x-full`, `inert`) instead of removing it, so reopening is instant and nothing reloads.
+  - The viewer reports scrolling (at most every 300 ms) and the spots are kept in `panel-memory.ts` (tested; malformed saved values count as nothing saved). After a reload the 10-K isn't fetched until the book is pressed, so a visit that never opens it costs no download.
+  - The year picker reads `GET /api/filings?ticker=` (read-only key; `filing-choices.ts`, tested).
+  - The current company comes from the address (`/company/TGT`), not from the page reporting it: the first version waited for the page's data and a quick click said "open a company" on Target's own page (found in the browser check).
+  - The button is positioned by the panel's width only while open. The server can't see the width saved in this browser, so giving the closed button that style made the first render disagree and left the button 175 px off once opened (found in the browser check).
+  - Phones: the open panel is full width, so the book button steps aside and the panel's × closes it.
+- **Checked in the browser (Target):** fresh book press opens FY2025; close and reopen keep the frame and spot; a reload restores FY2025 at the same spot (and the citation highlight when it came from one) in about 0.3 s; the picker switches to FY2024 and back to FY2025's saved spot; the landing page keeps the panel; phone width works.
+- **Alternatives:** keeping the panel inside Ask (not reachable from Numbers or the landing page); remembering only while browsing (the user chose across reloads); a separate full-page 10-K reader (loses reading beside the numbers).

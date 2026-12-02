@@ -1,0 +1,433 @@
+"use client";
+
+/**
+ * The site-wide 10-K panel (decisions 2026-12-02). A book button in the top
+ * right corner opens a side panel with an original 10-K; it works on every
+ * page, and the button turns into an open book while the panel is open.
+ * Citations in Ask the filings and the filings table open it too.
+ *
+ * - The book button opens the 10-K last open, at the spot it was left; if
+ *   none, the current company's latest downloaded 10-K.
+ * - A year picker in the header switches between the company's downloaded
+ *   10-Ks.
+ * - Which 10-K, its highlighted passage and the scroll spot of recently read
+ *   10-Ks are saved in this browser (panel-memory.ts), so they survive
+ *   reloads. Closing only slides the panel away: the 10-K stays loaded, so
+ *   reopening is instant and nothing moves.
+ * - It lives in the root layout, so moving between pages keeps it as it is.
+ */
+import { usePathname } from "next/navigation";
+import {
+  createContext,
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import type { AskSource } from "@/lib/qa/ask";
+import { isXbrl, sourceLabel } from "@/lib/web/citation";
+import { filingLabel, parseTicker, type FilingChoices } from "@/lib/web/filing-choices";
+import { PANEL_MEMORY_KEY, parsePanelMemory, scrollFor, withOpen, withScroll, type PanelMemory } from "@/lib/web/panel-memory";
+import {
+  clampPanelWidth,
+  DEFAULT_PANEL_WIDTH,
+  MIN_PANEL_WIDTH,
+  PANEL_KEY_STEP,
+  PANEL_WIDTH_STORAGE_KEY,
+  parseStoredWidth,
+  widthFromPointer,
+} from "@/lib/web/panel-width";
+import type { SectionView } from "@/lib/web/section";
+import { FilingViewer } from "./filing-viewer";
+
+interface FilingPanelApi {
+  isOpen: boolean;
+  /** The citation the panel is showing, if it was opened from one. */
+  activeCitation: AskSource | null;
+  showCitation(source: AskSource): void;
+  openFiling(filingId: number, ticker: string): void;
+}
+
+const PanelContext = createContext<FilingPanelApi | null>(null);
+
+export function useFilingPanel(): FilingPanelApi {
+  const api = useContext(PanelContext);
+  if (!api) throw new Error("useFilingPanel must be used inside FilingPanelProvider");
+  return api;
+}
+
+/** The 10-K in the frame. `initialScroll` is used once, when that 10-K first loads. */
+interface Doc {
+  filingId: number;
+  ticker: string;
+  passageText: string | null;
+  initialScroll: number | null;
+}
+
+// Storage can be blocked (private windows); then nothing is remembered and everything still works.
+function readMemory(): PanelMemory | null {
+  try {
+    return parsePanelMemory(window.localStorage.getItem(PANEL_MEMORY_KEY));
+  } catch {
+    return null;
+  }
+}
+function writeMemory(update: (m: PanelMemory | null) => PanelMemory | null) {
+  try {
+    const next = update(readMemory());
+    if (next) window.localStorage.setItem(PANEL_MEMORY_KEY, JSON.stringify(next));
+  } catch {
+    // Not remembered; nothing else depends on it.
+  }
+}
+
+async function fetchChoices(ticker: string): Promise<FilingChoices | null> {
+  try {
+    const res = await fetch(`/api/filings?ticker=${encodeURIComponent(ticker)}`);
+    return res.ok ? ((await res.json()) as FilingChoices) : null;
+  } catch {
+    return null;
+  }
+}
+
+function ClosedBookIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
+    </svg>
+  );
+}
+function OpenBookIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z" />
+      <path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z" />
+    </svg>
+  );
+}
+
+/** The panel's width on wider screens: the dragged width, kept between 320px and leaving the page 360px. */
+const PANEL_WIDTH_CSS = "max(320px,min(var(--panel-w),calc(100vw - 360px)))";
+
+export function FilingPanelProvider({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const [citation, setCitation] = useState<AskSource | null>(null);
+  const [section, setSection] = useState<SectionView | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [doc, setDoc] = useState<Doc | null>(null);
+  const [choices, setChoices] = useState<FilingChoices | null>(null);
+  // The company page being viewed, read from the address (/company/TGT) so it's known at once, even
+  // before the page's data loads; used for "open its latest 10-K".
+  const pathname = usePathname();
+  const currentTicker = parseTicker(/^\/company\/([^/]+)/.exec(pathname)?.[1] ?? null) ?? null;
+  // The passage asked for last: a slower answer for an earlier click is ignored.
+  const requestedRef = useRef<number | null>(null);
+
+  const [panelWidth, setPanelWidth] = useState(() => {
+    if (typeof window === "undefined") return DEFAULT_PANEL_WIDTH;
+    try {
+      return clampPanelWidth(parseStoredWidth(window.localStorage.getItem(PANEL_WIDTH_STORAGE_KEY)), window.innerWidth);
+    } catch {
+      return DEFAULT_PANEL_WIDTH;
+    }
+  });
+  // State drives the styling; the ref answers "is a drag on?" at once, before React re-renders.
+  const [resizing, setResizing] = useState(false);
+  const draggingRef = useRef(false);
+
+  // The year picker lists the 10-Ks of the company whose 10-K is open.
+  const docTicker = doc?.ticker ?? null;
+  useEffect(() => {
+    if (!docTicker) return;
+    let cancelled = false;
+    void fetchChoices(docTicker).then((c) => {
+      if (!cancelled && c) setChoices(c);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [docTicker]);
+
+  const openFiling = useCallback((filingId: number, ticker: string) => {
+    requestedRef.current = null;
+    setCitation(null);
+    setSection(null);
+    setNote(null);
+    setOpen(true);
+    setDoc((d) =>
+      d?.filingId === filingId ? { ...d, passageText: null } : { filingId, ticker, passageText: null, initialScroll: scrollFor(readMemory(), filingId) },
+    );
+    writeMemory((m) => withOpen(m, filingId, ticker, null));
+  }, []);
+
+  const showCitation = useCallback(
+    (source: AskSource) => {
+      setCitation(source);
+      setOpen(true);
+      setNote(null);
+      // A reported XBRL figure is shown as is; nothing to fetch.
+      if (isXbrl(source)) return;
+      // Same section already loaded: just move the highlight.
+      if (section?.passages.some((p) => p.id === source.passageId)) {
+        const { id: filingId } = section.filing;
+        const { ticker } = section.company;
+        setDoc((d) =>
+          d?.filingId === filingId ? { ...d, passageText: source.citedText } : { filingId, ticker, passageText: source.citedText, initialScroll: null },
+        );
+        writeMemory((m) => withOpen(m, filingId, ticker, source.citedText));
+        return;
+      }
+      setSection(null);
+      requestedRef.current = source.passageId;
+      void (async () => {
+        try {
+          const res = await fetch(`/api/section?passage=${source.passageId}`);
+          const body = (await res.json()) as SectionView | { error: string };
+          if (requestedRef.current !== source.passageId) return;
+          if (!res.ok || "error" in body) {
+            setNote("error" in body ? body.error : `Request failed (${res.status}).`);
+            return;
+          }
+          setSection(body);
+          setDoc((d) =>
+            d?.filingId === body.filing.id
+              ? { ...d, passageText: source.citedText }
+              : { filingId: body.filing.id, ticker: body.company.ticker, passageText: source.citedText, initialScroll: null },
+          );
+          writeMemory((m) => withOpen(m, body.filing.id, body.company.ticker, source.citedText));
+        } catch {
+          if (requestedRef.current === source.passageId) setNote("Couldn't load this source.");
+        }
+      })();
+    },
+    [section],
+  );
+
+  async function toggle() {
+    if (open) {
+      setOpen(false);
+      return;
+    }
+    setOpen(true);
+    // Whatever was open before is still loaded: just slide it back in.
+    if (doc || citation) return;
+    const memory = readMemory();
+    if (memory) {
+      setDoc({ filingId: memory.filingId, ticker: memory.ticker, passageText: memory.passageText, initialScroll: scrollFor(memory, memory.filingId) });
+      return;
+    }
+    if (!currentTicker) {
+      setNote("Open a company to read its 10-Ks here.");
+      return;
+    }
+    setNote("Loading the 10-K…");
+    const c = await fetchChoices(currentTicker);
+    const latest = c?.filings[0];
+    if (c && latest) {
+      setChoices(c);
+      openFiling(latest.id, c.ticker);
+    } else setNote("No 10-K has been downloaded for this company yet.");
+  }
+
+  const onScroll = useCallback((filingId: number, y: number) => {
+    writeMemory((m) => (m ? withScroll(m, filingId, y) : m));
+  }, []);
+
+  // While the panel is open on a wider screen, the page makes room for it so
+  // the text wraps beside the panel instead of hiding under it.
+  useEffect(() => {
+    if (!open) return;
+    const wide = window.matchMedia("(min-width: 640px)");
+    const apply = () => {
+      document.body.style.paddingRight = wide.matches ? `${clampPanelWidth(panelWidth, window.innerWidth)}px` : "";
+    };
+    apply();
+    wide.addEventListener("change", apply);
+    window.addEventListener("resize", apply);
+    return () => {
+      wide.removeEventListener("change", apply);
+      window.removeEventListener("resize", apply);
+      document.body.style.paddingRight = "";
+    };
+  }, [open, panelWidth]);
+
+  // Remember the width once a drag ends.
+  useEffect(() => {
+    if (resizing) return;
+    try {
+      window.localStorage.setItem(PANEL_WIDTH_STORAGE_KEY, String(panelWidth));
+    } catch {
+      // Not remembered; nothing else depends on it.
+    }
+  }, [panelWidth, resizing]);
+
+  function startResize(e: PointerEvent<HTMLDivElement>) {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    draggingRef.current = true;
+    setResizing(true);
+  }
+  function moveResize(e: PointerEvent<HTMLDivElement>) {
+    if (draggingRef.current) setPanelWidth(widthFromPointer(e.clientX, window.innerWidth));
+  }
+  function endResize(e: PointerEvent<HTMLDivElement>) {
+    if (!draggingRef.current) return;
+    draggingRef.current = false;
+    setResizing(false);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+  }
+  function resizeByKey(e: KeyboardEvent<HTMLDivElement>) {
+    // The handle is the panel's left edge: left widens, right narrows.
+    const step = e.key === "ArrowLeft" ? PANEL_KEY_STEP : e.key === "ArrowRight" ? -PANEL_KEY_STEP : 0;
+    if (!step) return;
+    e.preventDefault();
+    setPanelWidth((w) => clampPanelWidth(w + step, window.innerWidth));
+  }
+
+  const api = useMemo<FilingPanelApi>(
+    () => ({ isOpen: open, activeCitation: citation, showCitation, openFiling }),
+    [open, citation, showCitation, openFiling],
+  );
+
+  const xbrl = citation !== null && isXbrl(citation);
+  const waitingForSource = citation !== null && !xbrl && !section;
+  const covered = xbrl || waitingForSource || note !== null || !doc;
+  const picker = doc && choices?.ticker === doc.ticker && choices.filings.length > 0 ? choices : null;
+  const openChoice = picker?.filings.find((f) => f.id === doc?.filingId);
+  const title = citation
+    ? `Source ${citation.n}: ${xbrl ? sourceLabel(citation) : section ? `${section.company.name} FY${section.filing.fiscalYear} ${section.filing.form}` : sourceLabel(citation)}`
+    : picker && openChoice
+      ? filingLabel(picker.companyName, openChoice)
+      : "10-K";
+  const frameTitle = picker && openChoice ? `${filingLabel(picker.companyName, openChoice)}, full filing` : "Full 10-K filing";
+  const panelStyle = { "--panel-w": `${panelWidth}px` } as CSSProperties;
+
+  return (
+    <PanelContext.Provider value={api}>
+      {children}
+
+      <button
+        type="button"
+        onClick={() => void toggle()}
+        aria-expanded={open}
+        aria-controls="filing-panel"
+        aria-label={open ? "Close the 10-K panel" : "Open the 10-K panel"}
+        title={open ? "Close the 10-K panel" : "Open a 10-K"}
+        // Positioned beside the panel only while it's open: the server always draws it closed and can't
+        // see this browser's saved width, so a width-based style on first render wouldn't match.
+        style={open ? { ...panelStyle, right: `calc(${PANEL_WIDTH_CSS} + 16px)` } : undefined}
+        // Phones: the open panel is full width, so its × closes it and this button steps aside.
+        className={`fixed top-4 right-4 z-40 h-11 w-11 items-center justify-center rounded-full border border-gray-300 bg-white text-black shadow-md hover:border-gray-500 ${open ? "hidden sm:flex" : "flex"}`}
+      >
+        {open ? <OpenBookIcon /> : <ClosedBookIcon />}
+      </button>
+
+      {/* Rendered once anything has been opened, then kept: closing slides it away so the 10-K stays loaded. */}
+      {(open || doc || citation) && (
+        <aside
+          id="filing-panel"
+          aria-label="10-K panel"
+          inert={!open}
+          style={panelStyle}
+          // Phones: full width. Wider: the dragged width. While dragging, the 10-K frame ignores the pointer so it can't swallow the drag.
+          className={`fixed inset-y-0 right-0 z-30 flex w-full flex-col border-l border-gray-300 bg-white transition-transform duration-200 sm:w-[max(320px,min(var(--panel-w),calc(100vw-360px)))] ${open ? "translate-x-0 shadow-lg" : "translate-x-full"} ${resizing ? "select-none [&_iframe]:pointer-events-none" : ""}`}
+        >
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize the 10-K panel"
+            aria-valuenow={panelWidth}
+            aria-valuemin={MIN_PANEL_WIDTH}
+            tabIndex={0}
+            title="Drag to resize (double-click to reset)"
+            onPointerDown={startResize}
+            onPointerMove={moveResize}
+            onPointerUp={endResize}
+            onPointerCancel={endResize}
+            onKeyDown={resizeByKey}
+            onDoubleClick={() => setPanelWidth(clampPanelWidth(DEFAULT_PANEL_WIDTH, window.innerWidth))}
+            className="group absolute inset-y-0 -left-2 z-10 hidden w-4 cursor-col-resize touch-none sm:block"
+          >
+            <span className="absolute top-1/2 left-1/2 h-12 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-gray-300 group-hover:bg-gray-500 group-focus-visible:bg-gray-500" />
+          </div>
+          <div className="flex items-start justify-between gap-2 border-b border-gray-200 p-3">
+            <div className="flex min-w-0 flex-col gap-1 text-xs">
+              <p className="font-semibold">{title}</p>
+              {citation && section && !xbrl && (
+                <p>
+                  Item {section.section.item}: {section.section.title} (pp. {section.section.pageStart}–{section.section.pageEnd})
+                </p>
+              )}
+              {picker && (
+                <label className="flex items-center gap-2">
+                  <span className="text-gray-600">Year</span>
+                  <select
+                    className="rounded border border-gray-300 px-1 py-0.5"
+                    value={openChoice ? String(openChoice.id) : ""}
+                    onChange={(e) => openFiling(Number(e.target.value), picker.ticker)}
+                  >
+                    {!openChoice && <option value="">Choose…</option>}
+                    {picker.filings.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        FY{f.fiscalYear} {f.form}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </div>
+            <button type="button" onClick={() => setOpen(false)} aria-label="Close the 10-K panel" className="px-2 text-lg leading-none">
+              ×
+            </button>
+          </div>
+          {/* The body: the 10-K fills it; an XBRL figure, a loading note or a message sits on top. */}
+          <div className="relative flex min-h-0 flex-1 flex-col">
+            {doc && (
+              // Keyed by filing: another citation from the same 10-K only moves the highlight.
+              <FilingViewer
+                key={doc.filingId}
+                filingId={doc.filingId}
+                passageText={doc.passageText}
+                initialScroll={doc.initialScroll}
+                title={frameTitle}
+                visible={!covered}
+                onScroll={onScroll}
+              />
+            )}
+            {covered && (
+              <div className="absolute inset-0 overflow-y-auto bg-white p-3 text-sm leading-6">
+                {xbrl && citation ? (
+                  <div className="rounded bg-yellow-100 p-2 outline outline-yellow-300">
+                    <p className="whitespace-pre-wrap">{citation.citedText}</p>
+                    <p className="mt-2 text-xs text-gray-600">
+                      From the company&apos;s XBRL financial data: the tagged figures it files with its 10-K, the same numbers as the financial
+                      statements. Stored in financial_facts and shown in Key financials.
+                    </p>
+                  </div>
+                ) : (
+                  <p className="text-gray-500">{note ?? "Loading the 10-K…"}</p>
+                )}
+              </div>
+            )}
+          </div>
+        </aside>
+      )}
+    </PanelContext.Provider>
+  );
+}
+
+/** A link-styled button that opens one 10-K in the panel (used in the filings table). */
+export function OpenFilingButton({ filingId, ticker, children }: { filingId: number; ticker: string; children: ReactNode }) {
+  const { openFiling } = useFilingPanel();
+  return (
+    <button type="button" className="text-left underline" onClick={() => openFiling(filingId, ticker)}>
+      {children}
+    </button>
+  );
+}

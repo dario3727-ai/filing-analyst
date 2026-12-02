@@ -2,25 +2,16 @@
 
 /**
  * Ask the filings: a question box for the company and years on the page,
- * the answer with a book button after each cited part, and a panel on the
- * right showing the original 10-K a citation comes from, scrolled to and
- * highlighting the cited passage (decisions 2026-11-24, 2026-12-02).
- * Talks only to our own routes: POST /api/ask, GET /api/section and GET /api/filing.
+ * and the answer with a book button after each cited part (decisions
+ * 2026-11-24). A book button opens the site-wide 10-K panel at the cited
+ * passage (filing-panel.tsx, decisions 2026-12-02).
+ * Talks only to our own route POST /api/ask; the panel does the rest.
  */
-import { type CSSProperties, type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
-import type { AskResponse, AskSource } from "@/lib/qa/ask";
-import { FilingViewer } from "./filing-viewer";
+import { useState } from "react";
+import type { AskResponse } from "@/lib/qa/ask";
+import { sourceLabel } from "@/lib/web/citation";
 import { splitBold } from "@/lib/web/inline";
-import {
-  clampPanelWidth,
-  DEFAULT_PANEL_WIDTH,
-  MIN_PANEL_WIDTH,
-  PANEL_KEY_STEP,
-  PANEL_WIDTH_STORAGE_KEY,
-  parseStoredWidth,
-  widthFromPointer,
-} from "@/lib/web/panel-width";
-import type { SectionView } from "@/lib/web/section";
+import { useFilingPanel } from "./filing-panel";
 
 interface Props {
   ticker: string;
@@ -55,45 +46,13 @@ function Rich({ text }: { text: string }) {
   );
 }
 
-/** Reported XBRL figures are sources too (qa/xbrl-passages.ts): no 10-K section to open. */
-const isXbrl = (s: AskSource) => s.item === "XBRL";
-
-function sourceLabel(s: AskSource): string {
-  if (isXbrl(s)) return `FY${s.fiscalYear} reported financial data (XBRL) · ${s.heading ?? "figure"}`;
-  const pages = s.pageStart === s.pageEnd ? `p. ${s.pageStart}` : `pp. ${s.pageStart}–${s.pageEnd}`;
-  return `FY${s.fiscalYear} 10-K · Item ${s.item}${s.heading ? ` · ${s.heading}` : ""} · ${pages}`;
-}
-
 export function AskPanel({ ticker, companyName, fromYear, toYear, passageCount }: Props) {
   const [question, setQuestion] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<AskResponse | null>(null);
   const [asked, setAsked] = useState("");
-
-  // Side panel: which source is open, the section it belongs to (for the header and the filing id),
-  // and whether the panel is showing.
-  const [activeSource, setActiveSource] = useState<AskSource | null>(null);
-  const [section, setSection] = useState<SectionView | null>(null);
-  const [sectionError, setSectionError] = useState<string | null>(null);
-  const [panelOpen, setPanelOpen] = useState(false);
-  // The 10-K in the panel. Kept while the next source's section loads, so a citation from the same
-  // filing only moves the highlight instead of reloading the frame.
-  const [doc, setDoc] = useState<{ filingId: number; title: string; passageText: string } | null>(null);
-  // The passage asked for last: a slower answer for an earlier click is ignored.
-  const requestedRef = useRef<number | null>(null);
-  // Panel width on wider screens, dragged by its left edge and remembered in this browser.
-  const [panelWidth, setPanelWidth] = useState(() => {
-    if (typeof window === "undefined") return DEFAULT_PANEL_WIDTH;
-    try {
-      return clampPanelWidth(parseStoredWidth(window.localStorage.getItem(PANEL_WIDTH_STORAGE_KEY)), window.innerWidth);
-    } catch {
-      return DEFAULT_PANEL_WIDTH;
-    }
-  });
-  // State drives the styling; the ref answers "is a drag on?" at once, before React re-renders.
-  const [resizing, setResizing] = useState(false);
-  const draggingRef = useRef(false);
+  const panel = useFilingPanel();
 
   async function ask() {
     const q = question.trim();
@@ -101,8 +60,6 @@ export function AskPanel({ ticker, companyName, fromYear, toYear, passageCount }
     setLoading(true);
     setError(null);
     setResult(null);
-    setPanelOpen(false);
-    setActiveSource(null);
     try {
       const res = await fetch("/api/ask", {
         method: "POST",
@@ -120,88 +77,6 @@ export function AskPanel({ ticker, companyName, fromYear, toYear, passageCount }
     } finally {
       setLoading(false);
     }
-  }
-
-  async function openSource(source: AskSource) {
-    setActiveSource(source);
-    setPanelOpen(true);
-    setSectionError(null);
-    // A reported XBRL figure is shown as is; nothing to fetch.
-    if (isXbrl(source)) return;
-    // Same section already loaded: just move the highlight.
-    if (section?.passages.some((p) => p.id === source.passageId)) {
-      setDoc((d) => (d ? { ...d, passageText: source.citedText } : d));
-      return;
-    }
-    setSection(null);
-    requestedRef.current = source.passageId;
-    try {
-      const res = await fetch(`/api/section?passage=${source.passageId}`);
-      const body = (await res.json()) as SectionView | { error: string };
-      if (requestedRef.current !== source.passageId) return;
-      if (!res.ok || "error" in body) setSectionError("error" in body ? body.error : `Request failed (${res.status}).`);
-      else {
-        setSection(body);
-        setDoc({
-          filingId: body.filing.id,
-          title: `${body.company.name} FY${body.filing.fiscalYear} ${body.filing.form}, full filing`,
-          passageText: source.citedText,
-        });
-      }
-    } catch {
-      if (requestedRef.current === source.passageId) setSectionError("Couldn't load this source.");
-    }
-  }
-
-  // While the panel is open on a wider screen, the page makes room for it so
-  // the answer wraps beside the panel instead of hiding under it.
-  useEffect(() => {
-    if (!panelOpen) return;
-    const wide = window.matchMedia("(min-width: 640px)");
-    const apply = () => {
-      document.body.style.paddingRight = wide.matches ? `${clampPanelWidth(panelWidth, window.innerWidth)}px` : "";
-    };
-    apply();
-    wide.addEventListener("change", apply);
-    window.addEventListener("resize", apply);
-    return () => {
-      wide.removeEventListener("change", apply);
-      window.removeEventListener("resize", apply);
-      document.body.style.paddingRight = "";
-    };
-  }, [panelOpen, panelWidth]);
-
-  // Remember the width once a drag ends (storage can be blocked; the default then applies).
-  useEffect(() => {
-    if (resizing) return;
-    try {
-      window.localStorage.setItem(PANEL_WIDTH_STORAGE_KEY, String(panelWidth));
-    } catch {
-      // Not remembered; nothing else depends on it.
-    }
-  }, [panelWidth, resizing]);
-
-  function startResize(e: PointerEvent<HTMLDivElement>) {
-    e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
-    draggingRef.current = true;
-    setResizing(true);
-  }
-  function moveResize(e: PointerEvent<HTMLDivElement>) {
-    if (draggingRef.current) setPanelWidth(widthFromPointer(e.clientX, window.innerWidth));
-  }
-  function endResize(e: PointerEvent<HTMLDivElement>) {
-    if (!draggingRef.current) return;
-    draggingRef.current = false;
-    setResizing(false);
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
-  }
-  function resizeByKey(e: KeyboardEvent<HTMLDivElement>) {
-    // The handle is the panel's left edge: left widens, right narrows.
-    const step = e.key === "ArrowLeft" ? PANEL_KEY_STEP : e.key === "ArrowRight" ? -PANEL_KEY_STEP : 0;
-    if (!step) return;
-    e.preventDefault();
-    setPanelWidth((w) => clampPanelWidth(w + step, window.innerWidth));
   }
 
   const sourceByN = new Map(result?.sources.map((s) => [s.n, s]) ?? []);
@@ -249,14 +124,14 @@ export function AskPanel({ ticker, companyName, fromYear, toYear, passageCount }
                 {seg.sources.map((n) => {
                   const s = sourceByN.get(n);
                   if (!s) return null;
-                  const active = panelOpen && activeSource?.passageId === s.passageId;
+                  const active = panel.isOpen && panel.activeCitation?.passageId === s.passageId;
                   return (
                     <button
                       key={n}
                       type="button"
                       title={`Source ${n}: ${sourceLabel(s)}`}
                       aria-label={`Open source ${n}: ${sourceLabel(s)}`}
-                      onClick={() => void openSource(s)}
+                      onClick={() => panel.showCitation(s)}
                       className={`mx-0.5 inline-flex items-center gap-0.5 rounded border px-1 align-baseline text-xs ${active ? "border-black bg-black text-white" : "border-gray-300 text-gray-700 hover:border-gray-500"}`}
                     >
                       <BookIcon />
@@ -274,7 +149,7 @@ export function AskPanel({ ticker, companyName, fromYear, toYear, passageCount }
               <ol className="flex flex-col gap-1">
                 {result.sources.map((s) => (
                   <li key={s.n}>
-                    <button type="button" onClick={() => void openSource(s)} className="inline-flex items-center gap-1 text-left underline">
+                    <button type="button" onClick={() => panel.showCitation(s)} className="inline-flex items-center gap-1 text-left underline">
                       <BookIcon />
                       {s.n}. {sourceLabel(s)}
                     </button>
@@ -294,87 +169,6 @@ export function AskPanel({ ticker, companyName, fromYear, toYear, passageCount }
             {result.cached ? " · reused an earlier answer to the same question" : ""} · answer #{result.answerId}
           </p>
         </div>
-      )}
-
-      {/* Collapsed: a tab on the right edge brings the panel back. */}
-      {!panelOpen && activeSource && (
-        <button
-          type="button"
-          onClick={() => setPanelOpen(true)}
-          // Phones: low on the right edge, clear of the question box; wider screens: centered.
-          className="fixed right-0 bottom-24 z-20 rounded-l border border-r-0 border-gray-400 bg-white px-2 py-3 text-xs [writing-mode:vertical-rl] sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2"
-        >
-          Show source {activeSource.n}
-        </button>
-      )}
-
-      {panelOpen && activeSource && (
-        <aside
-          aria-label="Cited 10-K section"
-          style={{ "--panel-w": `${panelWidth}px` } as CSSProperties}
-          // Phones: full width. Wider: the dragged width, kept between 320px and leaving the page 360px.
-          // While dragging, the 10-K frame ignores the pointer so it can't swallow the drag.
-          className={`fixed inset-y-0 right-0 z-30 flex w-full flex-col border-l border-gray-300 bg-white shadow-lg sm:w-[max(320px,min(var(--panel-w),calc(100vw-360px)))] ${resizing ? "select-none [&_iframe]:pointer-events-none" : ""}`}
-        >
-          <div
-            role="separator"
-            aria-orientation="vertical"
-            aria-label="Resize the source panel"
-            aria-valuenow={panelWidth}
-            aria-valuemin={MIN_PANEL_WIDTH}
-            tabIndex={0}
-            title="Drag to resize (double-click to reset)"
-            onPointerDown={startResize}
-            onPointerMove={moveResize}
-            onPointerUp={endResize}
-            onPointerCancel={endResize}
-            onKeyDown={resizeByKey}
-            onDoubleClick={() => setPanelWidth(clampPanelWidth(DEFAULT_PANEL_WIDTH, window.innerWidth))}
-            className="group absolute inset-y-0 -left-2 z-10 hidden w-4 cursor-col-resize touch-none sm:block"
-          >
-            <span className="absolute top-1/2 left-1/2 h-12 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-gray-300 group-hover:bg-gray-500 group-focus-visible:bg-gray-500" />
-          </div>
-          <div className="flex items-start justify-between gap-2 border-b border-gray-200 p-3">
-            <div className="text-xs">
-              <p className="font-semibold">
-                Source {activeSource.n}: {isXbrl(activeSource) ? sourceLabel(activeSource) : section ? `${section.company.name} FY${section.filing.fiscalYear} ${section.filing.form}` : sourceLabel(activeSource)}
-              </p>
-              {section && !isXbrl(activeSource) && (
-                <p>
-                  Item {section.section.item}: {section.section.title} (pp. {section.section.pageStart}–{section.section.pageEnd})
-                </p>
-              )}
-            </div>
-            <button type="button" onClick={() => setPanelOpen(false)} aria-label="Close the source panel" className="px-2 text-lg leading-none">
-              ×
-            </button>
-          </div>
-          {/* The body: the 10-K fills it; an XBRL figure, a loading note or an error sits on top. */}
-          <div className="relative flex min-h-0 flex-1 flex-col">
-            {doc && (
-              // Keyed by filing: another citation from the same 10-K only moves the highlight. Covered,
-              // not removed, while an XBRL source shows, so coming back to it is instant.
-              <FilingViewer key={doc.filingId} filingId={doc.filingId} passageText={doc.passageText} title={doc.title} visible={!isXbrl(activeSource)} />
-            )}
-            {(isXbrl(activeSource) || !section || !doc || sectionError) && (
-              <div className="absolute inset-0 overflow-y-auto bg-white p-3 text-sm leading-6">
-                {isXbrl(activeSource) ? (
-                  <div className="rounded bg-yellow-100 p-2 outline outline-yellow-300">
-                    <p className="whitespace-pre-wrap">{activeSource.citedText}</p>
-                    <p className="mt-2 text-xs text-gray-600">
-                      From the company&apos;s XBRL financial data: the tagged figures it files with its 10-K, the same numbers as the financial
-                      statements. Stored in financial_facts and shown in Key financials above.
-                    </p>
-                  </div>
-                ) : sectionError ? (
-                  <p className="text-red-700">{sectionError}</p>
-                ) : (
-                  <p className="text-gray-500">Loading the 10-K…</p>
-                )}
-              </div>
-            )}
-          </div>
-        </aside>
       )}
     </div>
   );

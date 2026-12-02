@@ -1,20 +1,20 @@
 "use client";
 
 /**
- * The original 10-K, shown inside the citation side panel (decisions
- * 2026-11-30). Loads GET /api/filing in a locked-down frame (no scripts run
- * inside it); the filing's text wraps to the panel's width. Then, from this
- * page, finds the cited passage's opening words in the filing's text,
- * highlights them and scrolls there. If the spot can't be pinpointed (some
- * table rows, passages across a page break) it says so and shows the filing
- * from the top.
+ * An original 10-K inside the site-wide panel (decisions 2026-11-30,
+ * 2026-12-02). Loads GET /api/filing in a locked-down frame (no scripts run
+ * inside it); the filing's text wraps to the panel's width. When opened from
+ * a citation it finds the passage's opening words in the filing's text from
+ * this page, highlights them and scrolls there; if the spot can't be
+ * pinpointed (some table rows, passages across a page break) it says so.
  *
- * The panel's only view of a 10-K source (decisions 2026-12-02). Another
- * citation from the same filing just moves the highlight; no reload. While
- * an XBRL source shows, this stays loaded but covered (not display:none or
- * invisible: browsers skip laying out hidden frames, and laying out a long
- * filing took over a second when it reappeared). Another
- * citation from the same filing just moves the highlight; no reload.
+ * - Another citation from the same filing just moves the highlight; no reload.
+ * - `initialScroll` puts a 10-K back where it was last read; scrolling is
+ *   reported (`onScroll`, at most every 300 ms) so the panel can remember it.
+ * - While covered (an XBRL source, a loading note) it stays loaded and laid
+ *   out underneath, not display:none or invisible: browsers skip laying out
+ *   hidden frames, and laying out a long filing took over a second when it
+ *   reappeared.
  */
 import { useEffect, useRef, useState } from "react";
 import { filingViewUrl } from "@/lib/web/filing-html";
@@ -22,14 +22,17 @@ import { locate, snippetFor } from "@/lib/web/find-in-text";
 
 interface Props {
   filingId: number;
-  /** The cited passage's text, used to find it in the filing. */
-  passageText: string;
+  /** The cited passage's text, to find and highlight; null when the 10-K was opened without a citation. */
+  passageText: string | null;
+  /** Where to scroll when this 10-K first loads (where it was last read); null to go to the passage or the top. */
+  initialScroll: number | null;
   title: string;
-  /** False while covered by an XBRL source; the filing stays loaded underneath. */
+  /** False while covered; the filing stays loaded underneath. */
   visible: boolean;
+  onScroll?: (filingId: number, y: number) => void;
 }
 
-type Status = "loading" | "found" | "not_found" | "error";
+type Status = "loading" | "found" | "not_found" | "plain" | "error";
 
 /** Visible text nodes of the filing, skipping the hidden XBRL header and other display:none parts. */
 function textNodes(doc: Document): Text[] {
@@ -90,46 +93,66 @@ function highlight(doc: Document, passageText: string): HTMLElement | null {
   return first;
 }
 
-export function FilingViewer({ filingId, passageText, title, visible }: Props) {
+const MESSAGE: Record<Status, string | null> = {
+  loading: "Loading the full 10-K (a few MB)…",
+  found: "The cited passage is highlighted in yellow.",
+  not_found: "Couldn't pinpoint the cited passage in the original layout.",
+  plain: null,
+  error: "Couldn't load the filing.",
+};
+
+export function FilingViewer({ filingId, passageText, initialScroll, title, visible, onScroll }: Props) {
   const frame = useRef<HTMLIFrameElement | null>(null);
-  const markRef = useRef<HTMLElement | null>(null);
+  // Read once: this component is keyed by filing, so it's the spot for this 10-K's first load.
+  const pendingScroll = useRef(initialScroll);
   const [loaded, setLoaded] = useState(false);
   const [status, setStatus] = useState<Status>("loading");
 
-  // Once the filing is in, and whenever the cited passage changes, (re)place the highlight.
+  // Once the filing is in, and whenever the cited passage changes, (re)place the highlight and scroll.
   useEffect(() => {
     if (!loaded) return;
     const doc = frame.current?.contentDocument;
     let next: Status = "error";
     if (doc?.body) {
+      let mark: HTMLElement | null = null;
       try {
         clearHighlights(doc);
-        markRef.current = highlight(doc, passageText);
-        if (markRef.current) centerInFrame(markRef.current);
+        if (passageText) mark = highlight(doc, passageText);
       } catch {
-        markRef.current = null;
+        mark = null;
       }
-      next = markRef.current ? "found" : "not_found";
+      const restore = pendingScroll.current;
+      pendingScroll.current = null;
+      if (restore !== null) doc.defaultView?.scrollTo({ top: restore });
+      else if (mark) centerInFrame(mark);
+      next = !passageText ? "plain" : mark ? "found" : "not_found";
     }
     // The frame's document is outside React: the result is only known after changing it here, so it's
     // reported back as state. One update per load or citation change, never a loop.
     setStatus(next);
   }, [loaded, passageText]);
 
-  // Back to the cited passage each time the filing is shown, in case it was scrolled away earlier.
+  // Report where the reader is, so the panel can bring them back here later.
   useEffect(() => {
-    if (visible && markRef.current) centerInFrame(markRef.current);
-  }, [visible]);
+    const win = frame.current?.contentWindow;
+    if (!loaded || !win || !onScroll) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const report = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => onScroll(filingId, win.scrollY), 300);
+    };
+    win.addEventListener("scroll", report, { passive: true });
+    return () => {
+      clearTimeout(timer);
+      win.removeEventListener("scroll", report);
+    };
+  }, [loaded, onScroll, filingId]);
 
+  const message = MESSAGE[status];
   return (
     // While covered, `inert` keeps it out of reach of the keyboard and screen readers.
     <div className="flex min-h-0 flex-1 flex-col" inert={!visible}>
-      <p className="border-b border-gray-200 px-3 py-1 text-xs text-gray-600">
-        {status === "loading" && "Loading the full 10-K (a few MB)…"}
-        {status === "found" && "The cited passage is highlighted in yellow."}
-        {status === "not_found" && "Couldn't pinpoint the cited passage in the original layout; showing the filing from the top."}
-        {status === "error" && "Couldn't load the filing."}
-      </p>
+      {message && <p className="border-b border-gray-200 px-3 py-1 text-xs text-gray-600">{message}</p>}
       <iframe
         ref={frame}
         title={title}

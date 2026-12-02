@@ -13,6 +13,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { AskPanel } from "@/components/ask-panel";
+import { OpenFilingButton } from "@/components/filing-panel";
 import { NoneShown, NumbersYears, ShownForAge, YearCell } from "@/components/numbers-years";
 import { ReportTabs } from "@/components/report-tabs";
 import { RiskChanges } from "@/components/risk-changes";
@@ -20,7 +21,6 @@ import { SearchForm } from "@/components/search-form";
 import { TextYears } from "@/components/text-years";
 import { getProfile } from "@/metrics/profiles";
 import { retailProfile } from "@/metrics/profiles/retail";
-import { filingDocumentUrl } from "@/lib/sec/urls";
 import { formatMoney, formatMonthDay } from "@/lib/web/format";
 import { listCompanies, loadReport, toFact, type ReportData } from "@/lib/web/queries";
 import { buildInputTable, buildRatioTable, describeRedFlags, Footnotes, profileTags } from "@/lib/web/report";
@@ -257,9 +257,10 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
               {downloaded.map((f) => (
                 <tr key={f.id}>
                   <td className={td}>
-                    <a className="underline" href={filingDocumentUrl(report.company.cik, f.accession_no, f.primary_document)}>
+                    {/* Opens this 10-K in the side panel (decisions 2026-12-02). */}
+                    <OpenFilingButton filingId={Number(f.id)} ticker={report.company.ticker}>
                       FY{f.fiscal_year} {f.form}
-                    </a>
+                    </OpenFilingButton>
                     <div className="text-xs text-gray-500">period ends {f.period_end}</div>
                   </td>
                   <td className={td}>{f.filed_at}</td>
