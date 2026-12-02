@@ -33,4 +33,15 @@ describe("locate", () => {
     expect(locate(["Nothing relevant here."], "share repurchases")).toBeNull();
     expect(locate(["Anything"], "  ")).toBeNull();
   });
+  it("handles a full 10-K's worth of text quickly (the first version took seconds)", () => {
+    // About 10,000 text nodes and 280,000 characters, like a long 10-K, with the passage near the end.
+    const texts = Array.from({ length: 10_000 }, (_, i) => `Paragraph ${i} of the annual report text. `);
+    texts.push("Year-end inventory was ", "$12.3 billion", " in 2025.");
+    const started = performance.now();
+    const hit = locate(texts, "year-end inventory was $12.3 billion in 2025.");
+    const ms = performance.now() - started;
+    expect(hit).toEqual({ start: { node: 10_000, offset: 0 }, end: { node: 10_002, offset: 9 } });
+    // Generous limit for slow machines; the fixed version takes tens of milliseconds.
+    expect(ms).toBeLessThan(1000);
+  });
 });
