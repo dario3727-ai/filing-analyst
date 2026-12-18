@@ -94,6 +94,7 @@ Connect the database (once), then create the tables:
 npx supabase login
 npx supabase link --project-ref <your-project-ref>
 npm run db:migrate           # applies supabase/migrations/ to the linked project
+npm run tickers:refresh      # copies the SEC's list of every ticker into sec_tickers (weekly)
 ```
 
 Load data and run the app:

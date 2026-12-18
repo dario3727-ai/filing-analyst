@@ -22,7 +22,7 @@ import { TextYears } from "@/components/text-years";
 import { getProfile } from "@/metrics/profiles";
 import { retailProfile } from "@/metrics/profiles/retail";
 import { formatMoney, formatMonthDay } from "@/lib/web/format";
-import { listCompanies, loadReport, toFact, type ReportData } from "@/lib/web/queries";
+import { findSecTicker, loadReport, toFact, type ReportData } from "@/lib/web/queries";
 import { buildInputTable, buildRatioTable, describeRedFlags, Footnotes, profileTags } from "@/lib/web/report";
 import { parseTab, type ReportTab } from "@/lib/web/tabs";
 import { describeYears, fiscalYearsLabel, initialNumberCount, nextPriorYear } from "@/lib/web/years";
@@ -40,19 +40,49 @@ export default function CompanyPage({ params, searchParams }: PageProps<"/compan
 async function Report({ params, searchParams }: Pick<PageProps<"/company/[ticker]">, "params" | "searchParams">) {
   const { ticker } = await params;
   const query = await searchParams;
-  const [report, companies] = await Promise.all([loadReport(ticker, query.textYears), listCompanies()]);
-  if (!report) notFound();
+  const report = await loadReport(ticker, query.textYears);
+  if (!report) {
+    // Not loaded: a real SEC company gets a page saying so; anything else is a 404.
+    const known = await findSecTicker(ticker);
+    if (!known) notFound();
+    return <NotLoaded company={known} />;
+  }
 
   return (
     <>
-      <header className="flex flex-col gap-4">
-        <Link href="/" className="text-2xl font-semibold">
-          Filer
-        </Link>
-        <SearchForm key={report.company.ticker} companies={companies} initialTicker={report.company.ticker} />
-      </header>
+      <PageHeader company={{ ticker: report.company.ticker, name: report.company.name }} />
       <CompanySection report={report} />
       <YearSections report={report} initialTab={parseTab(query.tab)} initialCount={initialNumberCount(query.years, report.numberYears.length)} />
+    </>
+  );
+}
+
+function PageHeader({ company }: { company: { ticker: string; name: string } }) {
+  return (
+    <header className="flex flex-col gap-4">
+      <Link href="/" className="text-2xl font-semibold">
+        Filer
+      </Link>
+      <SearchForm key={company.ticker} initial={company} />
+    </header>
+  );
+}
+
+/** A company the SEC lists but Filer hasn't loaded (phase 1 step 3 will load it from here). */
+function NotLoaded({ company }: { company: { ticker: string; name: string; cik: string } }) {
+  return (
+    <>
+      <PageHeader company={company} />
+      <section className="flex flex-col gap-2">
+        <h1 className="text-2xl font-semibold">
+          {company.name} <span className="font-mono text-gray-500">({company.ticker})</span>
+        </h1>
+        <p className="text-sm text-gray-500">CIK {company.cik}</p>
+        <p>
+          This company files with the SEC, but Filer hasn&apos;t loaded it yet. Loading any company&apos;s numbers from
+          this page is coming next.
+        </p>
+      </section>
     </>
   );
 }

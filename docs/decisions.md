@@ -394,3 +394,23 @@ Calibrated on the six retailers, fiscal 2015–2025 (66 company-years); about a 
 - **How:** the panel's shared API gained `close()`. Each small button already knew whether it was the active one; now that also picks the icon (`SmallBookIcon open`) and what a click does. Buttons carry `aria-pressed` so screen readers announce them as on/off. Closing only slides the panel away, so clicking the book again reopens it at once at the same spot.
 - **Checked in the browser (Target):** a risk book, a citation book and its Sources-list entry each opened the panel with an open book, then closed it on a second click; only the active passage's books were open.
 - **Alternatives:** a separate close icon next to the active button (one more control); keeping the panel open on a second click (the user wanted a quick way to put it away from where they are).
+
+## 2026-12-18: Phase 1 plan approved — numbers for any company
+- **Decision (user's request):** start working toward any SEC company, not only the seven loaded ones, in phases: (1) numbers for any company, (2) 10-K text on demand through a job queue, (3) guardrails, (4) a parser that copes with every kind of 10-K, (5) cache and cleanup. Phase 1 first because it needs no AI (free per company), a few SEC requests and no worker.
+- **Choices approved for phase 1:**
+  - Companies loaded from the website store only the XBRL facts the profiles use (about 600 rows instead of about 4,000), so thousands fit in the free plan's 500 MB; the seven demo companies keep everything.
+  - A company's numbers load automatically when its page is visited (started by the page in the browser, so search-engine crawlers don't trigger loads).
+  - Caps: 100 new companies a day for the whole site, 10 an hour per visitor; both easy to change.
+  - A generic profile for every non-retail company now; banks, insurers and REITs get their own later.
+- **Alternatives:** storing every fact and moving to the paid plan sooner; a "Load" button instead of loading on visit (one more click for every new company); starting with the 10-K text (needs a worker and AI spending first).
+
+## 2026-12-18: Search covers every SEC ticker (phase 1, step 1)
+- **Decision:** a new table `sec_tickers` (migration 20261218090000) holds the SEC's full ticker list (10,331 tickers), and search asks the server as you type instead of filtering a list in the browser. Companies not loaded yet are marked "not loaded yet"; their page shows the company's name and CIK and says it isn't loaded, ready for step 3 to load it from there. A ticker the SEC doesn't list is still a 404.
+- **Why a table, not the SEC file on each search:** the SEC asks for few requests, and its file is 790 KB; one copy refreshed weekly costs one request a week. Too big to send to every browser, so the server searches it.
+- **How:**
+  - `npm run tickers:refresh` (`tickers-refresh.ts`, tested) downloads the list once, upserts every row with the same `refreshed_at`, then deletes rows with an older time: tickers the SEC dropped. A list under 5,000 entries stops the refresh before anything is written, so a broken download can't empty the table. Run by hand for now; scheduled once deployed.
+  - `/api/companies/search?q=` (`company-search.ts`, tested): the query is cleaned (letters, digits and . & ' , - only; at most 60 characters), so it can't act as a wildcard or a filter. Three small database queries (ticker starts with, name starts with, name contains) narrow 10,000 rows to a few dozen candidates; the existing ranking rules order them, with a new tie-breaker: loaded companies first (for "target", Target Corp before Target Group Inc.). A loaded company opens under its stored ticker, and its share classes (BRK-A / BRK-B) collapse into one result.
+  - The search box waits 150 ms after the last keystroke, and only the newest answer is used, so a slow early reply can't overwrite a newer one. Enter pressed before suggestions arrive asks first, then opens the best match.
+- **Measured:** 0.6–0.9 s per search from the dev machine (two round trips to the database); fine for now, and a single database function could halve it later. The first refresh took 88 s, mostly database writes in 11 batches; fine for a weekly job.
+- **Noticed, not fixed:** Next.js reports that the site-wide 10-K panel reads the address (`usePathname`) outside a `<Suspense>` boundary in the root layout (from 2026-12-02); it's a development warning, not a broken page.
+- **Alternatives:** sending the whole list to the browser (about 150 KB compressed on every visit); Postgres full-text or trigram search (better for typos, but an extension and more to explain, for 10,000 short names); calling the SEC on each search (against its request limits).

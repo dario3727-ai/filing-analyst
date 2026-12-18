@@ -36,6 +36,22 @@ export async function listCompanies(): Promise<CompanyOption[]> {
   return check(await db().from("companies").select("ticker, name").order("ticker"), "companies") as unknown as CompanyOption[];
 }
 
+export interface SecTickerRow {
+  ticker: string;
+  name: string;
+  cik: string;
+}
+
+/** A ticker from the SEC's list (sec_tickers), loaded or not; null when the SEC doesn't list it. */
+export async function findSecTicker(ticker: string): Promise<SecTickerRow | null> {
+  const t = ticker.trim().toUpperCase();
+  if (!/^[A-Z0-9.-]{1,10}$/.test(t)) return null;
+  return check(
+    await db().from("sec_tickers").select("ticker, name, cik").eq("ticker", t).maybeSingle(),
+    "SEC ticker",
+  ) as unknown as SecTickerRow | null;
+}
+
 export interface CompanyRow {
   id: number;
   cik: string;

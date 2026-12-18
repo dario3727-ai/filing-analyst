@@ -1,6 +1,6 @@
 /**
- * Company search for the landing page. The list is small (only companies
- * already ingested), so matching happens in the browser on every keystroke.
+ * Ranking rules for company search. The server narrows every SEC ticker to
+ * a few dozen candidates (company-search.ts); these rules order them.
  */
 
 export interface CompanyOption {
@@ -11,8 +11,14 @@ export interface CompanyOption {
 /**
  * Best matches first: exact ticker, ticker prefix, name prefix, a word in the
  * name starting with the query, then the query anywhere in the name.
+ * Ties go to companies `preferred` picks (e.g. already loaded), then by ticker.
  */
-export function matchCompanies<T extends CompanyOption>(companies: readonly T[], query: string, limit = 8): T[] {
+export function matchCompanies<T extends CompanyOption>(
+  companies: readonly T[],
+  query: string,
+  limit = 8,
+  preferred: (company: T) => boolean = () => false,
+): T[] {
   const q = query.trim().toLowerCase();
   if (q === "") return [];
   const scored: { company: T; score: number }[] = [];
@@ -27,7 +33,8 @@ export function matchCompanies<T extends CompanyOption>(companies: readonly T[],
     else if (name.includes(q)) score = 4;
     if (score !== undefined) scored.push({ company, score });
   }
-  scored.sort((a, b) => a.score - b.score || a.company.ticker.localeCompare(b.company.ticker));
+  const rank = (s: { company: T; score: number }) => s.score * 2 + (preferred(s.company) ? 0 : 1);
+  scored.sort((a, b) => rank(a) - rank(b) || a.company.ticker.localeCompare(b.company.ticker));
   return scored.slice(0, limit).map((s) => s.company);
 }
 

@@ -9,7 +9,7 @@ import { listCompanies } from "@/lib/web/queries";
 // Reads the database at request time, so it streams inside <Suspense>.
 async function CompanySearch() {
   const companies = await listCompanies();
-  return <SearchForm companies={companies} />;
+  return <SearchForm loadedTickers={companies.map((c) => c.ticker)} />;
 }
 
 export default function Home() {

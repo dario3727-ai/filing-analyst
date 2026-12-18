@@ -1,51 +1,97 @@
 "use client";
 
 /**
- * Company search box with suggestions. Enter (or a click on a suggestion)
- * opens /company/TICKER, which picks its own years: the latest 3 for the
- * numbers and the latest 2 downloaded 10-Ks for the text (decisions
- * 2026-12-01). Only companies already ingested match.
+ * Company search box with suggestions from every SEC ticker
+ * (decisions 2026-12-18). As the user types, it asks /api/companies/search
+ * (after a short pause, ignoring answers that arrive out of order).
+ * Enter (or a click on a suggestion) opens /company/TICKER; companies not
+ * loaded yet are marked, and their page says so.
  */
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { exactCompany, matchCompanies, type CompanyOption } from "@/lib/web/search";
+import { useEffect, useRef, useState } from "react";
+import type { SearchResult } from "@/lib/web/company-search";
 
 interface Props {
-  companies: readonly CompanyOption[];
   /** Prefill (results page): the company currently shown. */
-  initialTicker?: string;
+  initial?: { ticker: string; name: string };
+  /** Shown under the box (landing page): tickers already loaded. */
+  loadedTickers?: readonly string[];
 }
 
-export function SearchForm({ companies, initialTicker }: Props) {
+/** Wait after the last keystroke before asking the server. */
+const TYPING_PAUSE_MS = 150;
+
+async function fetchResults(query: string): Promise<SearchResult[]> {
+  const response = await fetch(`/api/companies/search?q=${encodeURIComponent(query)}`);
+  if (!response.ok) throw new Error(`search failed with HTTP ${response.status}`);
+  const body = (await response.json()) as { results?: SearchResult[] };
+  return body.results ?? [];
+}
+
+/** The result the query names exactly (ticker or full name, any case), if any. */
+function exactResult(results: readonly SearchResult[], query: string): SearchResult | undefined {
+  const q = query.trim().toLowerCase();
+  return results.find((r) => r.ticker.toLowerCase() === q || r.name.toLowerCase() === q);
+}
+
+export function SearchForm({ initial, loadedTickers }: Props) {
   const router = useRouter();
-  const initial = initialTicker ? exactCompany(companies, initialTicker) : undefined;
   const [query, setQuery] = useState(initial ? `${initial.ticker} · ${initial.name}` : "");
-  const [selected, setSelected] = useState<CompanyOption | undefined>(initial);
+  const [selected, setSelected] = useState(initial !== undefined);
+  // Results and the query they answer, so Enter never acts on an older answer.
+  const [results, setResults] = useState<{ query: string; items: SearchResult[] }>({ query: "", items: [] });
   const [highlight, setHighlight] = useState(0);
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const latestRequest = useRef(0);
 
-  const suggestions = selected ? [] : matchCompanies(companies, query);
+  useEffect(() => () => clearTimeout(timer.current), []);
 
-  function go(company: CompanyOption) {
+  const suggestions = selected || results.query !== query.trim() ? [] : results.items;
+
+  /** Asks the server; only the newest request's answer is kept. */
+  async function search(q: string): Promise<SearchResult[] | undefined> {
+    const id = ++latestRequest.current;
+    try {
+      const items = await fetchResults(q);
+      if (id === latestRequest.current) setResults({ query: q, items });
+      return items;
+    } catch {
+      if (id === latestRequest.current) setMessage("Search isn't working right now. Try again in a moment.");
+      return undefined;
+    }
+  }
+
+  function go(company: SearchResult) {
     router.push(`/company/${company.ticker}`);
   }
 
-  function choose(company: CompanyOption) {
-    setSelected(company);
+  function choose(company: SearchResult) {
+    setSelected(true);
     setQuery(`${company.ticker} · ${company.name}`);
     setOpen(false);
     setMessage(null);
     go(company);
   }
 
-  function submit() {
-    const company = selected ?? exactCompany(companies, query) ?? suggestions[highlight];
-    if (!company) {
-      setMessage(query.trim() === "" ? "Type a company name or ticker." : `No loaded company matches "${query.trim()}".`);
+  async function submit() {
+    if (selected) {
+      if (initial) router.push(`/company/${initial.ticker}`);
       return;
     }
-    go(company);
+    const q = query.trim();
+    if (q === "") {
+      setMessage("Type a company name or ticker.");
+      return;
+    }
+    // Enter pressed before the suggestions arrived: ask now.
+    clearTimeout(timer.current);
+    const items = results.query === q ? results.items : await search(q);
+    if (items === undefined) return;
+    const company = exactResult(items, q) ?? items[highlight] ?? items[0];
+    if (company) go(company);
+    else setMessage(`No SEC-listed company matches "${q}".`);
   }
 
   return (
@@ -53,23 +99,27 @@ export function SearchForm({ companies, initialTicker }: Props) {
       className="flex w-full max-w-xl flex-col gap-3"
       onSubmit={(e) => {
         e.preventDefault();
-        submit();
+        void submit();
       }}
     >
       <div className="relative">
         <input
           type="search"
           aria-label="Search companies"
-          placeholder="Search a company (e.g. Walmart or WMT)"
+          placeholder="Search any company (e.g. Walmart or WMT)"
           autoComplete="off"
           className="w-full rounded-full border border-gray-300 px-5 py-3 outline-none focus:border-gray-500"
           value={query}
           onChange={(e) => {
-            setQuery(e.target.value);
-            setSelected(undefined);
+            const value = e.target.value;
+            setQuery(value);
+            setSelected(false);
             setHighlight(0);
             setOpen(true);
             setMessage(null);
+            clearTimeout(timer.current);
+            const q = value.trim();
+            if (q !== "") timer.current = setTimeout(() => void search(q), TYPING_PAUSE_MS);
           }}
           onFocus={() => setOpen(true)}
           onBlur={() => setOpen(false)}
@@ -92,14 +142,17 @@ export function SearchForm({ companies, initialTicker }: Props) {
                 key={c.ticker}
                 role="option"
                 aria-selected={i === highlight}
-                className={`cursor-pointer px-5 py-2 ${i === highlight ? "bg-gray-100" : ""}`}
+                className={`flex cursor-pointer items-baseline justify-between gap-3 px-5 py-2 ${i === highlight ? "bg-gray-100" : ""}`}
                 // mousedown fires before the input's blur closes the list
                 onMouseDown={(e) => {
                   e.preventDefault();
                   choose(c);
                 }}
               >
-                <span className="font-mono">{c.ticker}</span> · {c.name}
+                <span>
+                  <span className="font-mono">{c.ticker}</span> · {c.name}
+                </span>
+                {!c.loaded && <span className="shrink-0 text-xs text-gray-500">not loaded yet</span>}
               </li>
             ))}
           </ul>
@@ -107,7 +160,11 @@ export function SearchForm({ companies, initialTicker }: Props) {
       </div>
 
       {message && <p className="px-5 text-sm text-red-700">{message}</p>}
-      <p className="px-5 text-xs text-gray-500">Press Enter to search. Loaded: {companies.map((c) => c.ticker).join(", ")}.</p>
+      {loadedTickers && (
+        <p className="px-5 text-xs text-gray-500">
+          Any company that files with the SEC. Fully loaded: {loadedTickers.join(", ")}.
+        </p>
+      )}
     </form>
   );
 }

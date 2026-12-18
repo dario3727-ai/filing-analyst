@@ -14,6 +14,7 @@
     "db:new": "supabase migration new",
     "check:env": "node --env-file-if-exists=.env.local scripts/check-env.ts",
     "ingest": "node --env-file-if-exists=.env.local scripts/ingest.ts",
+    "tickers:refresh": "node --env-file-if-exists=.env.local scripts/refresh-tickers.ts",
     "profile:coverage": "node --env-file-if-exists=.env.local scripts/profile-coverage.ts",
     "ingest:test-set": "node --env-file-if-exists=.env.local scripts/ingest-test-set.ts",
     "fixtures:save": "node --env-file-if-exists=.env.local scripts/save-fixtures.ts",

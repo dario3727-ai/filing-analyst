@@ -259,8 +259,11 @@ export function createSupabaseStore(client: SupabaseClient): IngestStore {
   };
 }
 
-/** Builds the store from .env.local, with clear errors that never print key values. */
-export function createSupabaseStoreFromEnv(env: Env = process.env): IngestStore {
+/**
+ * A Supabase client with the SECRET key, from .env.local. Server and scripts
+ * only. Clear errors that never print key values.
+ */
+export function createSecretClientFromEnv(env: Env = process.env): SupabaseClient {
   const results = checkEnv(env);
   for (const name of ["NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SECRET_KEY"]) {
     const result = results.find((r) => r.name === name);
@@ -268,6 +271,10 @@ export function createSupabaseStoreFromEnv(env: Env = process.env): IngestStore 
   }
   const url = env.NEXT_PUBLIC_SUPABASE_URL ?? "";
   const secretKey = env.SUPABASE_SECRET_KEY ?? "";
-  const client = createClient(url, secretKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  return createSupabaseStore(client);
+  return createClient(url, secretKey, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
+/** Builds the store from .env.local. */
+export function createSupabaseStoreFromEnv(env: Env = process.env): IngestStore {
+  return createSupabaseStore(createSecretClientFromEnv(env));
 }
