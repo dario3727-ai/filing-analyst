@@ -1,3 +1,419 @@
+# Decision log
+
+Each entry: date, decision, why, alternatives considered. Useful for interviews: "why did you build it this way?"
+
+## 2026-11-23: Build an SEC filing analyst as the portfolio project
+- **Why:** real, free public data; builds AI engineering skills employers ask for (retrieval, citations, extraction, evals); closes my gap in reading financial statements.
+- **Alternatives:** portfolio risk dashboard (easier, but AI would be a thin layer); cash-flow tool on Off the Wall data (no real data yet).
+
+## 2026-11-23: Value comes from the text, not the ratios
+- **Why:** ratios and EPS are free elsewhere. The product is cited answers about *why*, and detecting changes between filings. Ratios check the AI, trigger red flags and feed evals.
+
+## 2026-11-23: Retail only for version one
+- **Why:** consistent metrics across companies, meaningful red flags, faster to a working demo, manageable evals.
+- **Guardrails:** sector profiles from day one; missing data → "not applicable"; 5–6 retailers for parsing variety; one non-retail company as a crash test.
+- **Alternatives:** mixed sectors from the start (more general, slower); 3 retailers (too little variety).
+
+## 2026-11-23: Next.js on Vercel for the frontend and API routes
+- **Why:** one project for UI and server endpoints; free Hobby hosting for a personal project.
+- **Alternatives:** Vite + React with Supabase Edge Functions.
+
+## 2026-11-23: Ingestion runs as a Node script, not a serverless function
+- **Why:** large downloads and embedding can exceed serverless time limits.
+
+## 2026-11-23: Numbers from XBRL; Claude for text only
+- **Why:** accuracy. The AI never produces a financial figure; code reads it from tagged data.
+
+## 2026-11-23: Voyage for embeddings, pgvector in Supabase for search
+- **Why:** Anthropic doesn't offer an embedding model; Voyage's free tier covers v1; pgvector avoids a separate vector database.
+
+## 2026-11-23: Public repo from day one; Claude Code teaches as it builds
+- **Why:** employers can see progress and commit history; I need to understand and explain every part.
+
+## 2026-11-23: Tailwind CSS for styling
+- **Why:** the default with Next.js; quick to build the mockup's three screens in milestone 4; free.
+- **Alternatives:** plain CSS / CSS Modules (nothing extra to learn, but slower to build the UI).
+
+## 2026-11-23: Develop inside WSL (Linux), not directly on Windows
+- **Why:** Windows Smart App Control blocks an unsigned compiled file that Vitest needs (Rolldown's native binding), so tests couldn't run on Windows. WSL runs the same OS as GitHub Actions and Vercel, so local results match CI, and Smart App Control stays on.
+- **Alternatives:** a local WebAssembly patch (works, but must be re-applied after every `npm install` and can't go in `package.json` because it breaks clean installs); turning off Smart App Control (lowers the PC's protection).
+
+## 2026-11-23: Supabase CLI for migrations; pgvector and the storage bucket are migrations too
+- **Why:** `npm run db:migrate` (`supabase db push --remote`) applies only migrations that haven't run and records them in the database, so the schema is reproducible and never edited by hand. Creating the `raw-filings` bucket and enabling pgvector in SQL keeps the whole setup in Git.
+- **Details:** bucket is private with no access policies (service-role key only), 50 MB per file (free-plan maximum), HTML only. pgvector lives in the `extensions` schema, as Supabase recommends. Project region East US, close to Vercel's default region.
+- **Note:** Supabase CLI 3.x targets a local Docker database by default; commands for the real project need `--remote`.
+- **Alternatives:** pasting SQL into the dashboard editor (no dependency, but nothing tracks what ran).
+
+## 2026-11-24: Test set: Walmart, Target, Costco, Kroger, Gap, Five Below; Adobe as crash test
+- **Why:** six retailers of different formats and sizes, checked against SEC submissions and XBRL data (each filed an inline-XBRL 10-K in every one of the last 3–4 years checked). Each adds a different case for the parser and the tag fallbacks:
+  - **Walmart:** fixed Jan 31 year end (no 53-week years); COGS tagged `CostOfRevenue`.
+  - **Target:** 52/53-week year (FY ending 2024-02-03 had 53 weeks); COGS tagged `CostOfGoodsAndServicesSold`.
+  - **Costco:** August year end; stopped using the `Revenues` tag after FY2025, so revenue needs a fallback.
+  - **Kroger:** none of the standard COGS tags in recent 10-Ks and `InventoryNet` only outside 10-Ks; likely company-specific tags. The hardest case; gross margin may honestly be "not applicable."
+  - **Gap:** no `InventoryNet` tag; document names changed from `gps-` to `gap-` after the 2024 ticker change.
+  - **Five Below:** smaller company with standard tags: the clean baseline.
+- **Crash test:** Adobe. Software, no inventory or standard COGS tags, so inventory ratios must come out "not applicable"; November/December year end with a 53-week FY2023.
+- **Found along the way:** companies label fiscal years differently (Walmart calls the year ending Jan 2026 "fiscal 2026," Target "fiscal 2025"). One labeling rule is needed; decide it in the company facts task.
+- **Alternatives:** Microsoft as crash test (rejected: reports inventory and COGS, so retail ratios would calculate); Salesforce (works, but its January year end adds nothing the retailers don't cover).
+
+## 2026-11-24: Configurable fiscal-year window instead of "last 3 years"
+- **Decision:** `npm run ingest -- --ticker <T> --from <YEAR> --to <YEAR>` loads 10-K text for that window; all XBRL annual facts are stored for every available year regardless; the frontend gets a year-range picker limited to loaded years. Short window while developing (2 years minimum, so growth rates, red flags and What changed can be tested); longer for the demo.
+- **Why:** lets users compare any span (e.g. 2020–2023) within what's loaded. XBRL is one request per company whatever the span, so storing every year costs almost nothing. Text (download, parsing, embeddings, Claude comparisons) grows per year, so the window controls it.
+- **Fits the free tier (measured 2026-11-24 for the 7 test-set companies):**
+  - XBRL, all years (2009–2026): ~32,000 unique annual facts in total → roughly 13 MB of the 500 MB database.
+  - Raw 10-K HTML: 1.4–4.8 MB each (Kroger largest), average 2.3 MB → ~115 MB of 1 GB storage for 7 years of all 7 companies.
+  - Chunks + embeddings (estimate, to be measured in milestones 2–3): ~3–4 MB per 10-K → ~75 MB for 3 years, ~180 MB for 7 years. Total database for a 7-year window ≈ 200 MB.
+  - If space gets tight: store embeddings as `halfvec` (half the size), or skip Item 8 tables (already planned).
+- **Alternatives:** fixed last 3 years (simpler, but no user choice); loading years on demand (out of scope for v1).
+
+## 2026-11-24: Fiscal year = the calendar year most of its months fall in
+- **Decision:** a fiscal year ending 2026-01-31 is labeled 2025; one ending 2026-08-30 is 2026; one ending 2025-11-28 is 2025. Derived from period dates; the UI also shows "FY ending Jan 31, 2026."
+- **Why:** matches 6 of the 7 test-set companies' own labels (all but Walmart) and the SEC's calendar-year "frames," and gives the same period the same label across companies, so a year range compares like with like.
+- **Verified:** the SEC's `fy` field can't be used. Walmart's 10-K filed 2026-03-13 reports revenue for periods ending Jan 2024, 2025 and 2026, all with `fy=2026`; the period ending 2024-01-31 appears in three filings (`fy` 2024, 2025, 2026).
+- **Alternatives:** the year the period ends (matches Walmart only, and mislabels a year ending in early January).
+
+## 2026-11-24: Keep the latest reported value when filings repeat a number
+- **Decision:** `financial_facts` holds one row per company, concept, unit and period; when several 10-Ks report it, the most recently filed value wins, with its accession number and filing date.
+- **Why:** later 10-Ks restate (correct) earlier numbers; using the latest puts every year on the same basis, as a 10-K's own comparison tables do.
+- **Alternatives:** as originally reported (shows what investors saw at the time, but restated years can be on different bases).
+
+## 2026-11-24: Row-level security on every table; public data is read-only for the browser key
+- **Decision:** RLS on all tables. `companies`, `filings`, `financial_facts`, `ratios`, `red_flags` get a SELECT-only policy and grant for `anon`/`authenticated`; `ingestion_runs` gets none. Only the secret key (server and scripts) writes.
+- **Why:** Supabase exposes tables over a REST API to anyone holding the publishable key, which ships to the browser. The data is public SEC data, so reading is fine; writing must never be. Verified over REST: reads return 200; insert, delete and reading `ingestion_runs` return "permission denied."
+- **Alternatives:** no public access, with every read going through Next.js server routes (tighter, more code for public data).
+
+## 2026-11-24: supabase-js behind a small store interface
+- **Decision:** `@supabase/supabase-js` for database access. Ingest code talks to an `IngestStore` interface (start/update run, upsert company, upsert filings); `supabase-store.ts` implements it with the secret key, and tests use an in-memory fake.
+- **Why:** official client, same REST API and RLS we tested, reused by the frontend later. The interface keeps pipeline logic testable without a database, like the fake clock and fake fetch.
+- **Details:** upserts key on `cik` and `accession_no`, and never send `status` or `storage_path`, so re-running submissions can't undo later steps. Each run is logged in `ingestion_runs`, failed runs included.
+- **Alternatives:** hand-written fetch calls to the REST API (no dependency, but rebuilding what the client does).
+
+## 2026-11-24: Which company facts are stored, and de-duplication verified on real data
+- **Kept:** facts from 10-K and 10-K/A; durations of 350–380 days (52/53-week years); point-in-time values only at a fiscal year end (dates taken from the annual durations). Dropped: 10-Q facts, quarterly values inside 10-Ks, cover-page dates such as shares outstanding in March.
+- **De-duplication (real data, all 7 companies, every year since ~2007):** about half of annual 10-K facts are repeats. Walmart: 8,514 annual facts reported → 4,085 unique; 2,850 periods reported more than once. Totals: 28,252 unique facts stored, 10 MB. Re-running a company leaves the row count unchanged, and the database has 0 duplicate periods.
+- **Restatements:** 47–387 periods per company were later reported with a different value: stock splits (Kroger fiscal 2013 diluted EPS $2.90 → $1.45), reclassifications (Target fiscal 2013 cost of goods sold −2.2%, Gap receivables −10.6%) and rounding (Adobe, ≤0.02%). The latest value is kept, per the decision above.
+
+## 2026-11-24: Ratio engine rules: splits, 53-week years, crash test
+- **Stock splits (resolves the open issue below):** a split is detected when diluted shares change by at least ×1.4 (or ÷1.4) and land within 6% of a clean factor (1.5, 2, 3, 4, 5, 10, 20 or the reverse), with total assets moving less than ×1.5 (otherwise it may be a merger). The prior year's per-share value is divided by the factor, with a note; an unclear jump makes per-share comparisons "not applicable." Result on real data: Walmart fiscal 2021 EPS growth +2.3% (×2.96 → 3-for-1), Kroger fiscal 2013 +4.7% (×1.94 → 2-for-1), instead of −66% and −48%.
+- **53-week years:** values as reported, with a note only where the extra week distorts the metric: growth (a 53-week year compared with a 52-week one) and metrics setting a year's flow against balances (turnover, days, return on assets). Margins compare same-year flows, so they get no note.
+- **Crash test:** companies without their own profile get the retail profile, labeled "Retail metrics applied to a non-retail company (crash test)" on every result. Adobe: 228 results, all labeled; inventory metrics not applicable.
+- **Storage:** every metric for every fiscal year with any data (about 228 rows per company), with the values, tags and notes used in `ratios.inputs`.
+- **Older-year fallbacks:** added `SalesRevenueGoodsNet` (Kroger before 2016) and `CostOfMerchandiseSalesBuyingAndOccupancyCosts` (Gap 2010–2016), each equal to the newer tag in an overlap year. Not added: pre-tax income as a stand-in for Target's missing operating-income years (a different number).
+- **Spot check (Target fiscal 2024):** all 11 computed ratios match an independent SQL calculation from the raw facts, and the raw inputs (net sales $106,566M, cost of sales $76,502M, operating income $5,566M, net earnings $4,091M, inventory $12,740M / $11,886M, diluted EPS $8.86 / $8.94) were checked by hand against the 10-K (tgt-20250201.htm) on 2026-11-24 and match.
+- **Alternatives:** always "not applicable" across splits; scaling 53-week years to 52 weeks (over-corrects, since the extra week is usually slow); all "not applicable" for the crash test.
+
+## 2026-11-24: Retail red-flag rules and thresholds
+Calibrated on the six retailers, fiscal 2015–2025 (66 company-years); about a quarter of company-years get at least one flag.
+
+| Rule | Threshold | Fired | Why it matters |
+| --- | --- | --- | --- |
+| `inventory_outpaces_sales` | inventory growth − revenue growth > 10 points | 6 | Unsold stock piling up usually means markdowns next year. Target fiscal 2021 (+30.5% vs +13.3%) fired a year before its fiscal 2022 margin drop; Walmart fiscal 2021 too. |
+| `gross_margin_drop` | gross margin down > 2 points year over year | 5 | Markdowns, cost pressure or mix shift (Target 2022: 29.3% → 24.6%). |
+| `operating_margin_drop` | operating margin down > 2 points year over year | 8 | Costs outgrowing sales (Five Below 2022 and 2024, Gap 2019). |
+| `negative_free_cash_flow` | free-cash-flow margin < 0 | 4 | Store and equipment spending not covered by operating cash flow (Target 2022, Gap 2020 and 2022). |
+| `weak_cash_conversion` | operating cash flow ÷ net income < 1.0 | 0 | Retailers sit well above 1 because depreciation is non-cash, so falling below is unusual. Kept as a rare-event check. |
+
+- **Left out:** receivables growing faster than revenue. Most retail sales are paid at the till, so receivables are small and their growth noisy (Kroger fiscal 2015 +36 points); judged not a meaningful warning for retail. The receivables-vs-revenue *metric* stays, without a flag.
+- **Behavior:** a rule needing a missing or not-applicable value doesn't fire. Each flag stores a plain-English detail, the numbers that triggered it, and the notes of the metrics used (53-week years, crash-test label). A company's flags are replaced on every run so a flag that stops firing disappears.
+- **Verified:** stored counts match the calibration exactly; re-running a company leaves its count unchanged.
+
+## 2026-11-24: 10-K documents saved once, as raw bytes
+- **Decision:** ingest step 5 saves each 10-K in the window to `raw-filings/{TICKER}/{fiscal_year}.htm`. Skip if `filings.storage_path` is set; if the file is already in Storage (a run that crashed before updating the database), record it without downloading; otherwise download through the SEC client and upload with overwrite turned off. Files over the bucket's 50 MB limit are refused before upload.
+- **Why raw bytes:** the file is stored exactly as the SEC sent it. Older filings aren't always UTF-8, and decoding at download time can silently garble characters; the parser decides the encoding.
+- **Verified:** first run downloaded 21 10-Ks (47 MB); a second run downloaded none and made half the SEC requests (21 vs 42).
+- **Alternatives:** storing decoded text (smaller code path, but loses the original); re-downloading when unsure (breaks the "never twice" rule).
+
+## 2026-11-24: Parser fixtures: latest 10-K for all seven companies, gzip-compressed
+- **Decision:** `npm run fixtures:save -- --write` copies each company's latest stored 10-K from Supabase Storage (not the SEC) to `tests/fixtures/filings/{ticker}-{fiscal_year}.htm.gz`. 1.3 MB in total instead of 16.1 MB raw; byte-identical once unzipped. `.gitattributes` marks `*.gz` binary.
+- **What the fixtures show (input for the section parser):**
+  - All seven are pure ASCII: special characters are HTML entities, so encoding isn't a problem for current filings.
+  - "Item 1A" appears 4–15 times per filing (table of contents in the first 1–6% of the text, the real heading, cross-references in the text); matching the phrase isn't enough.
+  - 5 to 2,577 hidden elements (`display:none`, mostly hidden XBRL facts) must be dropped.
+  - 68–105 page breaks per filing, as CSS `page-break-before/after: always`; Kroger has no `<hr>` with them, so page numbering must use the CSS.
+  - 31k–57k words of visible text per filing.
+- **Alternatives:** raw HTML in the repo (16.1 MB working copy, readable on GitHub); downloading fixtures during tests (needs secrets in CI and the network).
+
+## 2026-11-24: Section parser: htmlparser2, "last heading wins"
+- **Library:** `htmlparser2` (v12): fast, forgiving with messy HTML, four small dependencies, and gives a plain tree we walk ourselves. Alternatives: cheerio (jQuery-style API, more dependencies we wouldn't use), node-html-parser (less strict about HTML rules).
+- **Stage 1, blocks:** decode (strict UTF-8, else Windows-1252); drop `<head>`, scripts, styles, the inline-XBRL header and every `display:none` element; one block per paragraph-like element and per table row; pages counted from CSS page breaks; zero-width characters removed (Kroger uses them as spacers: 12,987 blocks → 5,341).
+- **Stage 2, headings:** a candidate is a block of ≤ 250 characters that starts with "Item N". Every test-set filing lists Items 1–16 twice (table of contents, then body), and cross-references sit inside long paragraphs, so the **last** candidate per item is the real heading. A section ends at the next detected item of any number, so tiny items (1B "None", 6 "Reserved") still end the one before. A bare heading ("ITEM 1.") takes its title from the next line. Out-of-order headings produce a warning.
+- **Rejected:** "first candidate followed by enough text" (tiny real items like 1B have 1–22 words after them, so the section before would run on).
+- **Result:** all five target items (1, 1A, 7, 7A, 8) found in all seven fixtures, in order, with correct titles and openings; 26–155 ms per filing.
+- **Page numbers** are counted from page breaks (cover = page 1), so they can differ from the numbers printed in a filing's footer. Revisit in the chunker task if citations should show printed page numbers.
+
+## 2026-11-24: Passages of ~300 tokens; Item 8 tables skipped
+- **Size:** target ~300 tokens, never over 450, no overlap. Built from whole paragraphs, split at sentence ends only when a paragraph is too long (words as a last resort). Token counts are estimates (1.33 per word; Voyage's tokenizer isn't available offline).
+- **Structure:** a subheading (≤ 12 words, no sentence-ending punctuation) starts a new passage and is stored as its `heading`; text and data-table passages are kept apart; any passage under 60 tokens is merged into the next (or previous) one when it fits.
+- **Tables:** a table is "data" if ≥ 30% of its non-empty cells are numeric; otherwise it's layout (bullets) and treated as text. Data-table rows are dropped in Item 8 (XBRL has those numbers exactly; the notes' text is kept) and become their own passages elsewhere (MD&A segment and comparable-sales tables).
+- **Page furniture removed before chunking:** bare page numbers, "Table of Contents" links, and running headers (a short line on ≥ 8 occasions and ≥ 20% of pages, e.g. "Walmart Inc.").
+- **Bugs found on real data and fixed:** cells wrapping their text in `<p>`/`<div>` (Kroger: 97% of cells) split table rows apart and broke data-table detection (Kroger 908 → 269 passages); page numbers and running headers made 110 passages under 20 tokens (now 4, all legitimate small tables or captions).
+- **Result on the seven fixtures:** 1,598 passages (167–291 per 10-K, ~4,800 for 21 filings); median 120–273 tokens per section; nothing over 450; every kept paragraph appears intact in the passages (tested).
+- **Alternatives:** ~500 tokens with 50-token overlap (broader citations, repeated text); keeping all tables (noisy number-only passages duplicating XBRL); skipping all tables (loses MD&A tables).
+
+## 2026-11-24: sections and chunks tables; ingest step 6 fills them
+- **Schema:** `chunks` stores a page range, heading, kind, word and token counts; copies `company_id`, `fiscal_year` and `item` so search filters on one table; `search_text` is generated from heading + content with English stemming. Unique (filing, item) and (section, chunk_index); RLS read-only for the browser key. `embedding vector(1024)` stays empty until milestone 3, with `embedding_model` required whenever it's set.
+- **Vector index deferred** to milestone 3, when the distance measure (and possibly half-size vectors) is chosen.
+- **Stemming caveat (seen in the test):** "competitive" and "competition" share a stem; "competitors" doesn't. Keyword search alone misses some variants, one reason search will combine keywords with embeddings.
+- **Step 6 (parse):** for each downloaded 10-K in the window not yet parsed (or all with `--reparse`), read it from Storage, parse and chunk it, replace its sections and chunks, then mark it parsed; missing items are warnings, not failures.
+- **Result:** all 21 stored 10-Ks (fiscal 2023–2025) parsed with all five items, including the 14 the parser was never developed against; 105 sections, 4,874 passages (262 tables), average 198 tokens, 15 MB; database 46 MB.
+- **Alternatives:** joining to `filings` for the year at search time; creating a cosine HNSW index now.
+
+## 2026-11-24: Open issue: stock splits leave older per-share values unadjusted
+- **Finding:** "latest reported" only adjusts years that a post-split 10-K re-reports (a 10-K covers three years of earnings). Older years keep pre-split values. Walmart (3-for-1, February 2024): fiscal 2020 diluted EPS $4.75 on 2.85B shares, fiscal 2021 $1.62 on 8.4B shares, a false −66% drop. Kroger (2-for-1, 2015): fiscal 2012 $2.77, fiscal 2013 $1.45.
+- **Not a storage bug:** `financial_facts` holds exactly what was reported. The fix belongs where values are compared.
+- **Options for the ratio engine task:** (a) detect splits from periods reported both before and after (value ratio ≈ 2, 3, 1.5…) and scale earlier per-share and share-count values by that factor, which uses only XBRL numbers; (b) mark per-share comparisons across a detected split as not comparable; (c) both: adjust when the ratio is clean, otherwise mark not comparable. The SEC's split-ratio tag isn't among the stored annual facts for any test-set company, so detection has to come from the overlapping values.
+
+## 2026-11-24: Retail profile: 12 metrics, tag orders from real data
+- **Metrics:** revenue growth, gross margin, operating margin, net margin, inventory turnover, days inventory outstanding, current ratio, cash conversion (operating cash flow ÷ net income), free-cash-flow margin, diluted EPS growth, return on assets, receivables growth vs revenue. Stored as plain numbers (fractions for percentages); a non-positive denominator gives "not applicable" with a reason, never a division by zero.
+- **Tag orders (checked on fiscal 2019–2025 for all 7 companies):** `Revenues` before contract revenue, because for Walmart it's total revenue ($681.0B vs $674.5B in fiscal 2024, the difference being membership and other income); `ReceivablesNetCurrent` before `AccountsReceivableNet`, because Walmart's balance-sheet receivables are $9.98B and the other tag ($4.4B) is a component; `NetIncomeLossAvailableToCommonStockholdersBasic` as a fallback for Target's fiscal 2019.
+- **Notes on tags:** Kroger's only cost-of-sales tag excludes depreciation, so it's used with a "not directly comparable" note; Kroger's capex tag may include intangibles; `ProfitLoss` includes noncontrolling interests.
+- **Expected gaps ("not applicable"):** inventory for Kroger (no standard tag in any filing since 2019, likely a company-specific tag the SEC's company facts don't include) and Adobe; receivables for Target and Five Below (none reported). Coverage report (`npm run profile:coverage`): every other input resolves in all 7 years for every company.
+- **Gross margin uses total revenue**, the same definition for every company. Some retailers quote margins on net sales instead, so figures can differ slightly from a company's own.
+- **Alternatives:** gross margin only where `GrossProfit` is tagged (only Gap, Adobe and some years of Five Below and Costco do); dropping Kroger's cost of sales (strictly comparable, but no margins for the grocer).
+
+## 2026-11-24: Non-retail companies get the "unprofiled" sector profile for now
+- **Decision:** SIC 5200–5999 (retail trade) → `retail`; anything else, like Adobe (7372) → `unprofiled`.
+- **Why:** v1 only has a retail profile; the label makes the crash-test case explicit. How the ratio engine treats `unprofiled` is decided in the profile task.
+
+## 2026-11-24: Bare-bones frontend before milestone 3
+- **Decision:** build an unstyled frontend now (the app is called "Filer" on screen), before search and Q&A: a landing page ("Filer", a company search box, a year-range slider) and a results page that lists everything the pipeline produces for the chosen company and years. Visual design (the mockup) comes later, in milestone 4.
+- **Why:** frontend work takes many small rounds of "do I like this?", so starting early spreads it out. A plain page also shows exactly which features exist today, and which numbers clutter the screen or are missing, before any design effort goes into them.
+- **Search reads, it doesn't fetch:** pressing Enter only reads rows that `npm run ingest` already wrote (no SEC or AI calls), so the page is fast and costs nothing. Loading new companies on demand stays out of scope for v1.
+- **Year slider:** two handles over the company's downloaded 10-K years only. If the downloaded years have a gap (e.g. 2020, 2021, 2023), the slider covers only the latest unbroken run, so a range with a missing year can't be picked.
+- **Data access:** pages read Supabase on the server with the publishable (read-only) key; the secret key is never used by the web app.
+- **Alternatives:** keeping the original order (frontend after Q&A); building the full milestone 4 design first.
+
+## 2026-11-24: SG&A, buybacks, dividends and long-term debt shown as display-only inputs
+- **Decision:** four inputs added to the retail profile and shown in Key financials, with no metric built on them yet (`displayOnly: true`); the XBRL tag column is removed from the page (the tag shows on hover).
+- **Tag orders (fiscal 2019–2025, all seven companies):** SG&A `SellingGeneralAndAdministrativeExpense`, then `OperatingExpenses` with a note (Gap reports one operating-expenses line; Adobe's includes R&D). Kroger has no standard SG&A tag, so it shows "—". Buybacks `PaymentsForRepurchaseOfCommonStock` for all seven. Dividends: common-stock dividends, then all dividends (Gap; Costco before 2021); Five Below and Adobe pay none. Long-term debt: noncurrent first, then Target's tag including finance leases, then Adobe's total including the current portion, each with a note.
+- **Why display-only:** which ratios to build from them (SG&A as a share of revenue, shareholder payout, debt to assets...) is a separate choice.
+- **Alternatives:** adding metrics at the same time; summing Adobe's sales-and-marketing and G&A lines (the profile has no sums, and Adobe is only the crash test).
+
+## 2026-11-24: Citations open the 10-K in a side panel
+- **Decision:** each cited claim in an answer gets a small book icon. Clicking it opens a panel on the right that shows the whole 10-K section the passage comes from, rebuilt from the stored passages, scrolled to the cited passage and highlighted, with the page numbers and a link to the original filing on sec.gov. The panel can be collapsed.
+- **Why rebuild from passages:** we already store every passage of Items 1, 1A, 7, 7A and 8 in order, with pages, so the panel needs no new data and the highlight is exact (the citation points at a passage id). Showing the SEC's own HTML in a frame would need locating the passage inside raw HTML, and sec.gov may refuse to be framed.
+- **Alternatives:** a popup with just the cited passage (no context); linking straight to sec.gov (no highlight, leaves the app).
+
+## 2026-11-24: Embeddings with Voyage voyage-4, 1024 dimensions
+- **Model:** `voyage-4` (Voyage docs checked 2026-11-24): 1024 dimensions by default, matching `chunks.embedding vector(1024)`; $0.06 per million tokens with the first 200M tokens free per account. All 4,874 passages are about 1M tokens, so embedding them uses ~0.5% of the free tokens.
+- **Text embedded:** each passage prefixed with its section title and subheading (e.g. "Item 7. Management's Discussion… — Gross profit rate"), so a passage that never names its topic is still found by it. `input_type` is "document" for passages and "query" for questions.
+- **Requests:** at most 128 passages or ~50,000 estimated tokens per request (Voyage allows 1,000 inputs and 320K tokens); retries with backoff on 429 and 5xx; a hard cap on requests per run. Voyage's docs don't state limits for accounts without a payment method (they're known to be very low); with a card the limit is 2,000 requests and 8M tokens a minute, and the free tokens still apply.
+- **Where it runs:** step 7 of `npm run ingest`, only for passages without an embedding; a filing becomes `embedded` when all its passages have one. Re-parsing deletes the passages, so they're embedded again.
+- **Result (2026-11-24):** all 4,874 passages embedded in 42 requests and every filing marked `embedded`; Walmart's 855 passages were 186,143 Voyage tokens, so the test set is roughly 1M of the 200M free. Stored vectors have length 1.0 (normalized), so cosine similarity equals the dot product. Sanity check: "Why did gross profit margin change?" against Walmart fiscal 2025 ranks the MD&A "Margin" passage first and the executive-officer list last.
+- **Alternatives:** `voyage-4-lite` (cheaper, a little less accurate; cost isn't a constraint at this size); `voyage-finance-2` (finance-tuned, but older, no free tokens beyond 50M, fixed 1024); the Batch API (33% cheaper but free tokens don't apply).
+
+## 2026-11-24: Hybrid search: one Postgres function, rank fusion, no vector index yet
+- **Decision:** `search_chunks(query_embedding, query_text, company, from_year, to_year, match_count, items)` builds two ranked lists over the company's passages in the year range (closest embeddings by cosine distance; full-text matches by `ts_rank_cd`), takes the top 4× `match_count` of each, and merges them with Reciprocal Rank Fusion: score = 1/(60 + meaning rank) + 1/(60 + keyword rank). Returns at most 50.
+- **Why rank fusion:** cosine similarity and keyword rank are on different scales, so adding them would need tuning; ranks combine without any. A passage near the top of both lists wins (maximum score 2/61 ≈ 0.0328).
+- **Keywords are OR-ed:** questions are prose, so requiring every word would miss most passages; "&" from `websearch_to_tsquery` becomes "|" (negations kept), and passages matching more words still rank higher.
+- **No vector index:** one company over a few years is ~800 passages, so exact distance takes milliseconds and is always complete. An approximate HNSW index combined with the company filter can silently return fewer passages than asked for. Revisit if the data grows a lot (pgvector 0.8's iterative index scans address the filtering problem).
+- **Security:** `security invoker`, so the read-only RLS policy on chunks applies; executable by the browser key.
+- **Tried on real questions (`npm run search`):** Walmart margins (top passage first in both lists), Kroger "LIFO charge" (keyword rank 1 lifted the LIFO/FIFO passage from meaning rank 6 to first), Target tariffs within Risk Factors only, Gap Old Navy comparable sales. An unanswerable question ("the CEO's favorite color") still returns passages, but each sits in only one list (scores ≈ 0.016 vs ≈ 0.03), so the Q&A step must decide from the text whether the passages answer the question.
+- **Known issue:** some Target passages have the running header "RISK FACTORS Table of Contents" as their subheading; harmless for search, but worth fixing in the parser before the citation panel shows headings.
+- **Alternatives:** semantic search only (misses exact terms like "LIFO"); a weighted sum of normalized scores (needs tuning); an HNSW index now.
+
+## 2026-11-24: Q&A with Claude citations over search results
+- **Decision:** `answerQuestion` sends the top 8 passages from hybrid search as `search_result` blocks (source `chunk:<id>`, title like "Walmart Inc. FY2025 10-K · Item 7 · Margin (p. 35)", citations enabled), then the question. Claude's citations come back as `search_result_location` with the index of the passage, so every cited sentence maps to one stored passage, which is what the citation side panel needs. One request per question, no loop.
+- **Dependency:** `@anthropic-ai/sdk` 1.14.0 (approved 2026-11-24): typed requests and replies, retries and typed errors.
+- **Models (CLAUDE.md, checked in the Anthropic docs 2026-11-24):** `claude-haiku-5-5` ($0.10 / $0.50 per million tokens) while developing, about $0.001 a question; `claude-sonnet-5-5` ($2 / $10) for Q&A and final evals, about $0.02 a question. Effort `medium`, adaptive thinking (the default). Sonnet 5.5 requests carry the server-side refusal fallback (`fallbacks: "default"`); a refusal that still happens is reported as `declined`, never shown as an answer.
+- **Status, not guessed from free text:** Claude is told to open with "The filings don't answer this question." or "The filings only partly answer this question." when that's the case; the code checks for those exact sentences (`not_answered`, `partly_answered`). An answer with no citations is also `not_answered`. Found in testing: asked for Costco's CEO's favorite color, Claude correctly said the filing doesn't say but cited the CEO's bio, so "any citation = answered" was wrong.
+- **Prompt rules:** only the passages, no outside knowledge; figures exactly as written and no new calculations (numbers are checked against XBRL in the next task); own words, no repeated passage sentences (Haiku repeated a cited sentence before this rule); short prose; no investment advice.
+- **Tried (`npm run ask`):** Walmart gross margin (Haiku and Sonnet), Kroger LIFO across three years, Target tariffs, Gap Old Navy comps plus an unanswerable forecast (partly answered), Costco CEO's favorite color (not answered).
+- **Known quirks:** Haiku sometimes pastes table fragments into a sentence ("Old Navy Global 3 % 3 %"); Sonnet used bold labels and bullets despite the instruction. Formatting only; revisit with the Ask screen.
+- **Alternatives:** a second, structured call to classify answered / partly / not (sturdier, one more request per question; switch to it if evals show the fixed openings are missed); custom-content documents instead of search results (same citations, less natural for retrieved passages); Opus 5.5 (stronger, but CLAUDE.md sets Haiku/Sonnet for cost).
+
+## 2026-11-24: Number check: unique XBRL match, else the filing text, else unverified
+- **Decision:** `checkFigures` pulls dollar amounts, percentages and basis points out of an answer and gives each one a status: `xbrl` (exactly one line item in `financial_facts` has that value within the rounding written, e.g. "$157 million" = 156.5–157.5M, sign ignored), `passage` (otherwise, the figure appears in the passages Claude was given), or `unverified` (neither: possibly calculated or made up). Facts come from the searched years plus the two before (each 10-K reports three years).
+- **Rules learned on real answers:** the first version counted any fact of that size as a match, and coincidences were everywhere: Kroger's $113M LIFO charge (2023) matched a 2025 receivables change; "$157 million" matched 7 facts; "$1.0 billion" 11; "3%" matched a 2.5% tax-rate reconciliation line. Now:
+  - dollar amounts only, with at least 3 significant digits (with 2, a unique "$1.3 billion" match was an unrelated deferred tax asset);
+  - percentages and basis points are checked against the text only (companies define their own ratios; Walmart's gross profit rate is of net sales, ours of total revenue);
+  - a year in the same sentence narrows the facts to that fiscal year or the one before ("fiscal 2026" is our 2025 for Walmart);
+  - the value must belong to one line item; otherwise it isn't counted as XBRL and the result records how many items share it.
+- **Result after the fix:** Kroger's LIFO charges for 2022–2024 match `InventoryLIFOReservePeriodCharge` in the right years; Walmart operating income matches `OperatingIncomeLoss`; ambiguous and coarse figures are verified from the text instead; no unverified figures in four test answers.
+- **What the badge can claim:** "matches XBRL" = the only reported line item with that value; "quoted from the filing" = present in the cited text; "unverified" is shown, never hidden.
+- **Alternatives:** comparing percentages with our ratios (wrong when definitions differ); asking Claude to tag each figure with its XBRL concept (the AI would be checking itself); a fixed relative tolerance such as 1% (ignores how precisely the answer stated the number).
+
+## 2026-11-24: answers table: everything needed to review an answer later, private
+- **Decision:** one row per answered question (migration 20261124233000): company, year range, question, status, full answer, `segments` (the answer split where citations start and stop, to redraw citation icons), `citations` (cited passages with their text), `passages_sent` (every passage Claude saw, with its search ranks), `numbers_checked` (counts plus each figure's status and matched concept), model, stop reason, tokens and latency.
+- **Why these beyond the draft:** the year range and status are needed to reuse or evaluate an answer; `passages_sent` tells "search didn't find it" apart from "Claude didn't use it"; cited text is copied because re-parsing a filing replaces its passages and their ids.
+- **Private:** RLS on with no policy and no grants for the browser key (checked: "permission denied for table answers"); only scripts and server code with the secret key write and read it. People's questions aren't public data.
+- **Every result is stored:** `npm run ask` saves each answer, including "not answered" ones and the no-passages case, so evals can count admitted unknowns.
+- **Alternatives:** a public read policy (exposes what people ask); storing only passage ids (breaks after a re-parse); a separate citations table (more joins for no current need).
+
+## 2026-11-24: POST /api/ask: one server route, guarded before any paid call
+- **Decision:** `src/app/api/ask/route.ts` takes `{ ticker, question, fromYear, toYear }` and runs `handleAsk` (lib/qa/ask.ts): validate → reuse a recent identical answer → daily cap → search → Claude → number check → save. The response has numbered sources and the number check, in the same shape for new and reused answers. Runs on the server only, so the secret Supabase key and the Anthropic and Voyage keys never reach the browser.
+- **Guards, cheapest first:** bad input → 400 and unknown ticker → 404 before anything is paid for; 5 questions a minute per visitor address (kept in server memory, so rough across instances); at most 50 new answers per UTC day across everyone (`ASK_DAILY_LIMIT`), counted from the `answers` table so it holds across instances (≈ $1/day on Sonnet, with the Claude Console spend limit as a second backstop); one capped Voyage client per request; `maxDuration` 60 s.
+- **Reuse:** the same question (ignoring case and spacing) for the same company, years and model within 30 days returns the stored answer with no AI call (0.5 s instead of ~9 s in testing). Declined and cut-off answers are never reused.
+- **Model:** Haiku while developing, Sonnet when deployed (`NODE_ENV`), overridable with `ASK_MODEL=haiku|sonnet`, per CLAUDE.md.
+- **Errors:** a Voyage or Claude failure → 502 with a plain message; details go to the server log only, never to the browser.
+- **Tried on the dev server:** new question 200 (9.5 s), repeat 200 cached (0.5 s), 400 / 404 / 400 for missing question, unknown ticker and non-JSON, 405 for GET, 429 on the sixth quick request.
+- **Alternatives:** a Server Action (tied to a form; a plain JSON route is easier to test and reuse for evals); a shared rate limiter such as Redis (another service; the database-backed daily cap covers cost, which is what matters); streaming the answer (better feel for long answers; revisit with the Ask screen).
+
+## 2026-11-24: Running headers with page numbers are page furniture (parser fix)
+- **Finding (milestone 3 check):** Target's 2025 10-K prints "TARGET CORPORATION 2025 Form 10-K 51" (page number changing) and lines like "RISK FACTORS Table of Contents" on every page. The repeat detector compared exact text, so these survived and became the subheading of 38 of Target's 172 passages. Because subheadings go into both the keyword index and the embedded text, unrelated passages (gift cards, stock compensation) matched questions mentioning "Target" or "2025".
+- **Fix:** repeats are counted on the line with its numbers blanked ("TARGET CORPORATION # Form #-K #"), only for lines that contain letters; short lines containing "Table of Contents" are dropped. Same thresholds as before (8 times and 20% of pages).
+- **Effect:** fixture audit 38 → 0 furniture subheadings, the other six fixtures unchanged passage for passage; all 21 filings re-parsed and re-embedded (Target 493 → 480 passages, every other company identical; 1.05M Voyage tokens, still within the free tier; coverage still 21/21). The buyback passage went from 7th to 1st by meaning within Target's fiscal 2025.
+- **Alternatives:** stripping only the "Form 10-K" pattern (too specific to one filer); ignoring subheadings in search (loses useful topic words like "Share Repurchases").
+
+## 2026-11-24: Retrieval fixes from the milestone 3 check
+- **Diagnosis first:** each miss was traced to where the needed passage ranked before changing code.
+- **Tables stay with their lead-in:** Gap's "…comp sales by brand is as follows:" was chosen but the table itself ranked 10th. When a chosen passage is directly followed by a table in the same section, that table is added right after it (at most 4 added).
+- **Each year searched on its own, then years take turns:** Target's top 8 held 7 fiscal 2024 passages. Taking turns from one shared ranked list still dropped Kroger's 2025 LIFO explanation, although it ranks first within its own year. Now one embedding, one search per year, 4 slots per year (8 for two years, up to 12).
+- **Deeper candidate lists:** with 4 slots, search_chunks only looked at 16 keyword matches, so a passage at keyword #19 got no keyword credit; each search now ranks at least 12 candidates (48 per list) before keeping its top few.
+- **The company's own name is left out of the keyword search:** every passage searched is that company's, so "Target" in the question matched nearly all of them and pushed the buyback passages to keyword #19 and #24. Without it they rank 1st and 2nd. The meaning search still gets the full question.
+- **Alternatives:** sending more passages (costs more, and the right one still ranked 16th); asking Claude to request more passages in a loop (more calls, CLAUDE.md prefers no loops); a reranking model (another service; revisit in milestone 5 if evals show a need).
+
+## 2026-11-24: Milestone 3 check passed: 10 of 10 correct, cited answers
+- **Check:** `npm run check:questions` runs 10 hand-written questions (all six retailers; margins, buybacks, membership fees, LIFO, operating profit, comps, store growth, tariffs, plus two the 10-K can't answer) through the same pipeline as POST /api/ask on Sonnet, with reuse of stored answers off. Report: `docs/checks/milestone-3-questions.md`.
+- **First run:** 8 complete, 2 incomplete but honestly marked "partly answered" (Gap comps, Target buybacks), no wrong statements, no unverified figures.
+- **After the parser and retrieval fixes:** 10 of 10 correct and cited, each reviewed against its cited passages; 0 unverified figures. Cost of all runs about $0.75.
+
+## 2026-11-24: Ask screen with citation side panel (milestone 4)
+- **Decision:** the results page's Ask section is a Client Component (`components/ask-panel.tsx`) that posts to `/api/ask` for the company and years on the page. Each cited part of the answer ends in a book button numbered like the source list; clicking it opens a panel on the right with the whole 10-K section, scrolled to the cited passage and highlighted, plus page numbers and a link to the filing on sec.gov. The panel closes to a "Show source" tab on the right edge; on phones it fills the screen.
+- **Section data:** `GET /api/section?passage=<id>` returns the filing, the section's item, title and pages, and all its passages in order, read with the publishable key (10-K text is public). Switching to another citation in the same section only moves the highlight; another filing's section is fetched.
+- **Shown plainly:** status notes for partly answered, not answered, declined and cut-off answers; the number check line with any unverified figures named in red; the model, and whether an earlier identical answer was reused. `**bold**` labels in answers render as bold (pure helper `splitBold`).
+- **Kept bare-bones** to match the milestone 2.5 pages; the mockup-based design pass is the user's call.
+- **Alternatives:** opening sec.gov in a new tab (no highlight, leaves the app); a popover with only the cited passage (no surrounding context); fetching the section straight from the browser with supabase-js (works with RLS, but a route keeps the browser free of database query code).
+
+## 2026-11-24: Keep the bare-bones look; no mockup design pass
+- **Decision:** the plain milestone 2.5 pages are the design. The mockup-based design pass and the separate Overview styling task are dropped from milestone 4; its "done when" becomes: the three screens work with real data in the bare-bones layout and every page is usable at phone width.
+- **Why:** the user prefers it after using it: it shows exactly what the tool has, with nothing decorative between the reader and the numbers and citations.
+- **Alternatives:** applying the mockup's styling (the original plan).
+
+## 2026-11-25: Risk Factors comparison: code finds the changes, Claude explains them
+- **Decision (user's choice, option B):** code splits each year's Item 1A into individual risks, matches last year's to this year's and computes the exact word-level changes; Claude (Haiku, Batch API) only summarizes each change in plain English and rates how material it is. No change can be invented or missed, and wording shifts like "could require" → "has required" are found by a diff, not noticed by a model.
+- **Splitting:** the parser now remembers emphasis (a block counts as bold/italic when ≥ 90% of its letters are). Risk titles are emphasized sentences of 4–75 words; short emphasized lines without end punctuation are category headings. Kroger has no title sentences, only ALL-CAPS headings, so when a section has fewer than 3 titles each heading starts a risk. Fixtures: 14–37 risks per filing.
+- **Matching:** identical titles (ignoring case, punctuation, spacing) first, then the best word overlap of title and opening 60 words, greedily, at ≥ 0.45; leftovers are added or removed. Identical full text → unchanged, else modified.
+- **Diff:** longest common subsequence over words after trimming the shared start and end; above 6M word pairs a risk counts as fully rewritten. Changes that only swap numbers (years, note references) are flagged so they don't need an AI summary.
+- **FY2024 → FY2025 on real filings:** Target added 3 risks (business transformation, Roundel ad network, shareholder activism); Gap added an AI risk and folded two debt risks into its indebtedness risk; Costco added an ESG risk and moved ESG wording out of its regulation risk; reworded titles matched (Gap "Trade matters may disrupt our supply chain." → "Trade matters, including the imposition of tariffs…").
+- **Alternatives:** Claude comparing whole sections and quoting both years (simpler, but can miss changes in a 13,000-word section); embeddings for matching (word overlap was enough on the test set).
+
+## 2026-11-25: risk_changes table, Haiku summaries in one Message Batch, What changed screen
+- **Table (approved):** one row per risk per pair of consecutive fiscal years (migration 20261125090000): kind (added, removed, modified, unchanged; unchanged kept so the screen can count them), category, both titles and texts, pages, match similarity, the word diff and its counts, a numbers-only flag, a `change_key` fingerprint, and Claude's `summary`, `materiality` (high / medium / low) and model. Public read-only like the other filing data; only the pipeline writes it.
+- **Summaries:** `npm run risks` builds every pair's rows, reuses a stored summary when the change_key matches (re-runs don't pay twice), and sends the rest as one Message Batch (half price; CLAUDE.md: bulk jobs use Haiku and batches). Each request returns JSON `{summary, materiality}` enforced by a schema; the prompt says to use only the text given and defines materiality (high: new or removed risk of substance, or wording showing a risk materialized, like "could affect" → "has affected"). Numbers-only changes get a fixed summary and no AI call. Polling is capped at 240 checks (an hour at 15 s); a failed request is stored without a summary and retried next run.
+- **Screen:** the results page shows each pair whose later year is in the selected range: new, removed, then reworded risks, most material first, with the summary; the exact wording changes (struck through → underlined) and full texts behind toggles; unchanged risks counted.
+- **Result (2026-11-25):** all seven companies, 14 year pairs, 347 rows; 260 summaries (37 reused on the second run), 0 failed; each batch finished in about 3 minutes. Spot check on Walmart: the tax and trade risk now says tariffs have already hit margins (rated high); a removed parenthetical is rated low with a summary saying nothing substantive changed. Possible improvement: show a few words of context around each wording change.
+- **Alternatives:** storing only changed risks (no "N unchanged" count); calling Claude per change without a batch (twice the price, no benefit for a job nobody waits on); a separate summaries table (one more join for no current need).
+
+## 2026-11-25: Q&A eval: 58 cases, programmatic checks plus an Opus judge; Sonnet 79.3%, Haiku 75.9%
+- **Built with the Claude API skill's build-eval guide**, with the user's sign-off on the cases (58: the 10 milestone-3 questions, 30 numeric questions generated from XBRL, 10 a 10-K can't answer, 8 explanation questions) and on the grading after a pilot.
+- **Grading:** `correct` (headline): numeric = the expected XBRL figure stated within the answer's own rounding AND shown in a cited passage (so a figure recalled from memory doesn't count); unanswerable = the app says the filings don't answer; others = answered with no claim judged unsupported. `supported`: an Opus 5.5 judge (not a model under test) rates each cited claim against its passage (supported 1, partly ½, unsupported 0), with structured output, the full answer for context, and the text treated as data; it passed five known negatives including an injected instruction. Also `answered` (wrong refusals) and unverified figures.
+- **Runner:** the guide's scaffold calling the real `handleAsk` pipeline (stored-answer reuse off, saves captured so eval runs stay out of the answers table and its daily cap); resume, backoff, per-case time limit, served-model check, and a harness fingerprint the user approves before any run after the runner or grader changes. Results are files plus a report; the planned `eval_results` table was dropped.
+- **Two grader fixes found by reading results, each followed by a re-run:** the pilot judge misread a cited excerpt without its sentence ("sales were $134,058 million" without "Excluding fuel"), so the judge now sees the full answer; the first full run graded Costco's "$7,367 … presented in millions" as thousands, so a bare amount now counts in a scale only when the answer states it. First full run (old grader): Sonnet 77.6%, Haiku 74.1%.
+- **Final (one run each):** Sonnet 79.3% ± 10.4, Haiku 75.9% ± 11.0; both 10/10 on unanswerable questions; judged citation support 98.1% and 99.3%; $0.0135 vs $0.0009 per question; full comparison about $2.10 including the judge.
+- **Findings:** the model gap is within the noise, so Haiku is a credible cheaper option. 9 of Sonnet's 12 misses are figures only in Item 8 statement tables, which search excludes because XBRL has them: the app declines honestly. Proposed fix: send the company's key XBRL figures to Claude as a citable source, then re-run this eval to measure it. Known quirk: Claude's own roundings ("about $29.3 billion" from $29,348 million) count as unverified figures.
+- **Alternatives:** Haiku as judge (cheaper, but a model under test); pairwise Sonnet-vs-Haiku judging (fits a comparison, but absolute scores are needed for the README); 2 runs per case (±9 points instead of ±11, twice the cost).
+
+## 2026-11-25: Reported XBRL figures as citable sources for Q&A: eval 79.3% → 100% (Sonnet), 75.9% → 98.3% (Haiku)
+- **Decision:** `handleAsk` loads the company's facts first and turns the 16 Key financials figures for each fiscal year asked about into short citable passages ("Target reported net income for the fiscal year ended January 31, 2026: $3,705 million (XBRL us-gaap:NetIncomeLoss)"), sent after the search results. Same profile and tag order as the Key financials table; exact amounts with units; negative ids so they never collide with stored passages; the prompt says to quote and cite them for figures; the side panel shows an XBRL citation as the figure and its tag. The same facts still check the answer's numbers.
+- **Why:** the eval showed 9 of Sonnet's 12 misses were figures only in the Item 8 statement tables, which search excludes because XBRL holds them exactly. This keeps CLAUDE.md's rule: the number comes from XBRL, Claude only quotes it.
+- **Measured on the same 58 cases (variants v2, v3):** Sonnet 100% (all 12 earlier misses fixed, none broken), Haiku 98.3% (one wrong refusal); wrongly declined answerable questions 7 → 0 on Sonnet; judged citation support unchanged (98.6%, 99.6%); Costco answers now state units ("$13,335 million").
+- **Costs and caveats:** about 40% more input per Sonnet question ($0.0135 → $0.0192); Haiku with XBRL ($0.0012) beats the original Sonnet on quality and price. The eval is now near its ceiling and the numeric cases became easier because the figures are sent along, so the next eval round needs harder cases. Haiku sometimes pastes the XBRL line verbatim after paraphrasing it.
+- **Alternatives:** indexing the Item 8 tables as searchable passages (bulky table rows, and search could still miss them); answering numeric questions straight from XBRL without Claude (no explanation or context); sending only the figures a question mentions (needs a classifier step; 16 short lines per year are cheap).
+
+## 2026-11-30: Numbers / Text tabs on the results page
+- **Decision (user's request):** below the company details and above Key financials, two tabs split the page: **Numbers** (Key financials, Ratios, Red flags, 10-K filings and sections, All XBRL facts) and **Text** (Ask the filings, What changed). The page opens on Numbers.
+- **How:** both panels render once on the server and a small client component shows one, so switching is instant and keeps state (an answer in Ask survives a trip to Numbers). The tab is recorded in the URL with `history.replaceState` (`?tab=text`, Numbers left out as the default), so a link opens straight to Text without a reload.
+- **Layout:** the tab row spans the full width with the tabs on the left; the right side is kept free for the planned "Add Company to Compare" button.
+- **Alternatives:** separate URLs per tab with a server round trip (loses the Ask answer when switching); tabs without URL sync (links can't open on Text).
+
+## 2026-11-30: "View in the full 10-K" in Ask the filings
+- **Decision (user's request):** the citation side panel has a "View in the full 10-K" button. It swaps the panel's parsed section for the original filing from the private `raw-filings` bucket, with the cited passage highlighted in yellow and scrolled into view; "Back to the section" swaps back. Picking another source while it's open loads that one. First built as a full-screen viewer, then moved into the side panel at the user's request: the filing's HTML wraps to the panel's width without shrinking the font, so the answer stays visible beside it. XBRL citations have no button because they aren't passages in the document.
+- **How:** `GET /api/filing?passage=id` (server only, because reading the bucket needs the secret key) looks up the passage's filing, downloads the stored HTML and adds a `<base>` pointing at the filing's sec.gov folder so its images load. The page shows it in an iframe with `sandbox="allow-same-origin"` and no `allow-scripts`, and the response carries a Content-Security-Policy that allows no scripts and lets only this site frame it. The parent page then searches the filing's visible text for the passage's opening 14 words, ignoring spacing, case and curly quotes and allowing for words split across tags (`find-in-text.ts`, tested). It wraps the match in `<mark>`. If the passage can't be found, the viewer says so and shows the filing from the top.
+- **Checked in the browser (Target FY2025):** an Item 7 paragraph and an Item 8 note paragraph were both highlighted and scrolled into view. The roughly 2 MB file is cached by the browser for a day, since a filed 10-K never changes.
+- **Alternatives:** framing sec.gov directly (sec.gov blocks framing, and we couldn't highlight inside another site's page); linking out only (already there as "Open on sec.gov", but it loses the exact spot); the side panel alone (it shows only the parsed section, without the original layout and tables).
+
+## 2026-11-30: The source panel makes room for itself and can be resized
+- **Decision (user's request):** while the citation side panel is open on a screen 640px or wider, the page gets right padding equal to the panel's width, so the answer re-wraps beside the panel instead of running under it. The panel's left edge is a drag handle (a grey grip): drag to resize, arrow keys move it 32px, double-click resets to 480px. The width stays between 320px and leaving the page 360px, and is remembered in this browser. Phones keep the full-width panel with no handle.
+- **How:** limits live in `panel-width.ts` (tested). The padding is set on `<body>` by an effect and removed when the panel closes or the component unmounts. Pointer capture keeps the drag on the handle, and during a drag the 10-K frame ignores the pointer, because otherwise an iframe swallows mouse moves that cross it. A ref, not React state, tells the move handler a drag is on, because state only updates after a re-render, so the first moves of a quick drag were ignored (found in the browser check).
+- **Alternatives:** a two-column grid that includes the panel (it would mean restructuring the page around a component deep inside the Text tab); a few fixed sizes (small / medium / large) instead of dragging (simpler, but less control on wide screens); keeping the overlay (it hides the answer, which is what prompted this).
+
+## 2026-12-01: Numbers and text pick their years separately; the year slider is gone
+- **Decision (user's request, from a planning note):** searching a ticker opens the company page with no year choice. **Numbers** (Key financials, Ratios, Red flags) show the latest 3 fiscal years, and "Change Years − / +" shows 1 to 10. **Text** (Ask the filings, What changed) covers the latest 2 downloaded 10-Ks, and "+ Add FY2023" adds the next prior year. Only downloaded years can be added, and they must stay unbroken. "− Remove" goes back down to 2. What changed now shows only comparisons whose two years are both covered, so 2 years means one pair (the latest redline) and adding a year adds the pair before it.
+- **Why:** XBRL history is stored for every year from one small SEC request, so numbers needn't be tied to which 10-Ks were downloaded. The 10-K text is the expensive part (download, parse, embed, summaries), so text stays on what's loaded. For now the website never downloads (Option A). Live ingestion of any SEC company is the long-term goal and would need background jobs and caps.
+- **How:**
+  - The page renders all available number years (up to 10) once. A client wrapper keeps the count and the year cells read it, so − / + is instant, never reloads, and leaves an answer in Ask alone. The count is in the URL (`?years=5`, default left out).
+  - Text years come from the URL (`?textYears=3`), so changing them reloads the page data. Ask then starts fresh, because an answer belongs to the years it searched.
+  - The label column stays fixed while a wide table scrolls sideways.
+  - Year rules live in `years.ts` (tested).
+- **Known limits:** footnote numbers are shared across all 10 rendered years, so a note can belong only to a hidden column. The planned "What changed shows one pair with a step-back selector" idea is covered by this instead. Clicking a search suggestion now opens the company directly, since there's no slider to set first.
+- **Alternatives:** keeping a year range that drives both (the original design; it ties cheap numbers to expensive text); re-rendering the numbers on the server for each − / + (a round trip per click, and it risks resetting Ask); allowing text years with gaps (needs schema changes to Ask, search and stored answers; deferred).
+
+## 2026-12-02: The full 10-K opens instantly
+- **Decision (user's request):** "View in the full 10-K" should open at once. The panel now loads the original filing in the background as soon as a 10-K source opens, and keeps it loaded while the parsed section is showing, so switching either way is instant.
+- **How:**
+  - **One link per filing.** `GET /api/filing?filing=45` replaces `?passage=123`. The browser files its saved copy under the link, so per-passage links meant a second citation from the same 10-K downloaded the whole file again. `filingViewUrl` (tested) builds the link so everything that loads a 10-K asks for the same one. The copy is kept for a week (`immutable`), since a filed 10-K never changes.
+  - **Loaded in the background.** The viewer is mounted when the section loads and keyed by filing, so another citation from the same 10-K only moves the highlight (old marks are unwrapped first; ours carry a `data-filer-highlight` attribute so the filing's own `<mark>`s are left alone).
+  - **Hidden by covering, not hiding.** The section view sits on top of the frame. Browsers skip layout for frames that are `display:none` or invisible, and laying out a long filing took about 1.4 s when it was shown (found in the browser check). Covered, it is laid out and scrolled to the passage ahead of time; showing it took about 17 ms. `inert` keeps the covered frame away from the keyboard and screen readers. Scrolling happens inside the frame only, so the page around the panel doesn't move.
+  - Fixed in passing: "Back to the section" now scrolls to the cited passage again instead of the top.
+- **Cost:** each 10-K source opened downloads its filing once (about 150 KB compressed for Target FY2025), even if the full 10-K isn't viewed. Only the open source is loaded, not every cited filing, to keep Supabase egress low on a public demo.
+- **Alternatives:** prefetching every cited filing (more egress for filings nobody opens); caching the cleaned HTML on the server (Next's cache isn't meant for multi-MB files, and the browser copy already covers repeat opens); storing a cleaned copy at ingest (more storage and a migration for a small gain).
+
+## 2026-12-02: The source panel shows only the full 10-K
+- **Decision (user's request):** a 10-K citation opens straight into the original filing, with the cited passage highlighted. The parsed-section view, its "View in the full 10-K" / "Back to the section" toggle and the "Open the filing on sec.gov" link are gone. The user's reasoning: the section view looked tidier, but the whole original 10-K is more useful, and it makes the sec.gov link redundant. XBRL citations still show their figure.
+- **How:** the panel still asks `/api/section` for the header (company, fiscal year, Item and pages) and the filing id. The 10-K frame is kept while the next source loads, so a citation from the same filing moves the highlight without reloading, and a loading note covers the frame until the new source's details arrive, so the old filing never shows under the new header. An XBRL source covers the frame instead of removing it, so going back is instant (13 ms in the browser check). A slower answer from an earlier click is now ignored.
+- **Speed fix (same day):** moving the highlight to another part of a long 10-K took about 3 s. The search itself was under 1 ms; building the searchable copy of the text took the rest, because `find-in-text.ts` grew a string with `+=` and checked `endsWith(" ")` per character, which makes the engine re-copy the whole string each time (work grows with the square of the length). It now collects characters in arrays, joins once and remembers the last space in a variable. In the browser a switch now takes about 30 ms, and a citation from another filing about 190 ms. A test with 280,000 characters guards it (the old code took 7.5 s on it and fails).
+- **Left as is:** `/api/section` still returns the section's passages, which the panel no longer shows. They're small, and trimming them is a later clean-up.
+- **Alternatives:** keeping the toggle with the 10-K as the default (two views to maintain for little gain); keeping the sec.gov link (the in-app 10-K is the same document, and it's highlighted).
+
+## 2026-12-02: A site-wide 10-K panel with a book button
+- **Decision (user's request):** the 10-K side panel works on every page, not only from a citation in Ask the filings. A book button in the top right corner opens it and turns into an open book while it's open. The user chose:
+  - **What the book opens:** the 10-K last open, at the spot it was left; if none yet, the current company's latest downloaded 10-K. On the landing page with nothing read yet it says to open a company.
+  - **A year picker** in the panel header switches between the company's downloaded 10-Ks.
+  - **Remembered across reloads:** which 10-K is open, its highlighted passage (when opened from a citation) and the scroll spot of the last 20 10-Ks read, saved in this browser.
+  - The FY links in the "10-K filings and sections" table now open that 10-K in the panel instead of sec.gov.
+- **How:**
+  - The panel moved out of Ask the filings into `FilingPanelProvider` in the root layout. A layout isn't re-rendered when moving between pages, so the open 10-K, its scroll and the panel's state carry over (checked: going to the landing page kept the same frame at the same spot). Ask's citation buttons and the filings table call it through a React context (`useFilingPanel`).
+  - Closing slides the panel off-screen (`translate-x-full`, `inert`) instead of removing it, so reopening is instant and nothing reloads.
+  - The viewer reports scrolling (at most every 300 ms) and the spots are kept in `panel-memory.ts` (tested; malformed saved values count as nothing saved). After a reload the 10-K isn't fetched until the book is pressed, so a visit that never opens it costs no download.
+  - The year picker reads `GET /api/filings?ticker=` (read-only key; `filing-choices.ts`, tested).
+  - The current company comes from the address (`/company/TGT`), not from the page reporting it: the first version waited for the page's data and a quick click said "open a company" on Target's own page (found in the browser check).
+  - The button is positioned by the panel's width only while open. The server can't see the width saved in this browser, so giving the closed button that style made the first render disagree and left the button 175 px off once opened (found in the browser check).
+  - Phones: the open panel is full width, so the book button steps aside and the panel's × closes it.
+- **Checked in the browser (Target):** fresh book press opens FY2025; close and reopen keep the frame and spot; a reload restores FY2025 at the same spot (and the citation highlight when it came from one) in about 0.3 s; the picker switches to FY2024 and back to FY2025's saved spot; the landing page keeps the panel; phone width works.
+- **Alternatives:** keeping the panel inside Ask (not reachable from Numbers or the landing page); remembering only while browsing (the user chose across reloads); a separate full-page 10-K reader (loses reading beside the numbers).
+
+## 2026-12-02: The panel slides, and citations scroll instead of jump
+- **Decision (user's request):** clicking a citation while its 10-K is open jumped straight to the passage, so the reader lost track of where they'd been taken. It now scrolls there quickly. The panel also slides in and out instead of appearing.
+- **How:**
+  - **Scroll:** `scroll-motion.ts` (tested) sets the timing: 300 ms plus 1 ms per 100 px, at most 650 ms, easing in and out, so a long jump still finishes quickly. The viewer drives it frame by frame (`requestAnimationFrame`) instead of the browser's built-in smooth scroll, whose speed we can't set. It stops if the reader scrolls with the wheel or a finger, so it never fights them. The first placement after a 10-K loads, and a remembered spot, are still instant, since there's nowhere meaningful to scroll from.
+  - So that the reader actually sees the scroll, the 10-K is no longer covered by "Loading…" while a citation's details load when it's already the right filing (the same fiscal year in the year picker's list). A different filing is still covered, so it never shows under the new header.
+  - **Slide:** the panel is now rendered (closed, off-screen) as soon as the page runs in the browser, so opening can slide it in; before, it appeared only on first open, with nothing to slide from. It isn't rendered on the server, because the server can't know this browser's saved panel width. The page's room for the panel and the book button move in step with it (200 ms, ease-out); the page's padding doesn't animate while the panel's edge is dragged, because it would lag behind the handle.
+  - **Reduced motion:** a reader whose system asks for less motion gets no slide and no scroll animation.
+- **Checked in the browser (Target, 1200 px wide):** opening slid the panel, the page padding and the button together over about 200 ms. Source 6 → source 5 scrolled from 50,213 to 55,669 px, with a slow start and a gentle stop, about 400 ms after the click. Not checked: a citation in another section of the same open 10-K (this answer's two FY2025 sources share one section).
+- **Alternatives:** the browser's `scrollTo({ behavior: "smooth" })` (its duration isn't ours to set and differs between browsers); a fade instead of a slide (a slide shows where the panel lives).
+
+## 2026-12-02: A book button on each risk factor
+- **Decision (user's request):** every risk in What changed has a small book before its title that opens the original 10-K in the panel, scrolled to that risk with its heading highlighted. New and reworded risks open in the newer year's 10-K (the current wording); removed risks open in the older year's (the last place they appear). The button turns black while its risk is the one showing, like Ask's citation buttons.
+- **How:** `risk-view.ts` gives each risk a `source` (fiscal year and the title plus text, tested), and the page passes the downloaded 10-Ks' ids by year. The panel gained `openPassage` (open a 10-K at a passage that isn't an Ask citation); it shares one code path with the year picker's `openFiling`, and the passage is remembered across reloads like a citation's. No new data or migration: the risk rows already store each risk's title and text. A risk whose 10-K isn't downloaded gets no button. The status line now says "The passage is highlighted" rather than "The cited passage", since a risk factor isn't a citation.
+- **Checked in the browser (Target, FY2023–FY2025 covered):** all 40 risk buttons opened the right 10-K and found the risk (one needed a second try only because the test clicked before the first 10-K had loaded). Only the heading's opening words are highlighted, as with citations (the search uses the first 14 words).
+- **Alternatives:** two buttons for reworded risks (old and new wording; more clutter, and the wording changes are already listed under the toggle); linking to sec.gov (no highlight, and the in-app 10-K replaced that link).
+
+## 2026-12-02: Small book buttons toggle the panel
+- **Decision (user's request):** the small book buttons (Ask's citations and Sources list, and each risk factor) work like a toggle. While a button's passage is showing in the panel it draws an open book; clicking it again closes the panel. Clicking a different book still switches the panel to that passage. This matches the big book button in the corner.
+- **How:** the panel's shared API gained `close()`. Each small button already knew whether it was the active one; now that also picks the icon (`SmallBookIcon open`) and what a click does. Buttons carry `aria-pressed` so screen readers announce them as on/off. Closing only slides the panel away, so clicking the book again reopens it at once at the same spot.
+- **Checked in the browser (Target):** a risk book, a citation book and its Sources-list entry each opened the panel with an open book, then closed it on a second click; only the active passage's books were open.
+- **Alternatives:** a separate close icon next to the active button (one more control); keeping the panel open on a second click (the user wanted a quick way to put it away from where they are).
+
+## 2026-12-18: Phase 1 plan approved — numbers for any company
+- **Decision (user's request):** start working toward any SEC company, not only the seven loaded ones, in phases: (1) numbers for any company, (2) 10-K text on demand through a job queue, (3) guardrails, (4) a parser that copes with every kind of 10-K, (5) cache and cleanup. Phase 1 first because it needs no AI (free per company), a few SEC requests and no worker.
+- **Choices approved for phase 1:**
+  - Companies loaded from the website store only the XBRL facts the profiles use (about 600 rows instead of about 4,000), so thousands fit in the free plan's 500 MB; the seven demo companies keep everything.
+  - A company's numbers load automatically when its page is visited (started by the page in the browser, so search-engine crawlers don't trigger loads).
+  - Caps: 100 new companies a day for the whole site, 10 an hour per visitor; both easy to change.
+  - A generic profile for every non-retail company now; banks, insurers and REITs get their own later.
+- **Alternatives:** storing every fact and moving to the paid plan sooner; a "Load" button instead of loading on visit (one more click for every new company); starting with the 10-K text (needs a worker and AI spending first).
+
+## 2026-12-18: Search covers every SEC ticker (phase 1, step 1)
+- **Decision:** a new table `sec_tickers` (migration 20261218090000) holds the SEC's full ticker list (10,331 tickers), and search asks the server as you type instead of filtering a list in the browser. Companies not loaded yet are marked "not loaded yet"; their page shows the company's name and CIK and says it isn't loaded, ready for step 3 to load it from there. A ticker the SEC doesn't list is still a 404.
+- **Why a table, not the SEC file on each search:** the SEC asks for few requests, and its file is 790 KB; one copy refreshed weekly costs one request a week. Too big to send to every browser, so the server searches it.
+- **How:**
+  - `npm run tickers:refresh` (`tickers-refresh.ts`, tested) downloads the list once, upserts every row with the same `refreshed_at`, then deletes rows with an older time: tickers the SEC dropped. A list under 5,000 entries stops the refresh before anything is written, so a broken download can't empty the table. Run by hand for now; scheduled once deployed.
+  - `/api/companies/search?q=` (`company-search.ts`, tested): the query is cleaned (letters, digits and . & ' , - only; at most 60 characters), so it can't act as a wildcard or a filter. Three small database queries (ticker starts with, name starts with, name contains) narrow 10,000 rows to a few dozen candidates; the existing ranking rules order them, with a new tie-breaker: loaded companies first (for "target", Target Corp before Target Group Inc.). A loaded company opens under its stored ticker, and its share classes (BRK-A / BRK-B) collapse into one result.
+  - The search box waits 150 ms after the last keystroke, and only the newest answer is used, so a slow early reply can't overwrite a newer one. Enter pressed before suggestions arrive asks first, then opens the best match.
+- **Measured:** 0.6–0.9 s per search from the dev machine (two round trips to the database); fine for now, and a single database function could halve it later. The first refresh took 88 s, mostly database writes in 11 batches; fine for a weekly job.
+- **Noticed, not fixed:** Next.js reports that the site-wide 10-K panel reads the address (`usePathname`) outside a `<Suspense>` boundary in the root layout (from 2026-12-02); it's a development warning, not a broken page.
+- **Alternatives:** sending the whole list to the browser (about 150 KB compressed on every visit); Postgres full-text or trigram search (better for typos, but an extension and more to explain, for 10,000 short names); calling the SEC on each search (against its request limits).
 
 
 ## 2026-12-18: Generic and financial profiles replace the retail crash test (phase 1, step 2)
