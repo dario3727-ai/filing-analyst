@@ -95,7 +95,7 @@ Bare-bones look kept on purpose (decisions 2026-11-24): the milestone 2.5 pages 
 
 ## Phase 1 after milestones: numbers for any company (planned 2026-12-18)
 - [x] Step 1 (2026-12-18): search covers every SEC ticker (`sec_tickers`, `npm run tickers:refresh`, `/api/companies/search`); companies not loaded are marked and get a "not loaded yet" page
-- [ ] Step 2: a generic profile for non-retail companies (inputs, ratios, red flags that apply to anyone), tag order checked against about 6 varied companies
+- [x] Step 2 (2026-12-18): generic profile for non-retail companies and a reduced financial profile for banks, lenders and insurers; tags checked and red flags calibrated on Apple, Microsoft, J&J, Exxon, Caterpillar, NextEra, JPMorgan and Adobe; Adobe moved off the retail crash test
 - [ ] Step 3: load a company's numbers from the website (numbers-only pipeline run behind a server route; one load at a time per company)
 - [ ] Step 4: guardrails (100 new companies a day, 10 an hour per visitor, an off switch, every load logged)
 - [ ] Step 5: freshness (reload numbers older than about a week, within the caps)

@@ -35,8 +35,9 @@ try {
     );
   }
   console.log(
-    `  ratios: ${r.stored} stored with the ${r.profile} profile${r.crashTest ? " (crash test: not a retailer)" : ""}; ` +
-      `${r.ok} computed, ${r.notApplicable} not applicable`,
+    `  ratios: ${r.stored} stored with the ${r.profile} profile${r.crashTest ? " (fallback: unknown profile)" : ""}; ` +
+      `${r.ok} computed, ${r.notApplicable} not applicable` +
+      (r.removed > 0 ? `; ${r.removed} rows for metrics no longer in the profile removed` : ""),
   );
   const topReasons = Object.entries(r.reasons).sort((a, b) => b[1] - a[1]).slice(0, 4);
   for (const [reason, count] of topReasons) console.log(`    ${count} × ${reason}`);

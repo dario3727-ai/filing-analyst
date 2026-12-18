@@ -94,6 +94,18 @@ export function createSupabaseStore(client: SupabaseClient): IngestStore {
       return written;
     },
 
+    async deleteRatiosExcept(companyId: number, keep: readonly string[]) {
+      // Metric ids are snake_case (checked), so the list needs no quoting.
+      if (keep.length === 0 || keep.some((m) => !/^[a-z0-9_]+$/.test(m))) fail("delete old ratios", "bad metric id list");
+      const { error, count } = await client
+        .from("ratios")
+        .delete({ count: "exact" })
+        .eq("company_id", companyId)
+        .not("metric", "in", `(${keep.join(",")})`);
+      if (error) fail("delete old ratios", error.message);
+      return count ?? 0;
+    },
+
     async replaceRedFlags(companyId: number, rows: readonly RedFlagRow[]) {
       // Two requests, not one transaction: if the insert fails, the run is
       // logged as failed and the next run rebuilds the flags.

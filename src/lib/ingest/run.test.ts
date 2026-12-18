@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { runIngest } from "@/lib/ingest/run";
-import { sectorProfileForSic } from "@/lib/ingest/sector";
+import { sectorCaveat, sectorProfileForSic } from "@/lib/ingest/sector";
 import { createSecClient } from "@/lib/sec/client";
 import { createFakeClock } from "../../../tests/fake-clock";
 import { createFakeStore } from "../../../tests/fake-store";
@@ -171,11 +171,23 @@ describe("sectorProfileForSic", () => {
     ["5331", "retail"], // Walmart, Target, Costco, Five Below
     ["5411", "retail"], // Kroger
     ["5651", "retail"], // Gap
-    ["7372", "unprofiled"], // Adobe
-    ["5199", "unprofiled"], // wholesale, not retail
-    [null, "unprofiled"],
-    ["abc", "unprofiled"],
+    ["7372", "generic"], // Adobe
+    ["5199", "generic"], // wholesale, not retail
+    ["6021", "financial"], // JPMorgan (national bank)
+    ["6331", "financial"], // property and casualty insurer
+    ["6411", "financial"], // insurance agents (last financial code)
+    ["6798", "generic"], // REIT: generic, with a caveat
+    [null, "generic"],
+    ["abc", "generic"],
   ])("%s → %s", (sic, expected) => {
     expect(sectorProfileForSic(sic)).toBe(expected);
+  });
+});
+
+describe("sectorCaveat", () => {
+  it("explains what's missing for financial companies and REITs, and nothing for others", () => {
+    expect(sectorCaveat("6021")).toMatch(/net interest margin/i);
+    expect(sectorCaveat("6798")).toMatch(/funds from operations/);
+    expect([sectorCaveat("7372"), sectorCaveat("5331"), sectorCaveat(null)]).toEqual([null, null, null]);
   });
 });

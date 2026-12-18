@@ -14,9 +14,8 @@
  * Values are fractions (0.245 = 24.5%). Formulas are pure and never divide
  * by zero: a non-positive denominator gives "not applicable" with a reason.
  */
-import type { InputDef, MetricDef, MetricResult, RedFlagRule, SectorProfile } from "../types.ts";
-
-const usGaap = (name: string, note?: string) => (note ? { tag: `us-gaap:${name}`, note } : { tag: `us-gaap:${name}` });
+import type { InputDef, MetricDef, RedFlagRule, SectorProfile } from "../types.ts";
+import { divide, get, growth, pct, pts, share, usGaap } from "./shared.ts";
 
 const inputs: readonly InputDef[] = [
   {
@@ -164,27 +163,6 @@ const inputs: readonly InputDef[] = [
     ],
   },
 ];
-
-// --- formula helpers ----------------------------------------------------------
-
-const na = (reason: string): MetricResult => ({ notApplicable: reason });
-
-/** a ÷ b, or "not applicable" when b isn't positive. */
-function divide(a: number, b: number, what: string): MetricResult {
-  return b > 0 ? { value: a / b } : na(`${what} is zero or negative`);
-}
-
-/** (now − before) ÷ before; growth from a zero or negative base isn't meaningful. */
-function growth(now: number, before: number, what: string): MetricResult {
-  return before > 0 ? { value: (now - before) / before } : na(`Prior-year ${what} is zero or negative`);
-}
-
-function get(v: Readonly<Record<string, number>>, key: string): number {
-  const value = v[key];
-  // The engine only calls compute once every required value exists; this guards misuse.
-  if (value === undefined) throw new Error(`Formula called without "${key}"`);
-  return value;
-}
 
 // --- metrics ------------------------------------------------------------------
 
@@ -342,10 +320,6 @@ const metrics: readonly MetricDef[] = [
 // Thresholds calibrated on the test set, fiscal 2015–2025 (66 retailer-years;
 // decision 2026-11-24). A receivables rule was considered and left out: most
 // retail sales are paid at the till, so receivables are small and noisy.
-
-const pct = (x: number) => `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(1)}%`;
-const pts = (x: number) => `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(1)} pts`;
-const share = (x: number) => `${x < 0 ? "−" : ""}${Math.abs(x * 100).toFixed(1)}%`;
 
 /** Thresholds as named constants so the docs and tests can refer to them. */
 export const RETAIL_THRESHOLDS = {

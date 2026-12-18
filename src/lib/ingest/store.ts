@@ -124,6 +124,12 @@ export interface IngestStore {
   /** Inserts or updates by (company, fiscal year, metric); returns how many rows were written. */
   upsertRatios(rows: readonly RatioRow[]): Promise<number>;
   /**
+   * Deletes a company's ratios for metrics not in `keep`: metrics its
+   * profile no longer defines (e.g. after moving from the retail crash test
+   * to the generic profile). Returns rows deleted.
+   */
+  deleteRatiosExcept(companyId: number, keep: readonly string[]): Promise<number>;
+  /**
    * Replaces all of a company's red flags. Replace, not upsert: a flag that
    * no longer fires (e.g. after a restatement) must disappear.
    */

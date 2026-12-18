@@ -1,21 +1,23 @@
 /**
  * Ingest step 3: facts + sector profile → ratios, for every fiscal year.
- * Companies without a profile of their own (e.g. the Adobe crash test) get
- * the retail profile with a label on every result (decision 2026-11-24).
+ * A profile id with no definition (only possible for rows stored before
+ * 2026-12-18) gets the generic profile with a label on every result.
  */
 import { computeRatios, type RatioResult } from "../../metrics/engine.ts";
 import { getProfile } from "../../metrics/profiles/index.ts";
-import { retailProfile } from "../../metrics/profiles/retail.ts";
+import { genericProfile } from "../../metrics/profiles/generic.ts";
 import type { Fact } from "../../metrics/resolve.ts";
 import type { SectorProfile } from "../../metrics/types.ts";
 import type { IngestStore } from "./store.ts";
 
-export const CRASH_TEST_LABEL = "Retail metrics applied to a non-retail company (crash test)";
+export const CRASH_TEST_LABEL = "No profile for this company's sector; generic metrics applied";
 
 export interface RatiosStepResult {
   profile: string;
   crashTest: boolean;
   stored: number;
+  /** Rows for metrics the profile no longer defines, deleted. */
+  removed: number;
   ok: number;
   notApplicable: number;
   /** Count of not-applicable results per reason, for the run summary. */
@@ -33,7 +35,7 @@ export async function ingestRatios(
   now: () => string,
 ): Promise<RatiosStepResult> {
   const own = getProfile(sectorProfile);
-  const profile = own ?? retailProfile;
+  const profile = own ?? genericProfile;
   const results = computeRatios(facts, profile, own ? {} : { appliedLabel: CRASH_TEST_LABEL });
 
   const computedAt = now();
@@ -51,6 +53,11 @@ export async function ingestRatios(
     })),
   );
 
+  const removed = await store.deleteRatiosExcept(
+    companyId,
+    profile.metrics.map((m) => m.id),
+  );
+
   const reasons: Record<string, number> = {};
   for (const r of results) {
     if (r.reason !== null) {
@@ -64,6 +71,7 @@ export async function ingestRatios(
     profile: profile.id,
     crashTest: own === undefined,
     stored,
+    removed,
     ok,
     notApplicable: results.length - ok,
     reasons,

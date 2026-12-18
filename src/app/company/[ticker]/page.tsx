@@ -20,7 +20,8 @@ import { RiskChanges } from "@/components/risk-changes";
 import { SearchForm } from "@/components/search-form";
 import { TextYears } from "@/components/text-years";
 import { getProfile } from "@/metrics/profiles";
-import { retailProfile } from "@/metrics/profiles/retail";
+import { genericProfile } from "@/metrics/profiles/generic";
+import { sectorCaveat } from "@/lib/ingest/sector";
 import { formatMoney, formatMonthDay } from "@/lib/web/format";
 import { findSecTicker, loadReport, toFact, type ReportData } from "@/lib/web/queries";
 import { buildInputTable, buildRatioTable, describeRedFlags, Footnotes, profileTags } from "@/lib/web/report";
@@ -153,7 +154,8 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
   // A year's age: how many years before the newest one it is (0 = newest). Columns hide by age.
   const ageOf = (year: number) => years.at(-1)! - year;
   const own = getProfile(report.company.sector_profile);
-  const profile = own ?? retailProfile;
+  const profile = own ?? genericProfile;
+  const caveat = sectorCaveat(report.company.sic_code);
   const facts = report.facts.map(toFact);
 
   const inputNotes = new Footnotes();
@@ -177,9 +179,10 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
     <NumbersYears years={years} initialCount={initialCount}>
       {!own && (
         <p className="text-sm">
-          No sector profile for &quot;{report.company.sector_profile}&quot;: retail metrics are applied as a crash test.
+          No sector profile for &quot;{report.company.sector_profile}&quot;: generic metrics are applied.
         </p>
       )}
+      {caveat && <p className="text-sm text-gray-700">{caveat}</p>}
 
       <Section title="Key financials" source="Milestone 1 · XBRL company facts → financial_facts (hover a value to see its XBRL tag; — means not reported)">
         <div className="overflow-x-auto">

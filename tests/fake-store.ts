@@ -89,6 +89,16 @@ export function createFakeStore(): IngestStore & {
       for (const row of rows) ratios.set(`${row.company_id}|${row.fiscal_year}|${row.metric}`, row);
       return rows.length;
     },
+    async deleteRatiosExcept(companyId, keep) {
+      let deleted = 0;
+      for (const [key, row] of ratios) {
+        if (row.company_id === companyId && !keep.includes(row.metric)) {
+          ratios.delete(key);
+          deleted++;
+        }
+      }
+      return deleted;
+    },
     async replaceRedFlags(companyId, rows) {
       redFlags = [...redFlags.filter((f) => f.company_id !== companyId), ...rows];
       return rows.length;
