@@ -29,6 +29,8 @@ export async function ingestSubmissions(
   sec: SecClient,
   store: IngestStore,
   args: IngestArgs,
+  /** Older filing pages to fetch at most; website loads use 0 (decisions 2026-12-18). */
+  maxOlderPages = MAX_OLDER_PAGES,
 ): Promise<SubmissionsStepResult> {
   const warnings: string[] = [];
 
@@ -36,11 +38,11 @@ export async function ingestSubmissions(
   const submissions = parseSubmissions(await sec.getJson(submissionsUrl(company.cik)));
 
   const pages = olderPagesNeeded(submissions, args.fromYear);
-  if (pages.length > MAX_OLDER_PAGES) {
-    warnings.push(`Window needs ${pages.length} older filing pages; fetched only the newest ${MAX_OLDER_PAGES}`);
+  if (pages.length > maxOlderPages) {
+    warnings.push(`Window needs ${pages.length} older filing pages; fetched only the newest ${maxOlderPages}`);
   }
   const filings = [...submissions.recent];
-  for (const page of pages.slice(0, MAX_OLDER_PAGES)) {
+  for (const page of pages.slice(0, maxOlderPages)) {
     filings.push(...parseFilingColumns(await sec.getJson(submissionsPageUrl(page)), `SEC submissions page ${page}`));
   }
 
@@ -79,7 +81,7 @@ export async function ingestSubmissions(
     name: submissions.name,
     sectorProfile,
     tenKs,
-    olderPagesFetched: Math.min(pages.length, MAX_OLDER_PAGES),
+    olderPagesFetched: Math.min(pages.length, maxOlderPages),
     warnings,
   };
 }

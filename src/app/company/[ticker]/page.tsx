@@ -14,6 +14,7 @@ import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { AskPanel } from "@/components/ask-panel";
 import { OpenFilingButton } from "@/components/filing-panel";
+import { LoadCompany } from "@/components/load-company";
 import { NoneShown, NumbersYears, ShownForAge, YearCell } from "@/components/numbers-years";
 import { ReportTabs } from "@/components/report-tabs";
 import { RiskChanges } from "@/components/risk-changes";
@@ -69,7 +70,7 @@ function PageHeader({ company }: { company: { ticker: string; name: string } }) 
   );
 }
 
-/** A company the SEC lists but Filer hasn't loaded (phase 1 step 3 will load it from here). */
+/** A company the SEC lists but Filer hasn't loaded: its numbers load from here (decisions 2026-12-18). */
 function NotLoaded({ company }: { company: { ticker: string; name: string; cik: string } }) {
   return (
     <>
@@ -79,10 +80,7 @@ function NotLoaded({ company }: { company: { ticker: string; name: string; cik: 
           {company.name} <span className="font-mono text-gray-500">({company.ticker})</span>
         </h1>
         <p className="text-sm text-gray-500">CIK {company.cik}</p>
-        <p>
-          This company files with the SEC, but Filer hasn&apos;t loaded it yet. Loading any company&apos;s numbers from
-          this page is coming next.
-        </p>
+        <LoadCompany ticker={company.ticker} name={company.name} />
       </section>
     </>
   );

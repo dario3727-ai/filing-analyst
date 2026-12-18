@@ -1,7 +1,8 @@
 /**
  * Ingest step 2: SEC company facts → financial_facts.
  * Stores annual facts for every year available (not only the window): it's
- * one request either way and small (decision 2026-11-24).
+ * one request either way and small (decision 2026-11-24). Website loads keep
+ * only the concepts the profile reads (decision 2026-12-18).
  */
 import type { SecClient } from "../sec/client.ts";
 import {
@@ -30,9 +31,13 @@ export async function ingestCompanyFacts(
   store: IngestStore,
   companyId: number,
   cik: string,
+  /** Store only these concepts (website loads, decisions 2026-12-18); all when absent. */
+  onlyConcepts?: ReadonlySet<string>,
 ): Promise<FactsStepResult> {
   const { facts: raw, skipped } = parseCompanyFacts(await sec.getJson(companyFactsUrl(cik)));
-  const { facts, restatements, stats } = selectAnnualFacts(raw, skipped);
+  const selected = selectAnnualFacts(raw, skipped);
+  const { restatements, stats } = selected;
+  const facts = onlyConcepts ? selected.facts.filter((f) => onlyConcepts.has(f.concept)) : selected.facts;
 
   const stored = await store.upsertFacts(
     facts.map((f) => ({

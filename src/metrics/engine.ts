@@ -57,6 +57,15 @@ const TOTAL_ASSETS: InputDef = {
   tags: [{ tag: "us-gaap:Assets" }],
 };
 
+/**
+ * Every XBRL concept the engine reads for a profile: the profile's input
+ * tags plus the split-detection inputs above. Loading only these facts
+ * (decisions 2026-12-18) keeps every metric, note and split adjustment the same.
+ */
+export function conceptsUsedBy(profile: SectorProfile): Set<string> {
+  return new Set([...profile.inputs, DILUTED_SHARES, TOTAL_ASSETS].flatMap((i) => i.tags.map((t) => t.tag)));
+}
+
 /** A fiscal year this long or longer is a 53-week year (371 days; 52 weeks is 364). */
 const FIFTY_THREE_WEEK_DAYS = 369;
 

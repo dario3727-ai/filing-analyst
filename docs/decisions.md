@@ -427,3 +427,19 @@ Calibrated on the six retailers, fiscal 2015–2025 (66 company-years); about a 
 - **Financial profile:** the first calibration showed JPMorgan firing the cash-flow flags in 7 of 9 years, because a bank's operating cash flow moves with lending and deposits. So financial companies get generic cut down to revenue growth, net margin, EPS growth, return on assets and equity, and liabilities to assets, with no red flags yet. Net interest margin, efficiency and capital ratios, and an insurer's combined ratio need their own inputs later.
 - **Stale ratios:** the ratio step now deletes a company's ratio rows for metrics its profile no longer defines (Adobe had 19 left from the crash test). An unknown profile id falls back to generic, labeled, instead of retail.
 - **Alternatives:** separate profiles per industry now (tech, energy, industrials: more to calibrate before any company can load); a note on bank pages instead of a reduced profile (would still show misleading ratios and flags); computing operating income from pre-tax income (a different number, against the rule that numbers are never estimated).
+
+## 2026-12-18: Opening a company's page loads its numbers (phase 1, step 3)
+- **Decision:** visiting a company that isn't loaded starts a numbers-only load from the page itself; after a few seconds the page turns into the full report. Approved choices applied: loads start in the browser (crawlers don't run that code), and only the facts the profile reads are stored.
+- **How:**
+  - `numbers-run.ts` (tested on the Walmart fixtures) runs steps 1–4 of the pipeline: submissions, company facts, ratios and red flags. No 10-K downloads, parsing, embeddings or AI. It records the 10-Ks of the latest 10 fiscal years that are on the SEC's first page of filings, without fetching older pages, since the numbers don't need them. It's logged in `ingestion_runs` with `{mode: "numbers", source: "web"}`.
+  - Facts are filtered to `conceptsUsedBy(profile)`, which is the profile's input tags plus the engine's split-detection tags (diluted shares, total assets). A test checks the ratios come out identical to a full run. Apple: 453 facts stored out of about 8,600 annual ones.
+  - `web-load.ts` (tested with fakes) decides whether to run. Already loaded → nothing. Not in the SEC's ticker list → not found. A load started under 2 minutes ago → "loading", and the page asks again every 3 seconds. Requests that arrive while a load runs on the same server share it. Errors are summarized for the visitor, so no internal detail leaks; a company the SEC has no XBRL data for (funds) gets its own message.
+  - `POST /api/companies/[ticker]/load` connects that to Supabase (secret key, server only) and the SEC (at most 10 requests per load).
+- **Measured:** Apple took 9 s (3 SEC requests); JPMorgan 4 s, and two simultaneous requests for it shared one run; SPY (an ETF) got "no XBRL financial data" after 3 requests; a known company or an unknown ticker answered in 0.2–0.3 s without a run.
+- **Known gaps, for later steps:**
+  - No caps yet, so **don't deploy before step 4**: anyone could trigger loads.
+  - Two servers could both start a load if their requests arrive within the same instant; the 2-minute check only covers loads already logged.
+  - A company the SEC has no financial data for keeps its company row and shows an empty report (SPY); step 6 adds a clearer message.
+  - Big filers' first page of filings covers little time (JPMorgan: 1 of its last 10 10-Ks), which matters only when text loading arrives.
+  - Vercel's time limit for a request will need checking at deploy (9 s here).
+- **Alternatives:** a job queue and worker now (needed for 10-K text, overkill for a 10-second numbers load); a "Load" button (an extra click for every new company); fetching older filing pages (up to 3 more SEC requests per load for nothing the numbers use).
