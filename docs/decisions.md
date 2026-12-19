@@ -443,3 +443,15 @@ Calibrated on the six retailers, fiscal 2015–2025 (66 company-years); about a 
   - Big filers' first page of filings covers little time (JPMorgan: 1 of its last 10 10-Ks), which matters only when text loading arrives.
   - Vercel's time limit for a request will need checking at deploy (9 s here).
 - **Alternatives:** a job queue and worker now (needed for 10-K text, overkill for a 10-second numbers load); a "Load" button (an extra click for every new company); fetching older filing pages (up to 3 more SEC requests per load for nothing the numbers use).
+
+## 2026-12-18: Guardrails on website loads (phase 1, step 4)
+- **Decision:** loading new companies from the website is **off unless `WEB_LOADS_ENABLED=true`**, so a deploy that forgets the setting can't be used to load anything. When it's on, two caps apply: **10 new companies per visitor per rolling hour** and **100 per UTC day across the site** (`WEB_LOAD_HOURLY_PER_VISITOR`, `WEB_LOAD_DAILY_LIMIT`; same pattern as `ASK_DAILY_LIMIT`). Already-loaded companies always work, even when loading is off or capped. Every load is logged in `ingestion_runs` with its source and visitor key.
+- **Visitors without accounts or stored IPs:** the visitor key is an HMAC of the IP with a server secret (`VISITOR_HASH_SECRET`, 16 hex characters kept). The same IP always gets the same key, so loads can be counted, but without the secret the key can't be turned back into an IP. A plain hash could: there are only about 4 billion IPv4 addresses to try.
+- **How:** `web-load.ts` checks, in order: already loaded → switched off → not an SEC ticker → a load already running → this visitor's loads in the last hour → the site's loads since midnight UTC. Both counts are read from `ingestion_runs` (`params->>source = 'web'`), so they hold across servers. The page shows each refusal's message instead of the spinner. All of this is tested with fakes; `visitor.ts` is tested on its own.
+- **Checked against the real database:** with loading off, Microsoft was refused (503) while Target still answered. With a test cap of 1 per visitor, Microsoft loaded and NVIDIA was refused (429). With a test daily cap of 2, Oracle was refused, and its page showed the message. A daily cap of 4 first let NVIDIA through, which was correct: the UTC day had rolled over at midnight, so only Microsoft counted. The test caps were then removed.
+- **Limits of this design:**
+  - Checking and starting aren't one atomic step, so a burst of simultaneous requests can pass a cap by a few loads.
+  - The IP comes from `x-forwarded-for`, which Vercel sets itself. On a host that passes the visitor's own header through it could be faked, so the daily cap is the real backstop.
+  - Refused attempts aren't logged, so the table can't be flooded with them.
+  - Flipping the switch on Vercel needs a redeploy (about a minute).
+- **Alternatives:** accounts (much more to build, and the user said not yet); a settings table for an instant switch (a migration for something an environment variable covers); counting refusals too (a flood of refusals would fill the log).

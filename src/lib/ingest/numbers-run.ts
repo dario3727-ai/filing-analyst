@@ -37,12 +37,19 @@ export interface NumbersRunResult {
 export async function runNumbersIngest(
   ticker: string,
   currentYear: number,
-  deps: Omit<IngestDeps, "voyage"> & { source: string },
+  /** `visitor`: the HMAC key of whoever started a website load (visitor.ts), counted by the caps. */
+  deps: Omit<IngestDeps, "voyage"> & { source: string; visitor?: string },
 ): Promise<NumbersRunResult> {
   const now = deps.now ?? (() => new Date().toISOString());
   const { sec, store } = deps;
   const fromYear = currentYear - WEB_LOAD_YEARS + 1;
-  const runId = await store.startRun(ticker, { mode: "numbers", source: deps.source, from: fromYear, to: currentYear });
+  const runId = await store.startRun(ticker, {
+    mode: "numbers",
+    source: deps.source,
+    ...(deps.visitor ? { visitor: deps.visitor } : {}),
+    from: fromYear,
+    to: currentYear,
+  });
   const counts: Record<string, number> = {};
 
   try {

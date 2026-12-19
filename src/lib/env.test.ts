@@ -9,6 +9,7 @@ const GOOD: Env = {
   SUPABASE_SECRET_KEY: "sb_secret_FAKEsecret456",
   ANTHROPIC_API_KEY: "sk-ant-FAKEanthropic789",
   VOYAGE_API_KEY: "pa-FAKEvoyage000",
+  VISITOR_HASH_SECRET: "FAKE-visitor-secret-0000",
 };
 
 function statusOf(env: Env, name: string) {
@@ -27,6 +28,13 @@ describe("checkEnv", () => {
     expect(statusOf(env, "ANTHROPIC_API_KEY")?.status).toBe("missing");
     expect(statusOf(env, "SUPABASE_SECRET_KEY")?.status).toBe("missing");
     expect(envIsReady(checkEnv(env))).toBe(false);
+  });
+
+  it("treats a missing visitor secret as not blocking, but rejects a short one", () => {
+    const results = checkEnv({ ...GOOD, VISITOR_HASH_SECRET: undefined });
+    expect(results.find((r) => r.name === "VISITOR_HASH_SECRET")?.status).toBe("missing");
+    expect(envIsReady(results)).toBe(true);
+    expect(statusOf({ ...GOOD, VISITOR_HASH_SECRET: "short" }, "VISITOR_HASH_SECRET")?.problem).toMatch(/16 characters/);
   });
 
   it("treats a missing Voyage key as not blocking (needed from milestone 3)", () => {

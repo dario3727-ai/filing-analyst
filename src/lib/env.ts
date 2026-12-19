@@ -88,6 +88,12 @@ export const ENV_RULES: readonly EnvRule[] = [
   },
   // Not needed until milestone 3 (embeddings), so missing is only a warning.
   { name: "VOYAGE_API_KEY", required: false },
+  // Only needed to load companies from the website (decisions 2026-12-18).
+  {
+    name: "VISITOR_HASH_SECRET",
+    required: false,
+    validate: (value) => (value.length >= 16 ? undefined : "must be at least 16 characters"),
+  },
 ];
 
 /** Values that must never appear in a NEXT_PUBLIC_ variable (sent to browsers). */

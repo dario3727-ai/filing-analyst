@@ -97,7 +97,7 @@ Bare-bones look kept on purpose (decisions 2026-11-24): the milestone 2.5 pages 
 - [x] Step 1 (2026-12-18): search covers every SEC ticker (`sec_tickers`, `npm run tickers:refresh`, `/api/companies/search`); companies not loaded are marked and get a "not loaded yet" page
 - [x] Step 2 (2026-12-18): generic profile for non-retail companies and a reduced financial profile for banks, lenders and insurers; tags checked and red flags calibrated on Apple, Microsoft, J&J, Exxon, Caterpillar, NextEra, JPMorgan and Adobe; Adobe moved off the retail crash test
 - [x] Step 3 (2026-12-18): opening a not-loaded company's page loads its numbers (numbers-only run, profile's facts only, one load at a time per company); Apple, JPMorgan loaded from the site
-- [ ] Step 4: guardrails (100 new companies a day, 10 an hour per visitor, an off switch, every load logged)
+- [x] Step 4 (2026-12-18): guardrails: off unless `WEB_LOADS_ENABLED=true`, 10 new companies per visitor per hour (HMAC visitor key, no IPs stored), 100 per UTC day, every load logged; checked against the real database
 - [ ] Step 5: freshness (reload numbers older than about a week, within the caps)
 - [ ] Step 6: edge cases with clear messages (funds without 10-Ks, 20-F filers, non-USD reporting, one year of data, changed tickers matched by CIK)
 - **Done when:** any SEC ticker shows real Key financials, ratios and red flags within seconds of its first visit.

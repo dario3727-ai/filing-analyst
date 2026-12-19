@@ -35,7 +35,7 @@ describe("runNumbersIngest", () => {
   it("stores the company, its recent 10-Ks (not downloaded), the profile's facts, ratios and red flags", async () => {
     const { sec, asked } = fakeSec(ROUTES);
     const store = createFakeStore();
-    const result = await runNumbersIngest("WMT", 2025, { sec, store, now: () => "T", source: "web" });
+    const result = await runNumbersIngest("WMT", 2025, { sec, store, now: () => "T", source: "web", visitor: "0123abcd0123abcd" });
 
     // Only the ticker list, submissions and company facts: no 10-K documents.
     expect(asked.every((u) => !u.includes("/Archives/"))).toBe(true);
@@ -58,7 +58,8 @@ describe("runNumbersIngest", () => {
     expect(store.runs.get(result.runId)).toMatchObject({
       status: "success",
       step: "red_flags",
-      params: { mode: "numbers", source: "web", from: 2025 - WEB_LOAD_YEARS + 1, to: 2025 },
+      // The visitor key is logged so the per-visitor cap can count it.
+      params: { mode: "numbers", source: "web", visitor: "0123abcd0123abcd", from: 2025 - WEB_LOAD_YEARS + 1, to: 2025 },
     });
   });
 

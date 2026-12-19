@@ -3,30 +3,38 @@
  * Loads a company's numbers from the SEC (numbers-only run: about 3 SEC
  * requests, no AI) when its page is first visited (decisions 2026-12-18).
  * Server only: it writes with the SECRET key, which never reaches the browser.
- * Answers { status: "loaded" | "loading" | ... }; see web-load.ts.
- * Not yet capped per visitor or per day: step 4 adds that before deploying.
+ * Answers { status: "loaded" | "loading" | ... }; see web-load.ts. Switched
+ * off unless WEB_LOADS_ENABLED is "true", and capped per visitor (an HMAC of
+ * the IP, never the IP) and per day; every load is logged in ingestion_runs.
  */
 import { createSupabaseStore, createSecretClientFromEnv } from "@/lib/ingest/supabase-store";
 import { runNumbersIngest } from "@/lib/ingest/numbers-run";
-import { loadCompanyNumbers, type LoadOutcome } from "@/lib/ingest/web-load";
+import { loadCompanyNumbers, webLoadConfig, type LoadOutcome } from "@/lib/ingest/web-load";
 import { createSecClientFromEnv } from "@/lib/sec/client";
 import { parseTicker } from "@/lib/web/filing-choices";
+import { visitorKey } from "@/lib/web/visitor";
 
 const HTTP_STATUS: Record<LoadOutcome["status"], number> = {
   loaded: 200,
   loading: 202,
   not_found: 404,
+  disabled: 503,
+  limited: 429,
   no_data: 422,
   failed: 502,
 };
 
-export async function POST(_request: Request, { params }: { params: Promise<{ ticker: string }> }): Promise<Response> {
+export async function POST(request: Request, { params }: { params: Promise<{ ticker: string }> }): Promise<Response> {
   const ticker = parseTicker((await params).ticker);
   if (ticker === undefined) return Response.json({ status: "not_found" }, { status: 404 });
 
+  const config = webLoadConfig(process.env);
   let db: ReturnType<typeof createSecretClientFromEnv>;
+  let visitor: string;
   try {
     db = createSecretClientFromEnv();
+    // Only needed when loading is on; "off" must work even without the secret.
+    visitor = config.enabled ? visitorKey(request.headers, process.env.VISITOR_HASH_SECRET ?? "") : "";
   } catch (error) {
     console.error("company load:", error instanceof Error ? error.message : error);
     return Response.json({ status: "failed", message: "The server isn't configured yet." }, { status: 500 });
@@ -40,6 +48,8 @@ export async function POST(_request: Request, { params }: { params: Promise<{ ti
 
   try {
     const outcome = await loadCompanyNumbers(ticker, {
+      config,
+      visitor,
       isLoaded: () => exists("companies"),
       inSecList: () => exists("sec_tickers"),
       async runningSince(t) {
@@ -53,10 +63,21 @@ export async function POST(_request: Request, { params }: { params: Promise<{ ti
         if (error) throw new Error(`Reading ingestion runs failed: ${error.message}`);
         return (data?.[0] as { started_at: string } | undefined)?.started_at ?? null;
       },
-      async run(t) {
+      async countLoadsSince(since, v) {
+        let query = db
+          .from("ingestion_runs")
+          .select("id", { count: "exact", head: true })
+          .eq("params->>source", "web")
+          .gte("started_at", since);
+        if (v !== undefined) query = query.eq("params->>visitor", v);
+        const { count, error } = await query;
+        if (error) throw new Error(`Counting website loads failed: ${error.message}`);
+        return count ?? 0;
+      },
+      async run(t, v) {
         // Hard cap: ticker list, submissions and company facts, plus retries.
         const sec = createSecClientFromEnv(process.env, { maxRequests: 10 });
-        await runNumbersIngest(t, new Date().getFullYear(), { sec, store: createSupabaseStore(db), source: "web" });
+        await runNumbersIngest(t, new Date().getFullYear(), { sec, store: createSupabaseStore(db), source: "web", visitor: v });
       },
       nowMs: () => Date.now(),
     });
