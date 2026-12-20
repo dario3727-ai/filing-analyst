@@ -45,3 +45,22 @@ describe("buildXbrlPassages", () => {
     expect(buildXbrlPassages([], retailProfile, [2025], "Target")).toEqual([]);
   });
 });
+
+describe("other reporting currencies (decisions 2026-12-20)", () => {
+  it("names the currency, so $ always means US dollars", () => {
+    expect(formatReported(51_013_000_000, "CAD")).toBe("CAD 51,013 million");
+    expect(formatReported(-8.9412, "CAD/shares")).toBe("−CAD 8.94 per share");
+    expect(formatReported(21_901_000_000, "USD")).toBe("$21,901 million");
+  });
+
+  it("builds passages from the reporting currency's facts", () => {
+    const facts: Fact[] = [
+      { concept: "us-gaap:Revenues", unit: "CAD", value: 51_013_000_000, fiscalYear: 2025, periodStart: "2025-01-01", periodEnd: "2025-12-31" },
+    ];
+    const revenue = (currency?: string) =>
+      buildXbrlPassages(facts, retailProfile, [2025], "IMPERIAL OIL LTD", currency).find((p) => p.heading?.toLowerCase().includes("revenue"));
+    expect(revenue("CAD")?.content).toContain("CAD 51,013 million");
+    expect(revenue()).toBeUndefined();
+  });
+});
+

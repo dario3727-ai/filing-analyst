@@ -15,6 +15,9 @@
  *  - A year in the same sentence narrows the facts to that fiscal year or the
  *    one before (Walmart calls the year ending January 2026 "fiscal 2026";
  *    our label is 2025).
+ *  - Money is matched against facts in the company's reporting currency
+ *    (decisions 2026-12-20): Imperial Oil's "$51.0 billion" or "C$51.0
+ *    billion" is checked against its CAD facts.
  *  - The match must be unique. Several facts of that size → not counted as
  *    XBRL; the figure falls back to the text check and `xbrlCandidates`
  *    records how many facts it could have been.
@@ -101,8 +104,10 @@ const SCALES: Record<string, number> = {
 
 const NUM = String.raw`(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?`;
 const SCALE = String.raw`(?:\s?(thousand|million|billion|trillion|bn|mm|[mbk])\b)`;
-// "$157 million", "−$1.2 billion", "$2.41"
-const MONEY = new RegExp(String.raw`\$\s?${NUM}${SCALE}?`, "gi");
+/** Currency codes written before an amount ("CAD 1,234 million"); a list, so "LNG 2025" isn't money. */
+const CODES = "USD|CAD|EUR|GBP|JPY|CNY|TWD|AUD|CHF|HKD|INR|KRW|BRL|MXN|SEK|NOK|DKK|NZD|SGD|ZAR|ILS";
+// "$157 million", "−$1.2 billion", "$2.41", "C$51.0 billion", "US$3 million", "CAD 1,234 million"
+const MONEY = new RegExp(String.raw`(?:\b(?:US|C|CA|A|AU|NZ|HK|S|NT)\$|\$|\b(?:${CODES})\s?)\s?${NUM}${SCALE}?`, "gi");
 // "157 million" without a dollar sign (only with a scale word, so years and counts are skipped)
 const SCALED = new RegExp(String.raw`(?<![\d.$])${NUM}\s(million|billion|trillion)\b`, "gi");
 // "24.2%", "24.2 %", "2 percent"
@@ -201,11 +206,11 @@ export function appearsInPassages(figure: Figure, passages: readonly string[]): 
 }
 
 /** Dollar facts within the figure's rounding (per-share facts too when no scale word was written). */
-function candidates(figure: Figure, facts: readonly CheckFact[]): CheckFact[] {
+function candidates(figure: Figure, facts: readonly CheckFact[], currency: string): CheckFact[] {
   // Only dollar amounts precise enough to identify a fact; never $0.
   if (figure.kind !== "usd" || figure.value === 0 || significantDigits(figure.digits) < MIN_SIGNIFICANT_DIGITS) return [];
   return facts.filter((fact) => {
-    if (fact.unit !== "USD" && !(figure.unscaled && fact.unit === "USD/shares")) return false;
+    if (fact.unit !== currency && !(figure.unscaled && fact.unit === `${currency}/shares`)) return false;
     const distance = Math.abs(Math.abs(fact.value) - figure.value);
     // A tiny epsilon absorbs floating-point noise at the rounding boundary.
     return distance <= figure.tolerance + 1e-9 * Math.max(1, figure.value);
@@ -220,9 +225,10 @@ function narrowByYear(matches: CheckFact[], years: readonly number[]): CheckFact
   return narrowed.length > 0 ? narrowed : matches;
 }
 
-export function checkFigures(text: string, facts: readonly CheckFact[], passages: readonly string[]): NumberCheck {
+/** `currency`: the company's reporting currency (metrics/currency.ts), whose facts money figures are checked against. */
+export function checkFigures(text: string, facts: readonly CheckFact[], passages: readonly string[], currency = "USD"): NumberCheck {
   const figures = extractFigures(text).map((figure): FigureCheck => {
-    const matches = narrowByYear(candidates(figure, facts), yearsNear(text, figure.index));
+    const matches = narrowByYear(candidates(figure, facts, currency), yearsNear(text, figure.index));
     const concepts = new Set(matches.map((f) => f.concept));
     if (concepts.size === 1) {
       // One line item (possibly in more than one year): take the latest year.

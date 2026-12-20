@@ -12,6 +12,7 @@ import type { Answer, AnswerContext } from "./answer.ts";
 import type { Fact } from "../../metrics/resolve.ts";
 import { getProfile } from "../../metrics/profiles/index.ts";
 import { retailProfile } from "../../metrics/profiles/retail.ts";
+import { reportingCurrency } from "../../metrics/currency.ts";
 import { checkFigures } from "./numbers.ts";
 import { buildXbrlPassages } from "./xbrl-passages.ts";
 import { toAnswerRow, type AnswerRow } from "./store-answer.ts";
@@ -154,7 +155,8 @@ export async function handleAsk(body: unknown, deps: AskDeps): Promise<AskResult
   const years: number[] = [];
   for (let y = fromYear; y <= toYear; y++) years.push(y);
   const profile = (company.sectorProfile ? getProfile(company.sectorProfile) : undefined) ?? retailProfile;
-  const xbrl = buildXbrlPassages(facts, profile, years, company.name);
+  const currency = reportingCurrency(facts);
+  const xbrl = buildXbrlPassages(facts, profile, years, company.name, currency);
 
   let passages: Passage[];
   let answer: Answer;
@@ -170,7 +172,7 @@ export async function handleAsk(body: unknown, deps: AskDeps): Promise<AskResult
     // Search results first (Claude reads them in order), then the reported figures.
     passages = [...found, ...xbrl];
     const started = performance.now();
-    answer = await deps.answer(question, passages, { companyName: company.name, ticker: company.ticker, fromYear, toYear, model: deps.model });
+    answer = await deps.answer(question, passages, { companyName: company.name, ticker: company.ticker, fromYear, toYear, model: deps.model, currency });
     latencyMs = performance.now() - started;
   } catch (error) {
     // Details go to the server log only; the browser gets a plain message.
@@ -178,7 +180,7 @@ export async function handleAsk(body: unknown, deps: AskDeps): Promise<AskResult
     return { ok: false, status: 502, error: "The answer service is unavailable right now. Try again in a minute." };
   }
 
-  const check = checkFigures(answer.text, facts, passages.map((p) => p.content));
+  const check = checkFigures(answer.text, facts, passages.map((p) => p.content), currency);
   const row = toAnswerRow({ companyId: company.id, fromYear, toYear, question, answer, passages, check, latencyMs });
   const id = await deps.save(row);
   return { ok: true, response: toAskResponse(id, row, false) };

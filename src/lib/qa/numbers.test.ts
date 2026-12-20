@@ -153,3 +153,35 @@ describe("checkFigures", () => {
     expect(checkFigures("The filings don't answer this question.", facts, [])).toMatchObject({ total: 0, unverified: 0 });
   });
 });
+
+describe("other reporting currencies (decisions 2026-12-20)", () => {
+  const cad: CheckFact[] = [
+    { concept: "us-gaap:Revenues", unit: "CAD", value: 51_013_000_000, fiscalYear: 2025 },
+    { concept: "us-gaap:EarningsPerShareDiluted", unit: "CAD/shares", value: 8.94, fiscalYear: 2025 },
+    { concept: "us-gaap:Revenues", unit: "USD", value: 37_100_000_000, fiscalYear: 2025 },
+  ];
+
+  it("reads amounts written with a currency code or a local dollar sign", () => {
+    expect(extractFigures("Revenue was CAD 51,013 million, or C$51.0 billion; US$3.25 million was hedged.").map((f) => [f.raw, f.value])).toEqual([
+      ["CAD 51,013 million", 51_013_000_000],
+      ["C$51.0 billion", 51_000_000_000],
+      ["US$3.25 million", 3_250_000],
+    ]);
+    // Only listed codes: an all-caps word before a year is not money.
+    expect(extractFigures("LNG 2025 volumes")).toEqual([]);
+  });
+
+  it("checks money against facts in the reporting currency only", () => {
+    const text = "In 2025 revenue was CAD 51,013 million and diluted EPS was $8.94.";
+    const check = checkFigures(text, cad, [], "CAD");
+    expect(check.figures.map((f) => [f.figure.raw, f.status, f.match?.unit])).toEqual([
+      ["CAD 51,013 million", "xbrl", "CAD"],
+      ["$8.94", "xbrl", "CAD/shares"],
+    ]);
+    // Read as US dollars, the same answer matches nothing.
+    expect(checkFigures(text, cad, [], "USD").xbrl).toBe(0);
+    // A USD fact isn't matched when the company reports in CAD.
+    expect(checkFigures("Revenue was $37.1 billion in 2025.", cad, [], "CAD").xbrl).toBe(0);
+  });
+});
+

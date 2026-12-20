@@ -9,6 +9,7 @@
  * Pure; the figures are picked with the same profile and tag order as the
  * Key financials table.
  */
+import { inCurrency } from "../../metrics/currency.ts";
 import { resolveInput, type Fact } from "../../metrics/resolve.ts";
 import type { SectorProfile } from "../../metrics/types.ts";
 import type { Passage } from "../search/hybrid.ts";
@@ -28,22 +29,33 @@ function longDate(iso: string): string {
   return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
 }
 
-/** Exact, unambiguous amounts: "$21,901 million", "$3,876.5 million", "$2.73 per share", "−$12 million". */
+/**
+ * Exact, unambiguous amounts: "$21,901 million", "$3,876.5 million", "$2.73 per share", "−$12 million".
+ * Other currencies are named by code ("CAD 51,000 million", "CAD 9.12 per share"), so "$" always means US dollars.
+ */
 export function formatReported(value: number, unit: string): string {
   const sign = value < 0 ? "−" : "";
   const abs = Math.abs(value);
-  if (unit === "USD/shares") return `${sign}$${abs.toFixed(2)} per share`;
   if (unit === "shares") return `${sign}${(abs / 1e6).toLocaleString("en-US", { maximumFractionDigits: 1 })} million shares`;
+  const [currency = "USD", per] = unit.split("/");
+  const money = currency === "USD" ? `${sign}$` : `${sign}${currency} `;
+  if (per === "shares") return `${money}${abs.toFixed(2)} per share`;
   const millions = abs / 1e6;
   const digits = Number.isInteger(Math.round(millions * 10) / 10) ? 0 : 1;
-  return `${sign}$${millions.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })} million`;
+  return `${money}${millions.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })} million`;
 }
 
-export function buildXbrlPassages(facts: readonly Fact[], profile: SectorProfile, years: readonly number[], companyName: string): Passage[] {
+export function buildXbrlPassages(
+  facts: readonly Fact[],
+  profile: SectorProfile,
+  years: readonly number[],
+  companyName: string,
+  currency = "USD",
+): Passage[] {
   const passages: Passage[] = [];
   for (const year of years) {
     profile.inputs.forEach((input, i) => {
-      const found = resolveInput(facts, input, year);
+      const found = resolveInput(facts, input, year, currency);
       if (!found) return;
       const when = input.kind === "instant" ? `at ${longDate(found.periodEnd)}` : `for the fiscal year ended ${longDate(found.periodEnd)}`;
       const note = found.note ? ` Note: ${found.note}.` : "";
@@ -56,7 +68,7 @@ export function buildXbrlPassages(facts: readonly Fact[], profile: SectorProfile
         kind: "xbrl",
         pageStart: 0,
         pageEnd: 0,
-        content: `${companyName} reported ${input.label.toLowerCase()} ${when}: ${formatReported(found.value, input.unit)} (XBRL ${found.tag}).${note}`,
+        content: `${companyName} reported ${input.label.toLowerCase()} ${when}: ${formatReported(found.value, inCurrency(input.unit, currency))} (XBRL ${found.tag}).${note}`,
         semanticRank: null,
         keywordRank: null,
         score: 0,

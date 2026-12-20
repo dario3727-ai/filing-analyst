@@ -33,6 +33,14 @@ export interface AnswerContext {
   fromYear: number;
   toYear: number;
   model?: string;
+  /** Reporting currency (metrics/currency.ts); named in the question when not US dollars. */
+  currency?: string;
+}
+
+/** Tells Claude which currency the amounts are in when it isn't US dollars. */
+export function currencyNote(currency: string | undefined): string {
+  if (!currency || currency === "USD") return "";
+  return ` The company reports in ${currency}, not US dollars: write amounts with the code (for example "${currency} 1,234 million").`;
 }
 
 export interface Citation {
@@ -104,7 +112,7 @@ export function buildRequest(question: string, passages: readonly Passage[], ctx
           })),
           {
             type: "text" as const,
-            text: `Company: ${ctx.companyName} (${ctx.ticker}). Filings searched: ${years} 10-Ks.\n\nQuestion: ${question}`,
+            text: `Company: ${ctx.companyName} (${ctx.ticker}). Filings searched: ${years} 10-Ks.${currencyNote(ctx.currency)}\n\nQuestion: ${question}`,
           },
         ],
       },

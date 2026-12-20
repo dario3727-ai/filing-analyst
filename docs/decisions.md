@@ -611,3 +611,22 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
   - Keep the Batch API: half the price, but a visitor would wait minutes with the page open.
   - Compare all pairs in one request: up to 4 × 32 summaries could pass a 60-second hosting limit.
   - Show the cost only right after the run: no migration, but later visitors wouldn't see it.
+
+## 2026-12-20: Ask the filings for any company, in its own currency (phase 2, step 5)
+- **Finding:** Ask already worked for a newly downloaded company, except for companies reporting in another currency. Imperial Oil (CAD) got no XBRL figure passages, and none of its figures could match XBRL:
+  - `buildXbrlPassages` looked facts up in USD only.
+  - The number check compared money only with USD facts.
+  - Only "$" amounts were read as money.
+- **Decision:** Ask finds the reporting currency once (`reportingCurrency`, phase 1 step 6) and passes it on:
+  - The XBRL passages are built from that currency's facts and name it ("CAD 51,013 million", "CAD 8.94 per share"), so "$" in a passage always means US dollars.
+  - The number check matches money figures against facts in that currency (and per-share facts in `CAD/shares`). It reads "C$51.0 billion", "US$3 million" and "CAD 1,234 million" as money. Currency codes come from a list, so a word like "LNG" before a year isn't read as money.
+  - The question tells Claude when the company doesn't report in US dollars, and asks for amounts written with the code.
+- **Checked live:**
+  - **Imperial Oil:** "How much revenue and net income did Imperial Oil report in 2025, and why did net income change?" got revenue CAD 47,078 million and net income CAD 3,268 million (2024: CAD 4,790 million), each cited to XBRL. Numbers: 6 found, 2 match XBRL, 4 quoted from the filing, 0 unverified.
+  - **Deere, never loaded before, end to end:** search → numbers loaded → picker (FY2026 and FY2025 recommended; Deere's year ends in late October) → both 10-Ks downloaded and compared in 47 s (estimate 55 s). What changed: 33 summaries for $0.0086, above the estimate's high end ($0.0079), because Deere reworded nearly every risk. Ask cited net income of $4,860 million (FY2026) and $5,027 million (FY2025) from XBRL, with 0 unverified figures.
+- **Found for step 6 (parser):**
+  - Deere's and Imperial Oil's Item 7 holds only 10–29 words: it points to Exhibit 13 or a later "Financial section", so Ask can't answer "why" questions from the management's discussion.
+  - Microsoft's sections are cut in the wrong places (Item 1A 757 words, Item 7A 15,764), which is why its comparison found no risks.
+- **Alternatives:**
+  - Converting amounts to US dollars: needs exchange rates the filings don't give, and the figures would no longer match the filing.
+  - Accepting any currency in the check: a USD fact could then confirm a CAD figure by coincidence.

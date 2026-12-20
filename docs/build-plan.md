@@ -107,7 +107,7 @@ Bare-bones look kept on purpose (decisions 2026-11-24): the milestone 2.5 pages 
 - [x] Step 2 (2026-12-20): Text tab picker (`download-10ks.tsx`): the company's 10-K years, the two most recent ticked as recommended, at most 5, live Claude cost range and wait, gaps refused; Download button waits for step 3
 - [x] Step 3 (2026-12-20): server 10-K downloads, one year per request (`text-run.ts`, `web-text-load.ts`, `/api/companies/[ticker]/text-load`): off switch, selection re-checked, one per company, 10 per visitor per hour, 20 a day, paused at 90% space (`space_used()` migration); checked live on IMO
 - [x] Step 4 (2026-12-20): What changed after downloads, one pair per request with normal Haiku calls (`risks/direct.ts`, `web-risk-load.ts`, `/api/companies/[ticker]/risk-load`), Compare button for missing pairs; actual cost recorded and shown via the public `comparison_costs` view; checked live on IMO ($0.0053, 24 summaries) and MSFT (0 risks found: parser case for step 6)
-- [ ] Step 5: Ask the filings works for the new company; check end to end on a company not loaded before
+- [x] Step 5 (2026-12-20): Ask the filings works for new companies, in their reporting currency (XBRL passages, number check and prompt); checked end to end on Deere (never loaded before) and on Imperial Oil (CAD). Found for step 6: Item 7 incorporated by reference (DE, IMO) and wrong section cuts (MSFT)
 - [ ] Step 6: failures and edge cases: a download stopped halfway resumes, a 10-K the parser can't split, very large filings, a company with only one 10-K (no "What changed")
 - **Done when:** a visitor can open any 10-K filer's Text tab, pick years, see the estimate, and within a couple of minutes ask questions and read what changed.
 
