@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultYears, estimateTextLoad, MAX_YEARS_PER_LOAD, SECONDS_PER_10K } from "./estimate.ts";
+import { defaultYears, estimateTextLoad, formatUsd, formatWait, MAX_YEARS_PER_LOAD, SECONDS_PER_10K } from "./estimate.ts";
 
 describe("estimateTextLoad", () => {
   it("prices the recommended two years: one pair, about half a cent", () => {
@@ -55,5 +55,21 @@ describe("defaultYears", () => {
     expect(defaultYears([2021, 2022, 2023, 2024, 2025], [2024, 2025])).toEqual([2022, 2023]);
     expect(defaultYears([2025])).toEqual([2025]);
     expect(defaultYears([])).toEqual([]);
+  });
+});
+
+describe("formatUsd and formatWait", () => {
+  it("keeps fractions of a cent readable", () => {
+    expect(formatUsd(0)).toBe("$0");
+    expect(formatUsd(0.004462)).toBe("$0.0045");
+    expect(formatUsd(0.017848)).toBe("$0.018");
+    expect(formatUsd(0.002727)).toBe("$0.0027");
+  });
+
+  it("rounds waits to 5 seconds, or to minutes from 90 seconds", () => {
+    expect(formatWait(20)).toBe("about 20 seconds");
+    expect(formatWait(55)).toBe("about 55 seconds");
+    expect(formatWait(2)).toBe("about 5 seconds");
+    expect(formatWait(145)).toBe("about 2 minutes");
   });
 });

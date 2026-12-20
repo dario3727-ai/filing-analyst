@@ -541,3 +541,24 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 - **Alternatives:**
   - One fixed price per year: wrong for one year, which costs nothing, and hides that cost grows with pairs, not years.
   - Counting a company's risk factors before downloading: needs the 10-K, which is the thing being estimated.
+
+## 2026-12-20: The download picker in the Text tab (phase 2, step 2)
+- **Decision:** a company with no downloaded 10-K now shows a picker in its Text tab (`components/download-10ks.tsx`) instead of "No 10-K has been downloaded".
+  - It lists every fiscal year with a 10-K listed for the company (the numbers load lists the last 10 years), newest first.
+  - The two most recent years are ticked and marked "(recommended)".
+  - The estimate updates as boxes change: the Claude cost with its range and the number of comparisons, and the wait.
+  - A line says downloading costs nothing from Claude and Ask questions are billed when asked.
+- **Guarding the choice in the picker, not only on the server:**
+  - Once 5 years are ticked, the other boxes are disabled.
+  - A selection with a gap shows the estimate's "Pick years without gaps" message.
+  - The Download button is disabled until step 3 connects it ("Downloads aren't switched on yet"). The server will check the same rules again in step 3, since a page can't be trusted to enforce them.
+- **Formatting:** `formatUsd` keeps fractions of a cent readable at two significant digits ($0.0045, $0.018). `formatWait` rounds to 5 seconds, or to minutes from 90 seconds. Both are tested.
+- **Checked in the browser on Imperial Oil** (10-Ks listed for 2017–2025, none downloaded):
+  - By default, 2024 and 2025 are ticked: about $0.0045 for 1 comparison ($0.0027–$0.0079), about 55 seconds.
+  - Three years: $0.0089 for 2 comparisons, about 85 seconds.
+  - With 2021 added, leaving a gap: refused with the gap message.
+  - Five years: $0.018 for 4 comparisons, about 2 minutes, and the other 4 boxes disabled.
+  - One year: "$0: one year has nothing to compare", about 20 seconds.
+- **Alternatives:**
+  - A "from year → to year" range control would make gaps impossible, but the user asked to pick the years.
+  - Filling gaps automatically would download years the visitor didn't choose.

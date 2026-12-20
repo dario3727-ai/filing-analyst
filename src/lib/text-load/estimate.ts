@@ -111,3 +111,14 @@ export function defaultYears(available: readonly number[], alreadyDownloaded: re
 function round(dollars: number): number {
   return Math.round(dollars * 1_000_000) / 1_000_000;
 }
+
+/** Dollars at two significant digits, so fractions of a cent stay readable: $0.0045, $0.018. */
+export function formatUsd(dollars: number): string {
+  return dollars === 0 ? "$0" : `$${Number(dollars.toPrecision(2))}`;
+}
+
+/** "about 55 seconds", "about 2 minutes". */
+export function formatWait(seconds: number): string {
+  if (seconds < 90) return `about ${Math.max(5, Math.round(seconds / 5) * 5)} seconds`;
+  return `about ${Math.round(seconds / 60)} minutes`;
+}

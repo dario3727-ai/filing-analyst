@@ -13,6 +13,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { AskPanel } from "@/components/ask-panel";
+import { DownloadTenKs } from "@/components/download-10ks";
 import { OpenFilingButton } from "@/components/filing-panel";
 import { LoadCompany, RefreshNumbers } from "@/components/load-company";
 import { NoneShown, NumbersYears, ShownForAge, YearCell } from "@/components/numbers-years";
@@ -382,7 +383,11 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
 
   const text =
     textYears.length === 0 ? (
-      <p>No 10-K has been downloaded for this company yet, so there is no filing text to search.</p>
+      <DownloadTenKs
+        companyName={report.company.name}
+        // Every 10-K listed for the company (the numbers load lists the last 10 years).
+        available={report.filings.map((f) => f.fiscal_year)}
+      />
     ) : (
     <>
       <TextYears years={textYears} addable={nextPriorYear(report.selectable, textYears)} />
