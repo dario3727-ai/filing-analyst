@@ -34,7 +34,11 @@ function check<T>(result: { data: T; error: { message: string } | null }, what: 
 
 /** Every ingested company, for the search box. */
 export async function listCompanies(): Promise<CompanyOption[]> {
-  return check(await db().from("companies").select("ticker, name").order("ticker"), "companies") as unknown as CompanyOption[];
+  // Not companies whose ticker was given to another (stored as CIK…, supabase-store.ts).
+  return check(
+    await db().from("companies").select("ticker, name").not("ticker", "like", "CIK%").order("ticker"),
+    "companies",
+  ) as unknown as CompanyOption[];
 }
 
 export interface SecTickerRow {
@@ -51,6 +55,15 @@ export async function findSecTicker(ticker: string): Promise<SecTickerRow | null
     await db().from("sec_tickers").select("ticker, name, cik").eq("ticker", t).maybeSingle(),
     "SEC ticker",
   ) as unknown as SecTickerRow | null;
+}
+
+/** A ticker the SEC lists today for this CIK (the first, for companies with several share classes). */
+export async function secTickerForCik(cik: string): Promise<string | null> {
+  const rows = check(
+    await db().from("sec_tickers").select("ticker").eq("cik", cik).order("ticker").limit(1),
+    "SEC ticker",
+  ) as unknown as { ticker: string }[];
+  return rows[0]?.ticker ?? null;
 }
 
 export interface CompanyRow {
@@ -140,17 +153,26 @@ async function factsInRange(client: SupabaseClient, companyId: number, range: Ye
  * isn't loaded. `textYearsParam` is ?textYears= (how many downloaded years
  * the text covers; default 2).
  */
-export async function loadReport(ticker: string, textYearsParam: unknown): Promise<ReportData | null> {
+/**
+ * A company is found by its CIK when the SEC lists the ticker (`secCik`), so
+ * a company loaded under an old ticker is found under its new one, and a
+ * reused ticker never shows the previous owner (decisions 2026-12-19). The
+ * ticker is then shown as the SEC lists it today. Without an SEC listing
+ * (delisted), the stored ticker is used.
+ */
+export async function loadReport(ticker: string, textYearsParam: unknown, secCik?: string): Promise<ReportData | null> {
   const client = db();
-  const company = check(
+  const t = ticker.toUpperCase();
+  const found = check(
     await client
       .from("companies")
       .select("id, cik, ticker, name, sic_code, sector_profile, fiscal_year_end")
-      .eq("ticker", ticker.toUpperCase())
+      .eq(secCik ? "cik" : "ticker", secCik ?? t)
       .maybeSingle(),
     "company",
   ) as unknown as CompanyRow | null;
-  if (!company) return null;
+  if (!found) return null;
+  const company = secCik ? { ...found, ticker: t } : found;
 
   const filingRows = check(
     await client

@@ -52,6 +52,15 @@ export function createSupabaseStore(client: SupabaseClient): IngestStore {
     },
 
     async upsertCompany(row: CompanyRow) {
+      // A ticker the SEC has given to another company (tickers get reused): free it
+      // from the old holder, which pages still find by its CIK (decisions 2026-12-19).
+      const holder = await client.from("companies").select("cik").eq("ticker", row.ticker).neq("cik", row.cik).maybeSingle();
+      if (holder.error) fail("find ticker holder", holder.error.message);
+      const oldCik = (holder.data as { cik: string } | null)?.cik;
+      if (oldCik) {
+        const freed = await client.from("companies").update({ ticker: `CIK${oldCik}` }).eq("cik", oldCik);
+        if (freed.error) fail("free reused ticker", freed.error.message);
+      }
       const { data, error } = await client.from("companies").upsert(row, { onConflict: "cik" }).select("id").single();
       if (error) fail("upsert company", error.message);
       return idFrom(data, "upsert company");

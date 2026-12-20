@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { SecHttpError } from "@/lib/sec/client";
+import { NoAnnualReportError } from "@/lib/ingest/no-annual-report";
 import {
   DEFAULT_DAILY_LOADS,
   DEFAULT_HOURLY_LOADS_PER_VISITOR,
@@ -22,6 +23,7 @@ function deps(over: Partial<WebLoadDeps> = {}): WebLoadDeps & { run: ReturnType<
     visitor: "v1",
     numbersUpdatedAt: async () => undefined,
     inSecList: async () => true,
+    knownNoAnnualReport: async () => null,
     runningSince: async () => null,
     countLoadsSince: async () => 0,
     nowMs: () => NOW,
@@ -119,6 +121,24 @@ describe("guardrails", () => {
   it("runs while both counts are under their caps", async () => {
     const d = deps({ countLoadsSince: async (_since, visitor) => (visitor === undefined ? 99 : 9) });
     expect(await loadCompanyNumbers("AAPL", d)).toEqual({ status: "loaded" });
+  });
+});
+
+describe("companies without a 10-K", () => {
+  it("explains a fund or foreign filer the run turned away", async () => {
+    const d = deps({ run: async () => Promise.reject(new NoAnnualReportError("foreign", "TAIWAN SEMICONDUCTOR")) });
+    expect(await loadCompanyNumbers("TSM", d)).toEqual({
+      status: "no_data",
+      message: expect.stringMatching(/^TAIWAN SEMICONDUCTOR is a foreign company/),
+    });
+  });
+
+  it("repeats a recent explanation without running again or counting toward the caps", async () => {
+    const counted = vi.fn(async () => 0);
+    const d = deps({ knownNoAnnualReport: async () => "SPY is a fund.", countLoadsSince: counted });
+    expect(await loadCompanyNumbers("SPY", d)).toEqual({ status: "no_data", message: "SPY is a fund." });
+    expect(d.run).not.toHaveBeenCalled();
+    expect(counted).not.toHaveBeenCalled();
   });
 });
 

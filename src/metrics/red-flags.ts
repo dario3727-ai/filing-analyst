@@ -6,6 +6,7 @@
  * produces a warning, and never a guess.
  */
 import type { RatioResult } from "./engine.ts";
+import { reportingCurrency } from "./currency.ts";
 import { resolveInput, type Fact, type ResolvedValue } from "./resolve.ts";
 import { ruleKey, type InputDef, type RedFlagRule, type SectorProfile } from "./types.ts";
 
@@ -25,10 +26,11 @@ export function evaluateRedFlags(
 ): RedFlagResult[] {
   const inputs = new Map<string, InputDef>(profile.inputs.map((i) => [i.id, i]));
   const ratioByKey = new Map(ratios.map((r) => [`${r.metric}|${r.fiscalYear}`, r]));
+  const currency = reportingCurrency(facts);
   const cache = new Map<string, ResolvedValue | undefined>();
   const resolve = (input: InputDef, year: number) => {
     const k = `${input.id}|${year}`;
-    if (!cache.has(k)) cache.set(k, resolveInput(facts, input, year));
+    if (!cache.has(k)) cache.set(k, resolveInput(facts, input, year, currency));
     return cache.get(k);
   };
 

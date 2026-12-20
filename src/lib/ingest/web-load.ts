@@ -10,6 +10,8 @@
  *    failed one never shows the reader an error;
  *  - loading switched off (WEB_LOADS_ENABLED isn't "true") → disabled;
  *  - not in the SEC's ticker list → not found;
+ *  - a recent load found no 10-K (a fund or a foreign filer) → that
+ *    explanation again, without asking the SEC;
  *  - a load started in the last few minutes (by this or another server) →
  *    "loading", and the page asks again shortly;
  *  - this visitor started too many loads in the last hour, or the site too
@@ -24,6 +26,7 @@
  */
 import type { Env } from "../env.ts";
 import { SecHttpError } from "../sec/client.ts";
+import { NoAnnualReportError } from "./no-annual-report.ts";
 
 export type LoadOutcome =
   | { status: "loaded" }
@@ -71,6 +74,8 @@ export interface WebLoadDeps {
    */
   numbersUpdatedAt(ticker: string): Promise<string | null | undefined>;
   inSecList(ticker: string): Promise<boolean>;
+  /** The explanation from a load in the last 30 days that found no 10-K, if any (no-annual-report.ts). */
+  knownNoAnnualReport(ticker: string): Promise<string | null>;
   /** Start time (ISO) of the newest still-running load for this ticker, if any. */
   runningSince(ticker: string): Promise<string | null>;
   /** Website loads started since `since` (ISO), all or only this visitor's. */
@@ -111,6 +116,8 @@ export async function loadCompanyNumbers(ticker: string, deps: WebLoadDeps): Pro
     return { status: "disabled", message: "Loading new companies is switched off right now. Companies already loaded still work." };
   }
   if (!(await deps.inSecList(ticker))) return { status: "not_found" };
+  const known = await deps.knownNoAnnualReport(ticker);
+  if (known !== null) return { status: "no_data", message: known };
   if (await isRunning(ticker, deps)) return { status: "loading" };
   const refusal = await capRefusal(deps);
   if (refusal) return refusal;
@@ -169,6 +176,7 @@ async function run(ticker: string, deps: WebLoadDeps, reason: LoadReason): Promi
       console.error(`web refresh ${ticker}:`, error instanceof Error ? error.message : error);
       return { status: "loaded" };
     }
+    if (error instanceof NoAnnualReportError) return { status: "no_data", message: error.message };
     // No company-facts file: funds, many foreign filers, very new companies.
     if (error instanceof SecHttpError && error.status === 404) {
       return { status: "no_data", message: "The SEC has no XBRL financial data for this company." };

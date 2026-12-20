@@ -8,6 +8,7 @@
  * the IP, never the IP) and per day; every load is logged in ingestion_runs.
  */
 import { createSupabaseStore, createSecretClientFromEnv } from "@/lib/ingest/supabase-store";
+import { NO_ANNUAL_REPORT, noAnnualReportFromRunError } from "@/lib/ingest/no-annual-report";
 import { runNumbersIngest } from "@/lib/ingest/numbers-run";
 import { loadCompanyNumbers, webLoadConfig, type LoadOutcome } from "@/lib/ingest/web-load";
 import { createSecClientFromEnv } from "@/lib/sec/client";
@@ -52,7 +53,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ tic
       config,
       visitor,
       async numbersUpdatedAt(t) {
-        const { data, error } = await db.from("companies").select("id").eq("ticker", t).limit(1);
+        // By CIK when the SEC lists the ticker, as the page does (queries.ts loadReport).
+        const sec = await db.from("sec_tickers").select("cik").eq("ticker", t).limit(1);
+        if (sec.error) throw new Error(`Reading sec_tickers failed: ${sec.error.message}`);
+        const cik = (sec.data?.[0] as { cik: string } | undefined)?.cik;
+        const { data, error } = await db
+          .from("companies")
+          .select("id")
+          .eq(cik ? "cik" : "ticker", cik ?? t)
+          .limit(1);
         if (error) throw new Error(`Reading companies failed: ${error.message}`);
         const id = (data?.[0] as { id: number } | undefined)?.id;
         if (id === undefined) return undefined;
@@ -61,6 +70,20 @@ export async function POST(request: Request, { params }: { params: Promise<{ tic
         return (newest.data?.[0] as { computed_at: string } | undefined)?.computed_at ?? null;
       },
       inSecList: () => exists("sec_tickers"),
+      async knownNoAnnualReport(t) {
+        const since = new Date(Date.now() - 30 * 24 * 60 * 60_000).toISOString();
+        const { data, error } = await db
+          .from("ingestion_runs")
+          .select("error")
+          .eq("ticker", t)
+          .eq("status", "failed")
+          .like("error", `${NO_ANNUAL_REPORT}:%`)
+          .gte("started_at", since)
+          .order("started_at", { ascending: false })
+          .limit(1);
+        if (error) throw new Error(`Reading ingestion runs failed: ${error.message}`);
+        return noAnnualReportFromRunError((data?.[0] as { error: string | null } | undefined)?.error ?? null);
+      },
       async runningSince(t) {
         const { data, error } = await db
           .from("ingestion_runs")

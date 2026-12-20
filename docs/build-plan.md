@@ -99,7 +99,7 @@ Bare-bones look kept on purpose (decisions 2026-11-24): the milestone 2.5 pages 
 - [x] Step 3 (2026-12-18): opening a not-loaded company's page loads its numbers (numbers-only run, profile's facts only, one load at a time per company); Apple, JPMorgan loaded from the site
 - [x] Step 4 (2026-12-18): guardrails: off unless `WEB_LOADS_ENABLED=true`, 10 new companies per visitor per hour (HMAC visitor key, no IPs stored), 100 per UTC day, every load logged; checked against the real database
 - [x] Step 5 (2026-12-19): freshness: numbers a week old or more are refreshed in the background when the page is visited, within the caps; the page shows when they were last updated
-- [ ] Step 6: edge cases with clear messages (funds without 10-Ks, 20-F filers, non-USD reporting, one year of data, changed tickers matched by CIK)
+- [x] Step 6 (2026-12-19): edge cases: funds and 20-F/40-F filers get an explanation (nothing stored, remembered 30 days), other reporting currencies read and shown in their own currency, a one-year note, companies matched by CIK across ticker changes and reuse
 - **Done when:** any SEC ticker shows real Key financials, ratios and red flags within seconds of its first visit.
 
 ## Test set (confirmed 2026-11-24)

@@ -6,6 +6,7 @@
  * No 10-K downloads, no parsing, no embeddings, no AI: about 3 SEC requests
  * and a few seconds. Logged in ingestion_runs like a full run.
  */
+import { NO_ANNUAL_REPORT, NoAnnualReportError } from "./no-annual-report.ts";
 import { conceptsUsedBy } from "../../metrics/engine.ts";
 import { getProfile } from "../../metrics/profiles/index.ts";
 import { genericProfile } from "../../metrics/profiles/generic.ts";
@@ -54,7 +55,7 @@ export async function runNumbersIngest(
   const counts: Record<string, number> = {};
 
   try {
-    const submissions = await ingestSubmissions(sec, store, { ticker, fromYear, toYear: currentYear }, 0);
+    const submissions = await ingestSubmissions(sec, store, { ticker, fromYear, toYear: currentYear }, 0, true);
     counts.filings = submissions.tenKs.length;
     await store.updateRun(runId, { company_id: submissions.companyId, step: "submissions", counts });
 
@@ -94,7 +95,9 @@ export async function runNumbersIngest(
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     counts.sec_requests = sec.requestCount;
-    await store.updateRun(runId, { status: "failed", error: message, counts, finished_at: now() }).catch(() => undefined);
+    // Marked so the website can repeat the explanation without asking the SEC again.
+    const stored = error instanceof NoAnnualReportError ? `${NO_ANNUAL_REPORT}: ${message}` : message;
+    await store.updateRun(runId, { status: "failed", error: stored, counts, finished_at: now() }).catch(() => undefined);
     throw error;
   }
 }

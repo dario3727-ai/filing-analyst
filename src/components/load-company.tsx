@@ -15,7 +15,8 @@ import type { LoadOutcome } from "@/lib/ingest/web-load";
 const WAIT_MS = 3000;
 const MAX_WAITS = 20;
 
-type View = { kind: "loading" } | { kind: "error"; message: string };
+/** "info": an answer about the company (a fund, a foreign filer), not something that went wrong. */
+type View = { kind: "loading" } | { kind: "error" | "info"; message: string };
 
 export function LoadCompany({ ticker, name }: { ticker: string; name: string }) {
   const router = useRouter();
@@ -42,7 +43,7 @@ export function LoadCompany({ ticker, name }: { ticker: string; name: string }) 
       else if (outcome.status === "loading" && waits < MAX_WAITS) timer = setTimeout(() => void ask(waits + 1), WAIT_MS);
       else if (outcome.status === "loading") setView({ kind: "error", message: "This is taking longer than usual. Reload the page to check again." });
       else if (outcome.status === "not_found") setView({ kind: "error", message: "The SEC doesn't list this ticker." });
-      else setView({ kind: "error", message: outcome.message });
+      else setView({ kind: outcome.status === "no_data" ? "info" : "error", message: outcome.message });
     }
 
     void ask(0);
@@ -54,6 +55,7 @@ export function LoadCompany({ ticker, name }: { ticker: string; name: string }) 
   }, [ticker, router]);
 
   if (view.kind === "error") return <p className="text-red-700">{view.message}</p>;
+  if (view.kind === "info") return <p className="text-gray-700">{view.message}</p>;
   return (
     <p className="flex items-center gap-2" role="status">
       <span className="inline-block size-3 animate-spin rounded-full border-2 border-gray-300 border-t-gray-700" aria-hidden />

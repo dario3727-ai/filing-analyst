@@ -471,3 +471,30 @@ Calibrated on the six retailers, fiscal 2015–2025 (66 company-years); about a 
   - A nightly job over every company would refresh companies nobody looks at, and needs a scheduler.
   - Checking the SEC's filing index for a new 10-K before refreshing costs a request on every stale visit and saves little.
   - Refreshing the text (10-K downloads, embeddings) automatically would cost AI money, so that waits for later phases.
+
+## 2026-12-19: Edge cases for any company (phase 1, step 6)
+Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CRWV.
+
+- **Funds and foreign filers.**
+  - *Found:* SPY files N-CSR and N-CEN and has no XBRL file. TSM (IFRS tags, Taiwan dollars) and BABA (US GAAP tags, yuan) file a 20-F. All three would have loaded as an empty company.
+  - *Decision:* a website load now stops after reading submissions, **before storing anything**, when there is no 10-K in the 10-year window. It explains why: a foreign company (20-F or 40-F), a fund or trust (fund forms, or no industry code), or no recent 10-K (`no-annual-report.ts`, tested).
+  - The run is logged with the error `no_annual_report: <message>`, so for 30 days the server repeats the explanation without asking the SEC and without using a cap slot. Checked: TSM took 2 SEC requests once, then answered from the log.
+  - The page shows these answers in gray, not red: they're facts about the company, not failures.
+  - SPY's company row from step 3 stays. Its page now says why there are no numbers.
+- **Other reporting currencies.**
+  - *Found:* Imperial Oil files 10-Ks in Canadian dollars (15,558 CAD amounts, 1 in USD), so every input came up "not reported".
+  - *Decision:* profiles' "USD" now means the company's reporting currency. That is the currency most amounts use in the latest year (`metrics/currency.ts`, tested). The engine, red flags and Key financials read amounts in it. They are shown with the currency code ("CAD 51.0B", never "$"), not converted, with a note on the page. Ratios don't depend on the currency.
+  - *Checked:* IMO loaded with 168 of 285 ratios ok and 7 red flags, and its revenue reads CAD 51.0B, 51.5B and 47.1B for 2023–2025.
+- **One year of data:** the engine already marks growth "not applicable" with a reason. The page now also says that only one year is available, so growth and year-over-year flags can't be computed yet. CRWV turned out to have 3 years from its first 10-K, so this was checked with tests, not live.
+- **Ticker changes and reuse: a company is its CIK.**
+  - When the SEC lists a ticker, the page and the load route find the company by that ticker's CIK and show today's ticker. A company loaded under an old ticker is therefore found under its new one; its next run updates the stored ticker.
+  - An old ticker the SEC no longer lists redirects to the company's current ticker.
+  - When the SEC gives a ticker to a different company, the old holder's stored ticker becomes `CIK<cik>`, so the new company's row can be stored (tickers are unique). The old holder is still found through its own new ticker, and is left out of the home page list.
+  - Not checked live, since no loaded company has changed ticker. The typecheck covers the queries; the page and route logic has no unit test because it is all database lookups.
+- **Not done (later phases):**
+  - Reading 20-F filers. BABA's us-gaap facts would mostly work; TSM's IFRS tags would need a profile of their own.
+  - Ask the filings and the 10-K panel still look companies up by stored ticker; they only matter for the 7 demo companies.
+- **Alternatives:**
+  - A `companies` column for "why no numbers" would need a migration. The run log already holds the answer.
+  - Converting amounts to USD needs exchange rates from outside the filings, which breaks "numbers come from XBRL".
+  - Matching by ticker only shows the wrong company after a ticker is reused.

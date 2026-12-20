@@ -3,6 +3,7 @@
  * page shows: one row per input or metric, one column per fiscal year.
  * Pure: the page fetches rows, these functions arrange them.
  */
+import { inCurrency } from "../../metrics/currency.ts";
 import { resolveInput, type Fact, type ResolvedValue } from "../../metrics/resolve.ts";
 import type { MetricUnit, SectorProfile } from "../../metrics/types.ts";
 import { formatMetric } from "./format.ts";
@@ -56,15 +57,17 @@ export function buildInputTable(
   profile: SectorProfile,
   years: readonly number[],
   notes: Footnotes,
+  /** Reporting currency (metrics/currency.ts). */
+  currency = "USD",
 ): InputTableRow[] {
   return profile.inputs.map((input) => {
-    const cells = years.map((y) => resolveInput(facts, input, y));
+    const cells = years.map((y) => resolveInput(facts, input, y, currency));
     const present = cells.filter((c): c is ResolvedValue => c !== undefined);
     const footnotes = [...new Set(present.flatMap((c) => (c.note ? [notes.add(c.note)] : [])))];
     return {
       id: input.id,
       label: input.label,
-      unit: input.unit,
+      unit: inCurrency(input.unit, currency),
       cells,
       tags: [...new Set(present.map((c) => c.tag))],
       footnotes,

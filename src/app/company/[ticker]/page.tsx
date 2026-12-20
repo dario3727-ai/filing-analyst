@@ -10,7 +10,7 @@
  * and What changed (?tab=text; Numbers by default).
  */
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { AskPanel } from "@/components/ask-panel";
 import { OpenFilingButton } from "@/components/filing-panel";
@@ -23,8 +23,9 @@ import { TextYears } from "@/components/text-years";
 import { getProfile } from "@/metrics/profiles";
 import { genericProfile } from "@/metrics/profiles/generic";
 import { sectorCaveat } from "@/lib/ingest/sector";
+import { reportingCurrency } from "@/metrics/currency";
 import { formatDate, formatMoney, formatMonthDay } from "@/lib/web/format";
-import { findSecTicker, loadReport, toFact, type ReportData } from "@/lib/web/queries";
+import { findSecTicker, loadReport, secTickerForCik, toFact, type ReportData } from "@/lib/web/queries";
 import { buildInputTable, buildRatioTable, describeRedFlags, Footnotes, profileTags } from "@/lib/web/report";
 import { parseTab, type ReportTab } from "@/lib/web/tabs";
 import { describeYears, fiscalYearsLabel, initialNumberCount, nextPriorYear } from "@/lib/web/years";
@@ -42,12 +43,17 @@ export default function CompanyPage({ params, searchParams }: PageProps<"/compan
 async function Report({ params, searchParams }: Pick<PageProps<"/company/[ticker]">, "params" | "searchParams">) {
   const { ticker } = await params;
   const query = await searchParams;
-  const report = await loadReport(ticker, query.textYears);
+  const known = await findSecTicker(ticker);
+  const report = await loadReport(ticker, query.textYears, known?.cik);
   if (!report) {
     // Not loaded: a real SEC company gets a page saying so; anything else is a 404.
-    const known = await findSecTicker(ticker);
     if (!known) notFound();
     return <NotLoaded company={known} />;
+  }
+  if (!known) {
+    // An old ticker of a company the SEC now lists under another: go there.
+    const current = await secTickerForCik(report.company.cik);
+    if (current) redirect(`/company/${current}`);
   }
 
   return (
@@ -162,9 +168,10 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
   const profile = own ?? genericProfile;
   const caveat = sectorCaveat(report.company.sic_code);
   const facts = report.facts.map(toFact);
+  const currency = reportingCurrency(facts);
 
   const inputNotes = new Footnotes();
-  const inputs = buildInputTable(facts, profile, years, inputNotes);
+  const inputs = buildInputTable(facts, profile, years, inputNotes, currency);
   const ratioNotes = new Footnotes();
   const ratios = buildRatioTable(report.ratios, profile, years, ratioNotes);
   const flags = describeRedFlags(report.redFlags, profile);
@@ -179,7 +186,10 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
 
   const numbers =
     years.length === 0 ? (
-      <p>No XBRL financial data is stored for this company yet.</p>
+      <p>
+        Filer has no annual 10-K numbers for this company. Funds and ETFs (like SPY) file other reports, and most
+        foreign companies file a 20-F instead of a 10-K.
+      </p>
     ) : (
     <NumbersYears years={years} initialCount={initialCount}>
       {!own && (
@@ -188,6 +198,17 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
         </p>
       )}
       {caveat && <p className="text-sm text-gray-700">{caveat}</p>}
+      {currency !== "USD" && (
+        <p className="text-sm text-gray-700">
+          {report.company.name} reports in {currency}, so amounts are shown in {currency}, not converted to US dollars.
+          Ratios don&apos;t depend on the currency.
+        </p>
+      )}
+      {years.length === 1 && (
+        <p className="text-sm text-gray-700">
+          Only one fiscal year of numbers is available, so growth and year-over-year red flags can&apos;t be computed yet.
+        </p>
+      )}
 
       <Section title="Key financials" source="Milestone 1 · XBRL company facts → financial_facts (hover a value to see its XBRL tag; — means not reported)">
         <div className="overflow-x-auto">

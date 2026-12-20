@@ -24,6 +24,15 @@ export function formatMoney(value: number, unit: string): string {
     if (abs >= 1e6) return `${sign(value)}${(abs / 1e6).toFixed(1)}M shares`;
     return `${sign(value)}${Math.round(abs).toLocaleString("en-US")} shares`;
   }
+  // Another reporting currency (decisions 2026-12-19): its code, never "$", and not converted.
+  const currency = /^([A-Z]{3})(\/shares)?$/.exec(unit);
+  if (currency) {
+    const code = currency[1];
+    if (currency[2]) return `${sign(value)}${code} ${abs.toFixed(2)}`;
+    if (abs >= 1e9) return `${sign(value)}${code} ${(abs / 1e9).toFixed(1)}B`;
+    if (abs >= 1e6) return `${sign(value)}${code} ${(abs / 1e6).toFixed(1)}M`;
+    return `${sign(value)}${code} ${Math.round(abs).toLocaleString("en-US")}`;
+  }
   // Other XBRL units (pure numbers, employees, square feet...): plain, with the unit.
   const plain = Number.isInteger(value) ? value.toLocaleString("en-US") : value.toLocaleString("en-US", { maximumFractionDigits: 4 });
   return `${plain.replace("-", MINUS)} ${unit}`;

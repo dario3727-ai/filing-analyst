@@ -4,6 +4,7 @@
  * (right unit, right period kind, that fiscal year). Records which tag was
  * used and any note on it, so every ratio can show where its numbers came from.
  */
+import { inCurrency } from "./currency.ts";
 import type { InputDef } from "./types.ts";
 
 /** The subset of a financial_facts row the resolver needs. */
@@ -25,12 +26,14 @@ export interface ResolvedValue {
   note?: string;
 }
 
-export function resolveInput(facts: readonly Fact[], input: InputDef, fiscalYear: number): ResolvedValue | undefined {
+/** `currency`: the company's reporting currency (currency.ts); the profile's "USD" means that currency. */
+export function resolveInput(facts: readonly Fact[], input: InputDef, fiscalYear: number, currency = "USD"): ResolvedValue | undefined {
+  const unit = inCurrency(input.unit, currency);
   for (const option of input.tags) {
     const matches = facts.filter(
       (f) =>
         f.concept === option.tag &&
-        f.unit === input.unit &&
+        f.unit === unit &&
         f.fiscalYear === fiscalYear &&
         (input.kind === "duration" ? f.periodStart !== null : f.periodStart === null),
     );

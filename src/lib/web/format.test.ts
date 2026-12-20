@@ -44,3 +44,12 @@ describe("formatDate", () => {
     expect(formatDate("soon")).toBe("soon");
   });
 });
+
+describe("formatMoney in other currencies", () => {
+  it("shows the currency code instead of $, with the same scaling", () => {
+    expect(formatMoney(51_234_000_000, "CAD")).toBe("CAD 51.2B");
+    expect(formatMoney(-4_500_000, "EUR")).toBe("\u2212EUR 4.5M");
+    expect(formatMoney(8.49, "CAD/shares")).toBe("CAD 8.49");
+    expect(formatMoney(1200, "JPY")).toBe("JPY 1,200");
+  });
+});

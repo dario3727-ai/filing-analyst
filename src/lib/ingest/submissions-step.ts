@@ -9,6 +9,7 @@ import { olderPagesNeeded, parseFilingColumns, parseSubmissions, selectTenKs, ty
 import { findCompany, parseCompanyTickers } from "../sec/tickers.ts";
 import { COMPANY_TICKERS_URL, submissionsPageUrl, submissionsUrl } from "../sec/urls.ts";
 import type { IngestArgs } from "./args.ts";
+import { classifyNoAnnualReport, NoAnnualReportError } from "./no-annual-report.ts";
 import { sectorProfileForSic } from "./sector.ts";
 import type { IngestStore } from "./store.ts";
 
@@ -31,6 +32,8 @@ export async function ingestSubmissions(
   args: IngestArgs,
   /** Older filing pages to fetch at most; website loads use 0 (decisions 2026-12-18). */
   maxOlderPages = MAX_OLDER_PAGES,
+  /** Throw NoAnnualReportError, before storing anything, when the window has no 10-K (website loads). */
+  requireTenKs = false,
 ): Promise<SubmissionsStepResult> {
   const warnings: string[] = [];
 
@@ -47,6 +50,9 @@ export async function ingestSubmissions(
   }
 
   const tenKs = selectTenKs(filings, args.fromYear, args.toYear);
+  if (requireTenKs && tenKs.length === 0) {
+    throw new NoAnnualReportError(classifyNoAnnualReport(filings, submissions.sic), submissions.name);
+  }
   const missing: number[] = [];
   for (let y = args.fromYear; y <= args.toYear; y++) {
     if (!tenKs.some((t) => t.fiscalYear === y)) missing.push(y);

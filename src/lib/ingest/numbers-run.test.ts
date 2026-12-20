@@ -97,4 +97,37 @@ describe("runNumbersIngest", () => {
     );
     expect(store.runs.get(1)).toMatchObject({ status: "failed", step: "submissions" });
   });
+
+  it("stops before storing anything for a fund with no 10-K, and logs why", async () => {
+    const column = (values: unknown[]) => values;
+    const routes = {
+      "https://www.sec.gov/files/company_tickers.json": JSON.stringify({
+        "0": { cik_str: 884394, ticker: "SPY", title: "SPDR S&P 500 ETF TRUST" },
+      }),
+      "https://data.sec.gov/submissions/CIK0000884394.json": JSON.stringify({
+        cik: "0000884394",
+        name: "SPDR S&P 500 ETF TRUST",
+        tickers: ["SPY"],
+        sic: "",
+        fiscalYearEnd: "0930",
+        filings: {
+          recent: {
+            accessionNumber: column(["0000884394-26-000001", "0000884394-25-000002"]),
+            filingDate: column(["2026-01-15", "2025-12-01"]),
+            reportDate: column(["2025-09-30", "2025-09-30"]),
+            form: column(["N-CEN", "N-CSR"]),
+            primaryDocument: column(["a.htm", "b.htm"]),
+            isInlineXBRL: column([0, 0]),
+          },
+          files: [],
+        },
+      }),
+    };
+    const { sec, asked } = fakeSec(routes);
+    const store = createFakeStore();
+    await expect(runNumbersIngest("SPY", 2025, { sec, store, now: () => "T", source: "web" })).rejects.toThrow(/is a fund or trust/);
+    expect(store.companies.size).toBe(0);
+    expect(asked.some((u) => u.includes("companyfacts"))).toBe(false);
+    expect(store.runs.get(1)?.error).toMatch(/^no_annual_report: SPDR S&P 500 ETF TRUST is a fund/);
+  });
 });

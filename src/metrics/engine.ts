@@ -13,6 +13,7 @@
  *    was applied to a company outside its sector.
  */
 import { parseIsoDate } from "../lib/fiscal-year.ts";
+import { reportingCurrency } from "./currency.ts";
 import { resolveInput, type Fact, type ResolvedValue } from "./resolve.ts";
 import { classifyShareChange, describeSplit } from "./splits.ts";
 import { valueKey, type InputDef, type MetricDef, type SectorProfile } from "./types.ts";
@@ -39,6 +40,8 @@ export interface EngineOptions {
   years?: readonly number[];
   /** Set when a profile is applied outside its sector (Adobe crash test). */
   appliedLabel?: string;
+  /** Reporting currency; detected from the facts when absent (currency.ts). */
+  currency?: string;
 }
 
 /** Inputs the engine itself needs for split detection; not part of any profile. */
@@ -76,12 +79,13 @@ function periodDays(r: ResolvedValue): number | undefined {
 
 export function computeRatios(facts: readonly Fact[], profile: SectorProfile, options: EngineOptions = {}): RatioResult[] {
   const inputsById = new Map(profile.inputs.map((i) => [i.id, i]));
+  const currency = options.currency ?? reportingCurrency(facts);
 
   // Resolve each input once per year.
   const cache = new Map<string, ResolvedValue | undefined>();
   const resolve = (input: InputDef, year: number): ResolvedValue | undefined => {
     const k = `${input.id}|${year}`;
-    if (!cache.has(k)) cache.set(k, resolveInput(facts, input, year));
+    if (!cache.has(k)) cache.set(k, resolveInput(facts, input, year, currency));
     return cache.get(k);
   };
 
