@@ -4,19 +4,27 @@
  * The Text tab of a company with no downloaded 10-K (phase 2, step 2;
  * decisions 2026-12-20): the visitor picks which years' 10-Ks to download,
  * with the two most recent ticked, and sees what it will cost in Claude
- * money and how long it will take before starting. Downloading itself is
- * connected in step 3.
+ * money and how long it will take before starting. Download asks the server
+ * for one year at a time, newest first, so whatever finishes is an unbroken
+ * run of years the Text tab can use; then the page reloads its data.
  */
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import type { TextLoadOutcome } from "@/lib/text-load/web-text-load";
 import { defaultYears, estimateTextLoad, formatUsd, formatWait, MAX_YEARS_PER_LOAD } from "@/lib/text-load/estimate";
 
 interface Props {
+  ticker: string;
   companyName: string;
   /** Fiscal years with a 10-K listed for the company, any order. */
   available: number[];
 }
 
-export function DownloadTenKs({ companyName, available }: Props) {
+type Progress = { state: "idle" } | { state: "running"; year: number; done: number; total: number } | { state: "stopped"; message: string };
+
+export function DownloadTenKs({ ticker, companyName, available }: Props) {
+  const router = useRouter();
+  const [progress, setProgress] = useState<Progress>({ state: "idle" });
   const years = useMemo(() => [...new Set(available)].sort((a, b) => b - a), [available]);
   const recommended = useMemo(() => new Set(defaultYears(years)), [years]);
   const [picked, setPicked] = useState<Set<number>>(() => new Set(recommended));
@@ -34,6 +42,32 @@ export function DownloadTenKs({ companyName, available }: Props) {
     });
   }
 
+  async function download() {
+    const years = [...estimate.toDownload].sort((a, b) => b - a);
+    for (const [i, year] of years.entries()) {
+      setProgress({ state: "running", year, done: i, total: years.length });
+      let outcome: TextLoadOutcome;
+      try {
+        const response = await fetch(`/api/companies/${encodeURIComponent(ticker)}/text-load`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ year, years: estimate.toDownload }),
+        });
+        outcome = (await response.json()) as TextLoadOutcome;
+      } catch {
+        outcome = { status: "failed", message: "Couldn't reach the server. Check your connection and try again." };
+      }
+      if (outcome.status !== "done") {
+        // Years finished so far are kept; show them and why it stopped.
+        setProgress({ state: "stopped", message: outcome.message });
+        if (i > 0) router.refresh();
+        return;
+      }
+    }
+    router.refresh();
+  }
+
+  const running = progress.state === "running";
   const full = picked.size >= MAX_YEARS_PER_LOAD;
   return (
     <section className="flex flex-col gap-4" aria-labelledby="download-10ks-title">
@@ -53,7 +87,7 @@ export function DownloadTenKs({ companyName, available }: Props) {
           const checked = picked.has(year);
           return (
             <label key={year} className={`flex items-center gap-1.5 ${!checked && full ? "text-gray-400" : ""}`}>
-              <input type="checkbox" checked={checked} disabled={!checked && full} onChange={() => toggle(year)} />
+              <input type="checkbox" checked={checked} disabled={running || (!checked && full)} onChange={() => toggle(year)} />
               FY{year}
               {recommended.has(year) && <span className="text-xs text-gray-500">(recommended)</span>}
             </label>
@@ -89,14 +123,20 @@ export function DownloadTenKs({ companyName, available }: Props) {
       <div className="flex items-center gap-3">
         <button
           type="button"
-          // Connected in step 3 (server downloads with guardrails).
-          disabled
+          disabled={running || estimate.problem !== null}
+          onClick={() => void download()}
           className="rounded bg-gray-900 px-3 py-1.5 text-sm text-white disabled:opacity-40"
         >
           Download {estimate.toDownload.length} {estimate.toDownload.length === 1 ? "10-K" : "10-Ks"}
         </button>
-        <span className="text-xs text-gray-500">Downloads aren&apos;t switched on yet.</span>
+        {running && (
+          <span className="flex items-center gap-2 text-sm" role="status">
+            <span className="inline-block size-3 animate-spin rounded-full border-2 border-gray-300 border-t-gray-700" aria-hidden />
+            Downloading FY{progress.year} ({progress.done + 1} of {progress.total})…
+          </span>
+        )}
       </div>
+      {progress.state === "stopped" && <p className="text-sm text-red-700">{progress.message}</p>}
     </section>
   );
 }

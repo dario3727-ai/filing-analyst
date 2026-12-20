@@ -24,7 +24,7 @@ const ALREADY_PARSED = new Set(["parsed", "embedded"]);
 export async function ingestParse(
   store: IngestStore,
   companyId: number,
-  tenKs: readonly TenK[],
+  tenKs: readonly Pick<TenK, "accessionNumber" | "fiscalYear" | "primaryDocument">[],
   options: { reparse?: boolean } = {},
 ): Promise<ParseStepResult> {
   const filings = new Map((await store.getFilings(companyId)).map((f) => [f.accession_no, f]));

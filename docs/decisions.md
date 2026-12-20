@@ -562,3 +562,25 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 - **Alternatives:**
   - A "from year → to year" range control would make gaps impossible, but the user asked to pick the years.
   - Filling gaps automatically would download years the visitor didn't choose.
+
+## 2026-12-20: Downloading 10-Ks from the website (phase 2, step 3)
+- **Decision:** the picker's Download button asks `POST /api/companies/[ticker]/text-load` for one fiscal year at a time, newest first, sending the whole selection with each request.
+  - Each request runs download → split → embed for that year (`ingest/text-run.ts`), reusing the full run's three steps unchanged. It makes no Claude calls; What changed is step 4.
+  - One 10-K per request keeps each well inside a hosting time limit (`maxDuration` 60 s; measured 12–13 s) and lets the page show "Downloading FY2025 (1 of 2)…".
+  - Newest first means whatever finishes is an unbroken run of years the Text tab can use, even if a later year fails.
+- **Guardrails, checked on the server** (`text-load/web-text-load.ts`, tested with fakes):
+  - A year already downloaded answers "done" at once (even when switched off), so a stopped download resumes.
+  - Off unless `TEXT_LOADS_ENABLED` is "true".
+  - The selection is checked again (at most 5, no gaps, only listed years), because a page can be edited.
+  - One download per company at a time; a "running" row older than 3 minutes is treated as dead.
+  - 10 10-Ks per visitor per rolling hour (the user's choice), 20 per UTC day site-wide (`TEXT_LOAD_HOURLY_PER_VISITOR`, `TEXT_LOAD_DAILY_LIMIT`).
+  - Paused at 90% of the database or of file storage (`DATABASE_LIMIT_MB` 500, `STORAGE_LIMIT_MB` 1024 by default; raise them after a plan upgrade).
+  - Error details are logged on the server, never sent to the visitor.
+  - Hard caps per request: 5 SEC requests, 10 Voyage requests.
+- **Space check (schema change, approved by the user):** migration `20261220090000_space_used.sql` adds a read-only function `space_used()` returning the database size and the raw-filings bucket's total. Only the secret key (service_role) may call it; checked live: the publishable key gets "permission denied". At the time: database 91 MB, files 47 MB.
+- **Counting:** downloads are logged in `ingestion_runs` with `params.mode = "text"`. The company-load caps now count `mode = "numbers"` only, so 10-K downloads don't use up company loads.
+- **Checked live on Imperial Oil:** Download 2 10-Ks → FY2025 (run 98: 115 passages, 12.8 s) then FY2024 (run 99: 112 passages, 11.7 s), one SEC and one Voyage request each. The page then showed Ask the filings over 227 passages from fiscal 2024–2025. Repeating FY2025 answered "done" with no new run; a gap, 7 years and a malformed body were refused with 400.
+- **Alternatives:**
+  - All years in one request: simpler, but 5 years could take over a minute, past some hosting limits, with no progress shown.
+  - Counting 10-Ks instead of measuring space: no migration, but only approximate.
+  - A background job queue: survives a closed tab, but needs more infrastructure; a closed tab here just leaves the finished years, and the rest resume next time.

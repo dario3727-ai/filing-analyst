@@ -384,6 +384,7 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
   const text =
     textYears.length === 0 ? (
       <DownloadTenKs
+        ticker={report.company.ticker}
         companyName={report.company.name}
         // Every 10-K listed for the company (the numbers load lists the last 10 years).
         available={report.filings.map((f) => f.fiscal_year)}

@@ -100,6 +100,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tic
           .from("ingestion_runs")
           .select("id", { count: "exact", head: true })
           .eq("params->>source", "web")
+          .eq("params->>mode", "numbers")
           .gte("started_at", since);
         if (v !== undefined) query = query.eq("params->>visitor", v);
         const { count, error } = await query;

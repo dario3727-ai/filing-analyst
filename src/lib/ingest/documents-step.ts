@@ -36,7 +36,7 @@ export async function ingestDocuments(
   companyId: number,
   ticker: string,
   cik: string,
-  tenKs: readonly TenK[],
+  tenKs: readonly Pick<TenK, "accessionNumber" | "fiscalYear" | "primaryDocument">[],
 ): Promise<DocumentsStepResult> {
   const stored = new Map((await store.getFilings(companyId)).map((f) => [f.accession_no, f]));
   const result: DocumentsStepResult = { downloaded: 0, alreadySaved: 0, repaired: 0, bytesDownloaded: 0, documents: [] };

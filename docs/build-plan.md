@@ -105,7 +105,7 @@ Bare-bones look kept on purpose (decisions 2026-11-24): the milestone 2.5 pages 
 ## Phase 2 after milestones: text for any company (planned 2026-12-20)
 - [x] Step 1 (2026-12-20): cost and wait estimate (`text-load/estimate.ts`, tested): two years ≈ $0.0045 and ≈ 55 s, five ≈ $0.018 and ≈ 2.4 min; selections with gaps are refused because the Text tab reads only the newest unbroken run
 - [x] Step 2 (2026-12-20): Text tab picker (`download-10ks.tsx`): the company's 10-K years, the two most recent ticked as recommended, at most 5, live Claude cost range and wait, gaps refused; Download button waits for step 3
-- [ ] Step 3: server text loads, one 10-K per request (download → parse → embed), driven by the page with progress; guardrails: off switch, 20 10-Ks per UTC day site-wide, a per-visitor cap, refused at about 90% of database space; every load logged
+- [x] Step 3 (2026-12-20): server 10-K downloads, one year per request (`text-run.ts`, `web-text-load.ts`, `/api/companies/[ticker]/text-load`): off switch, selection re-checked, one per company, 10 per visitor per hour, 20 a day, paused at 90% space (`space_used()` migration); checked live on IMO
 - [ ] Step 4: "What changed" for the chosen years with normal Claude calls (Haiku), the actual cost recorded from each reply's usage and shown when done
 - [ ] Step 5: Ask the filings works for the new company; check end to end on a company not loaded before
 - [ ] Step 6: failures and edge cases: a download stopped halfway resumes, a 10-K the parser can't split, very large filings, a company with only one 10-K (no "What changed")
