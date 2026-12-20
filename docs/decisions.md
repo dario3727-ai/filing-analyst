@@ -498,3 +498,26 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
   - A `companies` column for "why no numbers" would need a migration. The run log already holds the answer.
   - Converting amounts to USD needs exchange rates from outside the filings, which breaks "numbers come from XBRL".
   - Matching by ticker only shows the wrong company after a ticker is reused.
+
+## 2026-12-20: Text for any company: costs measured, choices made (phase 2 plan)
+- **Goal:** a company without downloaded 10-Ks gets a button in its Text tab to download them. The visitor picks the years, sees an estimated Claude cost and wait time first, and the two most recent years are ticked by default.
+- **Measured from this project's own history (read-only, nothing spent):**
+  - The two risk-summary Message Batches of 2026-11-25 (results are kept for 29 days): 260 Haiku 5.5 summaries used 422,123 input and 44,449 output tokens. That is about 1,624 in and 171 out per summary, the largest request 6,361 tokens in.
+  - Each batch took 2.4–2.8 minutes.
+  - Summaries per year pair: median 18, range 11–32 over 14 pairs.
+- **Claude cost (Haiku 5.5, $0.10 / $0.50 per million tokens, prices checked 2026-12-20):**
+  - About $0.00025 per summary, so about $0.0045 per year pair (range $0.003–$0.008).
+  - Two years (one pair) costs about half a cent; five years (four pairs) about 2 cents.
+  - Downloading, parsing and embedding cost no Claude money. Voyage embeddings are about 62,000 tokens per 10-K, inside the free 200M tokens (about $0.004 per 10-K after that).
+  - Ask the filings questions are billed per question as before (Sonnet, about $0.02, capped at 50 a day).
+- **Decision: normal Claude calls for these summaries, not the Batch API.**
+  - A visitor is waiting. A batch is half the price but usually takes about 3 minutes and may take hours, while normal calls finish in under a minute.
+  - CLAUDE.md's "batch for bulk jobs" still applies to bulk jobs; an on-demand load for one person isn't one. The saving per pair would be about $0.002.
+- **Decision: up to 5 years per company, and 20 10-Ks a day across the site.**
+  - Space, not AI cost, is the limit. Each 10-K takes about 2 MB of the free 500 MB database (text and 1,024-number search vectors) plus about 2.3 MB of the 1 GB file storage, so roughly 200 more 10-Ks fit.
+  - The user will upgrade the Supabase plan if it fills up.
+- **Decision: new downloads are refused at about 90% of database space,** with a message. Companies already downloaded keep working. Removing the least-viewed text to make room is left for later.
+- **Alternatives:**
+  - The Batch API (above).
+  - Allowing all 10 years (fills the free space in about 4 busy days).
+  - Removing least-viewed text now (more to build and test before the basics work).

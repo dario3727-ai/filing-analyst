@@ -102,6 +102,15 @@ Bare-bones look kept on purpose (decisions 2026-11-24): the milestone 2.5 pages 
 - [x] Step 6 (2026-12-19): edge cases: funds and 20-F/40-F filers get an explanation (nothing stored, remembered 30 days), other reporting currencies read and shown in their own currency, a one-year note, companies matched by CIK across ticker changes and reuse
 - **Done when:** any SEC ticker shows real Key financials, ratios and red flags within seconds of its first visit.
 
+## Phase 2 after milestones: text for any company (planned 2026-12-20)
+- [ ] Step 1: cost and wait estimate (pure, tested) from measured figures: Claude cost of "What changed" per year pair, wait time per 10-K and per pair
+- [ ] Step 2: Text tab picker for companies without downloaded 10-Ks: the company's 10-K years (up to 5 selectable), the two most recent ticked by default, live estimate of Claude cost and wait time, a Download button
+- [ ] Step 3: server text loads, one 10-K per request (download → parse → embed), driven by the page with progress; guardrails: off switch, 20 10-Ks per UTC day site-wide, a per-visitor cap, refused at about 90% of database space; every load logged
+- [ ] Step 4: "What changed" for the chosen years with normal Claude calls (Haiku), the actual cost recorded from each reply's usage and shown when done
+- [ ] Step 5: Ask the filings works for the new company; check end to end on a company not loaded before
+- [ ] Step 6: failures and edge cases: a download stopped halfway resumes, a 10-K the parser can't split, very large filings, a company with only one 10-K (no "What changed")
+- **Done when:** a visitor can open any 10-K filer's Text tab, pick years, see the estimate, and within a couple of minutes ask questions and read what changed.
+
 ## Test set (confirmed 2026-11-24)
 
 Six retailers that differ in size and format, plus one non-retail crash test. Details and reasons in `docs/decisions.md`.
