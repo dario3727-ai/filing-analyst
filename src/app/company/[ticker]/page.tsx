@@ -14,7 +14,7 @@ import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { AskPanel } from "@/components/ask-panel";
 import { OpenFilingButton } from "@/components/filing-panel";
-import { LoadCompany } from "@/components/load-company";
+import { LoadCompany, RefreshNumbers } from "@/components/load-company";
 import { NoneShown, NumbersYears, ShownForAge, YearCell } from "@/components/numbers-years";
 import { ReportTabs } from "@/components/report-tabs";
 import { RiskChanges } from "@/components/risk-changes";
@@ -23,7 +23,7 @@ import { TextYears } from "@/components/text-years";
 import { getProfile } from "@/metrics/profiles";
 import { genericProfile } from "@/metrics/profiles/generic";
 import { sectorCaveat } from "@/lib/ingest/sector";
-import { formatMoney, formatMonthDay } from "@/lib/web/format";
+import { formatDate, formatMoney, formatMonthDay } from "@/lib/web/format";
 import { findSecTicker, loadReport, toFact, type ReportData } from "@/lib/web/queries";
 import { buildInputTable, buildRatioTable, describeRedFlags, Footnotes, profileTags } from "@/lib/web/report";
 import { parseTab, type ReportTab } from "@/lib/web/tabs";
@@ -142,6 +142,13 @@ function CompanySection({ report }: { report: ReportData }) {
             </>
           )}
         </li>
+        {report.numbersUpdatedAt && (
+          <li>
+            Numbers last updated from the SEC: {formatDate(report.numbersUpdatedAt)}
+            {/* A week or older: check the SEC for newer numbers in the background (decisions 2026-12-19). */}
+            {report.numbersStale && <RefreshNumbers ticker={company.ticker} />}
+          </li>
+        )}
       </ul>
     </Section>
   );

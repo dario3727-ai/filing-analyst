@@ -38,7 +38,7 @@ export function LoadCompany({ ticker, name }: { ticker: string; name: string }) 
         outcome = { status: "failed", message: "Couldn't reach the server. Check your connection and reload." };
       }
       if (cancelled) return;
-      if (outcome.status === "loaded") router.refresh();
+      if (outcome.status === "loaded" || outcome.status === "refreshed") router.refresh();
       else if (outcome.status === "loading" && waits < MAX_WAITS) timer = setTimeout(() => void ask(waits + 1), WAIT_MS);
       else if (outcome.status === "loading") setView({ kind: "error", message: "This is taking longer than usual. Reload the page to check again." });
       else if (outcome.status === "not_found") setView({ kind: "error", message: "The SEC doesn't list this ticker." });
@@ -60,4 +60,37 @@ export function LoadCompany({ ticker, name }: { ticker: string; name: string }) 
       Loading {name}&apos;s numbers from the SEC… This takes a few seconds the first time anyone opens it.
     </p>
   );
+}
+
+/**
+ * On a loaded company's page whose numbers are a week old or more: asks the
+ * server once to refresh them from the SEC (decisions 2026-12-19). The stored
+ * numbers stay on screen meanwhile; if they changed, the page re-renders.
+ * Refusals (loading off, caps reached) and failures are silent: the stored
+ * numbers are still correct as of their date.
+ */
+export function RefreshNumbers({ ticker }: { ticker: string }) {
+  const router = useRouter();
+  const [checking, setChecking] = useState(true);
+  const started = useRef(false);
+
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    let cancelled = false;
+    void fetch(`/api/companies/${encodeURIComponent(ticker)}/load`, { method: "POST" })
+      .then((response) => response.json() as Promise<LoadOutcome>)
+      .catch(() => null)
+      .then((outcome) => {
+        if (cancelled) return;
+        setChecking(false);
+        if (outcome?.status === "refreshed") router.refresh();
+      });
+    return () => {
+      cancelled = true;
+      started.current = false;
+    };
+  }, [ticker, router]);
+
+  return checking ? <span className="text-gray-500"> · checking the SEC for newer numbers…</span> : null;
 }

@@ -4,6 +4,7 @@ import {
   DEFAULT_DAILY_LOADS,
   DEFAULT_HOURLY_LOADS_PER_VISITOR,
   loadCompanyNumbers,
+  REFRESH_AFTER_MS,
   STALE_RUN_MS,
   startOfUtcDay,
   webLoadConfig,
@@ -12,12 +13,14 @@ import {
 
 const NOW = Date.parse("2026-12-18T12:00:00Z");
 const ON = { enabled: true, dailyLimit: 100, hourlyPerVisitor: 10 };
+const FRESH = new Date(NOW - 60_000).toISOString();
+const OLD = new Date(NOW - REFRESH_AFTER_MS).toISOString();
 
 function deps(over: Partial<WebLoadDeps> = {}): WebLoadDeps & { run: ReturnType<typeof vi.fn> } {
   return {
     config: ON,
     visitor: "v1",
-    isLoaded: async () => false,
+    numbersUpdatedAt: async () => undefined,
     inSecList: async () => true,
     runningSince: async () => null,
     countLoadsSince: async () => 0,
@@ -31,11 +34,11 @@ describe("loadCompanyNumbers", () => {
   it("runs a load for an SEC company that isn't loaded, tagged with the visitor", async () => {
     const d = deps();
     expect(await loadCompanyNumbers("AAPL", d)).toEqual({ status: "loaded" });
-    expect(d.run).toHaveBeenCalledWith("AAPL", "v1");
+    expect(d.run).toHaveBeenCalledWith("AAPL", "v1", "first_load");
   });
 
   it("does nothing for a loaded company, and refuses tickers the SEC doesn't list", async () => {
-    const loaded = deps({ isLoaded: async () => true });
+    const loaded = deps({ numbersUpdatedAt: async () => FRESH });
     expect(await loadCompanyNumbers("TGT", loaded)).toEqual({ status: "loaded" });
     const unknown = deps({ inSecList: async () => false });
     expect(await loadCompanyNumbers("ZZZZQ", unknown)).toEqual({ status: "not_found" });
@@ -81,7 +84,7 @@ describe("guardrails", () => {
     const off = deps({ config: { ...ON, enabled: false } });
     expect(await loadCompanyNumbers("AAPL", off)).toMatchObject({ status: "disabled" });
     expect(off.run).not.toHaveBeenCalled();
-    expect(await loadCompanyNumbers("TGT", deps({ config: { ...ON, enabled: false }, isLoaded: async () => true }))).toEqual({
+    expect(await loadCompanyNumbers("TGT", deps({ config: { ...ON, enabled: false }, numbersUpdatedAt: async () => FRESH }))).toEqual({
       status: "loaded",
     });
   });
@@ -116,6 +119,43 @@ describe("guardrails", () => {
   it("runs while both counts are under their caps", async () => {
     const d = deps({ countLoadsSince: async (_since, visitor) => (visitor === undefined ? 99 : 9) });
     expect(await loadCompanyNumbers("AAPL", d)).toEqual({ status: "loaded" });
+  });
+});
+
+describe("refreshing old numbers", () => {
+  it("leaves numbers under a week old alone, and companies with no numbers at all", async () => {
+    const fresh = deps({ numbersUpdatedAt: async () => new Date(NOW - REFRESH_AFTER_MS + 1).toISOString() });
+    expect(await loadCompanyNumbers("TGT", fresh)).toEqual({ status: "loaded" });
+    const empty = deps({ numbersUpdatedAt: async () => null });
+    expect(await loadCompanyNumbers("SPY", empty)).toEqual({ status: "loaded" });
+    expect(fresh.run).not.toHaveBeenCalled();
+    expect(empty.run).not.toHaveBeenCalled();
+  });
+
+  it("refreshes numbers a week old, as a refresh tagged with the visitor", async () => {
+    const d = deps({ numbersUpdatedAt: async () => OLD });
+    expect(await loadCompanyNumbers("TGT", d)).toEqual({ status: "refreshed" });
+    expect(d.run).toHaveBeenCalledWith("TGT", "v1", "refresh");
+  });
+
+  it("keeps the stored numbers, without a refusal, when loading is off, capped or already running", async () => {
+    const cases: Partial<WebLoadDeps>[] = [
+      { config: { ...ON, enabled: false } },
+      { countLoadsSince: async (_s, visitor) => (visitor === undefined ? 0 : 10) },
+      { countLoadsSince: async (_s, visitor) => (visitor === undefined ? 100 : 0) },
+      { runningSince: async () => new Date(NOW - 10_000).toISOString() },
+    ];
+    for (const over of cases) {
+      const d = deps({ numbersUpdatedAt: async () => OLD, ...over });
+      expect(await loadCompanyNumbers("TGT", d)).toEqual({ status: "loaded" });
+      expect(d.run).not.toHaveBeenCalled();
+    }
+  });
+
+  it("a failed refresh still shows the stored numbers", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const d = deps({ numbersUpdatedAt: async () => OLD, run: async () => Promise.reject(new Error("SEC down")) });
+    expect(await loadCompanyNumbers("TGT", d)).toEqual({ status: "loaded" });
   });
 });
 

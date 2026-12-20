@@ -10,6 +10,7 @@
  */
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Fact } from "../../metrics/resolve.ts";
+import { isStale } from "../ingest/web-load.ts";
 import type { RatioRow, RedFlagRow } from "./report.ts";
 import type { RiskChangeRecord } from "./risk-view.ts";
 import type { CompanyOption } from "./search.ts";
@@ -105,6 +106,10 @@ export interface ReportData {
   totalFacts: number;
   /** Risk Factors comparisons whose two years are both text years. */
   riskChanges: RiskChangeRecord[];
+  /** When the numbers were last computed (newest ratio); null without any. */
+  numbersUpdatedAt: string | null;
+  /** Numbers a week old or more, which the page asks the server to refresh. */
+  numbersStale: boolean;
 }
 
 /** Facts in the range, paged because the API returns at most 1,000 rows per request. */
@@ -176,7 +181,7 @@ export async function loadReport(ticker: string, textYearsParam: unknown): Promi
   const numbers = numberYears(factYears);
   const range: YearRange | null = numbers.length > 0 ? { from: numbers[0]!, to: numbers.at(-1)! } : null;
 
-  const [facts, ratios, redFlags, passages, riskChanges] = await Promise.all([
+  const [facts, ratios, redFlags, passages, riskChanges, newestRatio] = await Promise.all([
     range ? factsInRange(client, company.id, range) : Promise.resolve([]),
     range
       ? client
@@ -210,8 +215,16 @@ export async function loadReport(ticker: string, textYearsParam: unknown): Promi
           .order("position")
           .then((r) => check(r, "risk changes") as unknown as RiskChangeRecord[])
       : Promise.resolve([]),
+    client
+      .from("ratios")
+      .select("computed_at")
+      .eq("company_id", company.id)
+      .order("computed_at", { ascending: false })
+      .limit(1)
+      .then((r) => check(r, "ratio dates") as unknown as { computed_at: string }[]),
   ]);
 
+  const updatedAt = newestRatio[0]?.computed_at ?? null;
   return {
     company,
     selectable,
@@ -224,6 +237,8 @@ export async function loadReport(ticker: string, textYearsParam: unknown): Promi
     factYears,
     totalFacts: total.count ?? 0,
     riskChanges,
+    numbersUpdatedAt: updatedAt,
+    numbersStale: updatedAt !== null && isStale(updatedAt, Date.now()),
   };
 }
 

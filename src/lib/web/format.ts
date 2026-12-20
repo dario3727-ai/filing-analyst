@@ -53,3 +53,11 @@ export function formatMonthDay(mmdd: string): string {
   const month = match ? MONTHS[Number(match[1]) - 1] : undefined;
   return month && match ? `${month} ${Number(match[2])}` : mmdd;
 }
+
+/** A stored timestamp as a UTC date, "December 18, 2026"; anything unparseable is shown as stored. */
+export function formatDate(iso: string): string {
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return iso;
+  const d = new Date(ms);
+  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
+}

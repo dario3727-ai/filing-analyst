@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatMetric, formatMoney, formatMonthDay } from "./format.ts";
+import { formatDate, formatMetric, formatMoney, formatMonthDay } from "./format.ts";
 
 describe("formatMoney", () => {
   it("scales dollars to billions and millions", () => {
@@ -34,5 +34,13 @@ describe("formatMonthDay", () => {
     expect(formatMonthDay("01-31")).toBe("January 31");
     expect(formatMonthDay("08-03")).toBe("August 3");
     expect(formatMonthDay("13-01")).toBe("13-01");
+  });
+});
+
+describe("formatDate", () => {
+  it("shows the UTC date, and anything unparseable as stored", () => {
+    expect(formatDate("2026-12-18T23:56:00.351948+00:00")).toBe("December 18, 2026");
+    expect(formatDate("2026-01-01T00:30:00-05:00")).toBe("January 1, 2026");
+    expect(formatDate("soon")).toBe("soon");
   });
 });

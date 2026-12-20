@@ -1,8 +1,13 @@
 /**
- * Loading a company's numbers when its page is visited (phase 1, steps 3–4;
+ * Loading a company's numbers when its page is visited (phase 1, steps 3–5;
  * decisions 2026-12-18). Decides whether to run, so one company is loaded
  * once and the SEC and the database are protected:
- *  - already loaded → nothing to do (works even with loading switched off);
+ *  - already loaded with numbers under a week old → nothing to do (works even
+ *    with loading switched off);
+ *  - already loaded with older numbers → refresh them quietly if loading is
+ *    on, nothing is running and the caps allow; otherwise keep the stored
+ *    numbers. A refresh counts toward the caps like a first load, and a
+ *    failed one never shows the reader an error;
  *  - loading switched off (WEB_LOADS_ENABLED isn't "true") → disabled;
  *  - not in the SEC's ticker list → not found;
  *  - a load started in the last few minutes (by this or another server) →
@@ -22,6 +27,8 @@ import { SecHttpError } from "../sec/client.ts";
 
 export type LoadOutcome =
   | { status: "loaded" }
+  /** Was loaded, and its numbers were just refreshed: the page should re-render. */
+  | { status: "refreshed" }
   | { status: "loading" }
   | { status: "not_found" }
   | { status: "disabled"; message: string }
@@ -57,14 +64,28 @@ export interface WebLoadDeps {
   config: WebLoadConfig;
   /** Visitor key (visitor.ts): an HMAC of the IP, never the IP itself. */
   visitor: string;
-  isLoaded(ticker: string): Promise<boolean>;
+  /**
+   * When the company's numbers were last computed (newest ratios.computed_at):
+   * undefined when it isn't loaded, null when it's loaded without any numbers
+   * (e.g. a fund the SEC has no financial data for; nothing to refresh).
+   */
+  numbersUpdatedAt(ticker: string): Promise<string | null | undefined>;
   inSecList(ticker: string): Promise<boolean>;
   /** Start time (ISO) of the newest still-running load for this ticker, if any. */
   runningSince(ticker: string): Promise<string | null>;
   /** Website loads started since `since` (ISO), all or only this visitor's. */
   countLoadsSince(since: string, visitor?: string): Promise<number>;
-  run(ticker: string, visitor: string): Promise<void>;
+  run(ticker: string, visitor: string, reason: LoadReason): Promise<void>;
   nowMs(): number;
+}
+
+export type LoadReason = "first_load" | "refresh";
+
+/** Stored numbers older than this are refreshed on the next visit. */
+export const REFRESH_AFTER_MS = 7 * 24 * 60 * 60_000;
+
+export function isStale(updatedAt: string, nowMs: number): boolean {
+  return nowMs - Date.parse(updatedAt) >= REFRESH_AFTER_MS;
 }
 
 /** A "running" row older than this is a load that died (e.g. the server stopped); it no longer blocks. */
@@ -83,20 +104,40 @@ export async function loadCompanyNumbers(ticker: string, deps: WebLoadDeps): Pro
   const shared = inFlight.get(ticker);
   if (shared) return shared;
 
-  if (await deps.isLoaded(ticker)) return { status: "loaded" };
+  const updatedAt = await deps.numbersUpdatedAt(ticker);
+  if (updatedAt !== undefined) return refreshIfStale(ticker, updatedAt, deps);
+
   if (!deps.config.enabled) {
     return { status: "disabled", message: "Loading new companies is switched off right now. Companies already loaded still work." };
   }
   if (!(await deps.inSecList(ticker))) return { status: "not_found" };
-  const since = await deps.runningSince(ticker);
-  const now = deps.nowMs();
-  if (since !== null && now - Date.parse(since) < STALE_RUN_MS) return { status: "loading" };
+  if (await isRunning(ticker, deps)) return { status: "loading" };
+  const refusal = await capRefusal(deps);
+  if (refusal) return refusal;
+  return start(ticker, deps, "first_load");
+}
 
+/** Loaded already: refresh old numbers if allowed; any refusal keeps the stored ones. */
+async function refreshIfStale(ticker: string, updatedAt: string | null, deps: WebLoadDeps): Promise<LoadOutcome> {
+  if (updatedAt === null || !isStale(updatedAt, deps.nowMs())) return { status: "loaded" };
+  if (!deps.config.enabled || (await isRunning(ticker, deps)) || (await capRefusal(deps))) return { status: "loaded" };
+  return start(ticker, deps, "refresh");
+}
+
+async function isRunning(ticker: string, deps: WebLoadDeps): Promise<boolean> {
+  const since = await deps.runningSince(ticker);
+  return since !== null && deps.nowMs() - Date.parse(since) < STALE_RUN_MS;
+}
+
+/** A "limited" outcome when this visitor's hourly or the site's daily cap is reached; null otherwise. */
+async function capRefusal(deps: WebLoadDeps): Promise<LoadOutcome | null> {
+  const now = deps.nowMs();
   const mine = await deps.countLoadsSince(new Date(now - HOUR_MS).toISOString(), deps.visitor);
   if (mine >= deps.config.hourlyPerVisitor) {
+    const n = deps.config.hourlyPerVisitor;
     return {
       status: "limited",
-      message: `You've reached the limit of ${deps.config.hourlyPerVisitor} new ${deps.config.hourlyPerVisitor === 1 ? "company" : "companies"} per hour. Try again later; companies already loaded still work.`,
+      message: `You've reached the limit of ${n} new ${n === 1 ? "company" : "companies"} per hour. Try again later; companies already loaded still work.`,
     };
   }
   const today = await deps.countLoadsSince(startOfUtcDay(now));
@@ -106,20 +147,28 @@ export async function loadCompanyNumbers(ticker: string, deps: WebLoadDeps): Pro
       message: "The site has loaded as many new companies as it can today. Try again tomorrow (UTC); companies already loaded still work.",
     };
   }
+  return null;
+}
 
-  // Checked again: another request may have started while we awaited the lookups.
+/** Runs once per ticker on this server; requests arriving meanwhile share the run. */
+function start(ticker: string, deps: WebLoadDeps, reason: LoadReason): Promise<LoadOutcome> {
   const raced = inFlight.get(ticker);
   if (raced) return raced;
-  const attempt = run(ticker, deps).finally(() => inFlight.delete(ticker));
+  const attempt = run(ticker, deps, reason).finally(() => inFlight.delete(ticker));
   inFlight.set(ticker, attempt);
   return attempt;
 }
 
-async function run(ticker: string, deps: WebLoadDeps): Promise<LoadOutcome> {
+async function run(ticker: string, deps: WebLoadDeps, reason: LoadReason): Promise<LoadOutcome> {
   try {
-    await deps.run(ticker, deps.visitor);
-    return { status: "loaded" };
+    await deps.run(ticker, deps.visitor, reason);
+    return { status: reason === "refresh" ? "refreshed" : "loaded" };
   } catch (error) {
+    if (reason === "refresh") {
+      // The stored numbers are still there: keep showing them.
+      console.error(`web refresh ${ticker}:`, error instanceof Error ? error.message : error);
+      return { status: "loaded" };
+    }
     // No company-facts file: funds, many foreign filers, very new companies.
     if (error instanceof SecHttpError && error.status === 404) {
       return { status: "no_data", message: "The SEC has no XBRL financial data for this company." };

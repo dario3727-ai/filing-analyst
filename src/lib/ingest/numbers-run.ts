@@ -38,7 +38,7 @@ export async function runNumbersIngest(
   ticker: string,
   currentYear: number,
   /** `visitor`: the HMAC key of whoever started a website load (visitor.ts), counted by the caps. */
-  deps: Omit<IngestDeps, "voyage"> & { source: string; visitor?: string },
+  deps: Omit<IngestDeps, "voyage"> & { source: string; visitor?: string; reason?: string },
 ): Promise<NumbersRunResult> {
   const now = deps.now ?? (() => new Date().toISOString());
   const { sec, store } = deps;
@@ -47,6 +47,7 @@ export async function runNumbersIngest(
     mode: "numbers",
     source: deps.source,
     ...(deps.visitor ? { visitor: deps.visitor } : {}),
+    ...(deps.reason ? { reason: deps.reason } : {}),
     from: fromYear,
     to: currentYear,
   });

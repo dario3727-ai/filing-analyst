@@ -455,3 +455,19 @@ Calibrated on the six retailers, fiscal 2015–2025 (66 company-years); about a 
   - Refused attempts aren't logged, so the table can't be flooded with them.
   - Flipping the switch on Vercel needs a redeploy (about a minute).
 - **Alternatives:** accounts (much more to build, and the user said not yet); a settings table for an instant switch (a migration for something an environment variable covers); counting refusals too (a flood of refusals would fill the log).
+
+## 2026-12-19: Keeping loaded numbers fresh (phase 1, step 5)
+- **Decision:** a company's numbers are **refreshed when its page is visited and they are a week old or more**. The page shows the stored numbers right away, with "Numbers last updated from the SEC: <date>", and asks the server for a refresh in the background. If the numbers changed, the page re-renders. A refresh is the same numbers-only run as a first load (3 SEC requests, no AI).
+- **Why on visit, not on a schedule:** the SEC posts a company's new 10-K about once a year, and most companies are rarely opened. Refreshing only what people look at costs nothing for the rest, and needs no scheduled job. A week is short enough to pick up a new filing soon after it's posted, and long enough that a popular page costs at most one run a week.
+- **Rules (in `web-load.ts`, tested with fakes):**
+  - Age comes from the newest `ratios.computed_at`; every run rewrites all of a company's ratios at once.
+  - A refresh counts toward the same caps as a first load, and is logged with `reason: "refresh"`.
+  - It is skipped without a message when loading is switched off, a cap is reached, or a run is already going. The stored numbers are still correct as of their date, so the reader is never shown an error for a refresh.
+  - A failed refresh also keeps the stored numbers (logged on the server).
+  - Companies with no numbers at all (such as SPY) are never refreshed.
+- **Safe for the demo companies:** the run only adds and updates facts and ratios. Re-reading submissions never touches a filing's `storage_path` or `status`, so downloaded 10-Ks and their text stay (checked on Target: 10-Ks 2023–2025 still downloaded after the refresh).
+- **Checked against the real database:** opening Target (numbers from November 25) started run 95 (`source: web`, `reason: refresh`, 3 SEC requests, 336 facts, 228 ratios). The page then showed December 20, and the next visit started no run.
+- **Alternatives:**
+  - A nightly job over every company would refresh companies nobody looks at, and needs a scheduler.
+  - Checking the SEC's filing index for a new 10-K before refreshing costs a request on every stale visit and saves little.
+  - Refreshing the text (10-K downloads, embeddings) automatically would cost AI money, so that waits for later phases.

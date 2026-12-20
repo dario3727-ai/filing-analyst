@@ -16,6 +16,7 @@ import { visitorKey } from "@/lib/web/visitor";
 
 const HTTP_STATUS: Record<LoadOutcome["status"], number> = {
   loaded: 200,
+  refreshed: 200,
   loading: 202,
   not_found: 404,
   disabled: 503,
@@ -40,7 +41,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tic
     return Response.json({ status: "failed", message: "The server isn't configured yet." }, { status: 500 });
   }
 
-  const exists = async (table: "companies" | "sec_tickers") => {
+  const exists = async (table: "sec_tickers") => {
     const { data, error } = await db.from(table).select("ticker").eq("ticker", ticker).limit(1);
     if (error) throw new Error(`Reading ${table} failed: ${error.message}`);
     return (data ?? []).length > 0;
@@ -50,7 +51,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ tic
     const outcome = await loadCompanyNumbers(ticker, {
       config,
       visitor,
-      isLoaded: () => exists("companies"),
+      async numbersUpdatedAt(t) {
+        const { data, error } = await db.from("companies").select("id").eq("ticker", t).limit(1);
+        if (error) throw new Error(`Reading companies failed: ${error.message}`);
+        const id = (data?.[0] as { id: number } | undefined)?.id;
+        if (id === undefined) return undefined;
+        const newest = await db.from("ratios").select("computed_at").eq("company_id", id).order("computed_at", { ascending: false }).limit(1);
+        if (newest.error) throw new Error(`Reading ratios failed: ${newest.error.message}`);
+        return (newest.data?.[0] as { computed_at: string } | undefined)?.computed_at ?? null;
+      },
       inSecList: () => exists("sec_tickers"),
       async runningSince(t) {
         const { data, error } = await db
@@ -74,10 +83,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ tic
         if (error) throw new Error(`Counting website loads failed: ${error.message}`);
         return count ?? 0;
       },
-      async run(t, v) {
+      async run(t, v, reason) {
         // Hard cap: ticker list, submissions and company facts, plus retries.
         const sec = createSecClientFromEnv(process.env, { maxRequests: 10 });
-        await runNumbersIngest(t, new Date().getFullYear(), { sec, store: createSupabaseStore(db), source: "web", visitor: v });
+        await runNumbersIngest(t, new Date().getFullYear(), { sec, store: createSupabaseStore(db), source: "web", visitor: v, reason });
       },
       nowMs: () => Date.now(),
     });
