@@ -630,3 +630,25 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 - **Alternatives:**
   - Converting amounts to US dollars: needs exchange rates the filings don't give, and the figures would no longer match the filing.
   - Accepting any currency in the check: a USD fact could then confirm a CAD figure by coincidence.
+
+## 2026-12-20: Edge cases for 10-Ks from the website (phase 2, step 6)
+- **Running page headers (Microsoft):** Microsoft prints "Item 1A", "Item 7"… atop every page. The parser takes the last "Item 1A" block as the heading, so Risk Factors began at page 28's header: 757 words instead of 11,705.
+  - **Fix:** a candidate whose exact text appears 3 or more times is a running header, not a heading (a table of contents plus the body make 2).
+- **Run-in risk titles (Microsoft):** each risk is a bold sentence followed by plain text in the same paragraph, so no block counted as emphasized and the splitter found 3 risks.
+  - **Fix:** `htmlToBlocks` records a paragraph's bold opening sentence as `lead`, and `splitRisks` treats a lead of 4–75 words as a title, with the rest of the paragraph starting the body.
+  - **Checked on every stored company's newest 10-K:** ADBE, COST, DE, FIVE, GAP, IMO, KR, TGT and WMT find exactly the risks they had before; MSFT goes from 0 to 23.
+- **Item 7 kept elsewhere in the file (Deere, Imperial Oil):** Item 7 only says "see the caption 'Management's Discussion and Analysis'" (10–29 words), so Ask couldn't answer "why".
+  - **Fix:** when Item 7 has fewer than 300 words, it is read from a "Management's discussion and analysis" caption after the last numbered item, skipping contents lines that end in a page number, up to the next major caption (market risk, the auditor's report, the financial statements).
+  - **Result:** Deere 8,881 words (page 33), Imperial Oil 7,022 (page 50). A parse warning records it.
+- **Resume:** a year now counts as done only once it is embedded (filings.status), not once its file is stored. A year stored but not split or embedded runs again and continues from where it stopped, since every step skips finished work and embeddings are saved per batch. That also covers very large 10-Ks: a request that reaches the Voyage request cap keeps its progress, and the next request finishes the year.
+- **"Download more 10-Ks":** the picker also appears in the Text tab of a company with years already downloaded, offering the rest. It lists unfinished years, uses the same no-gap rule and estimate, then compares the new back-to-back pairs. Before this, a stopped download or a company with one year had no way to continue.
+- **One 10-K:** What changed says it compares two back-to-back years and only one is shown, instead of pointing to a control that might not exist.
+- **Cost line:** hidden for a comparison that made no summaries. Microsoft's first, empty run showed "0 summaries for $0" after the batch script redid it.
+- **Found on the way:** `npm run ingest` had been broken since phase 1 step 6. `NoAnnualReportError` used a constructor parameter property, which Next.js compiles but Node's type stripping can't run. It is now a plain field, and `erasableSyntaxOnly` in tsconfig makes the typecheck reject such syntax.
+- **Checked live:**
+  - Microsoft, Deere and Imperial Oil re-parsed and re-embedded with `npm run ingest -- --reparse` (534, 349 and 337 passages). Microsoft's comparison redone with `npm run risks`: 4 new, 1 removed, 14 reworded.
+  - Deere, "Download more": FY2024 downloaded in 19.5 s. The browser pane closed before its comparison, and the page then offered Compare for FY2024 → FY2025 (34 summaries, $0.0078).
+  - "Why did Deere's net income change in fiscal 2026?" is now answered from Item 7, page 35: production costs −$356M, taxes −$301M, price +$594M after tax; 0 unverified figures.
+- **Alternatives:**
+  - Following "incorporated by reference" to a separate Exhibit 13 file: none of the companies seen so far needed it (the text was in the same file), and it would mean a second download per year.
+  - Detecting page headers by position on the page: the blocks don't keep layout, and repetition was enough.

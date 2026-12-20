@@ -36,6 +36,12 @@ export interface Block {
    * titles in Item 1A usually are. Left out when false.
    */
   emphasis?: true;
+  /**
+   * A bold or italic opening sentence of an otherwise plain paragraph: a
+   * "run-in" title, as Microsoft writes its risks (decisions 2026-12-20).
+   * Left out when there is none.
+   */
+  lead?: string;
 }
 
 const EMPHASIS_TAGS = new Set(["b", "strong", "i", "em"]);
@@ -72,6 +78,18 @@ export function normalizeText(text: string): string {
     .trim();
 }
 
+/**
+ * The emphasized opening of a paragraph when it ends a sentence and plain
+ * text follows: "<b>We face risks.</b> Our competitors…" → "We face risks."
+ */
+export function runInLead(pieces: readonly string[], emphasized: readonly boolean[], text: string): string | undefined {
+  let end = 0;
+  while (end < pieces.length && (emphasized[end] || pieces[end]!.trim() === "")) end++;
+  const lead = normalizeText(pieces.slice(0, end).join(""));
+  if (lead === "" || lead.length >= text.length || !/[.?!]["”’)]?$/.test(lead)) return undefined;
+  return text.startsWith(lead) ? lead : undefined;
+}
+
 export function htmlToBlocks(html: string): Block[] {
   const doc = parseDocument(html, { decodeEntities: true, lowerCaseTags: true, lowerCaseAttributeNames: true });
   const blocks: Block[] = [];
@@ -100,7 +118,11 @@ export function htmlToBlocks(html: string): Block[] {
         total += letters;
         if (emphasized[i]) bold += letters;
       });
-      blocks.push(total > 0 && bold / total >= EMPHASIS_SHARE ? { text, page, kind: "text", emphasis: true } : { text, page, kind: "text" });
+      if (total > 0 && bold / total >= EMPHASIS_SHARE) blocks.push({ text, page, kind: "text", emphasis: true });
+      else {
+        const lead = runInLead(buffer, emphasized, text);
+        blocks.push(lead ? { text, page, kind: "text", lead } : { text, page, kind: "text" });
+      }
     }
     buffer = [];
     emphasized = [];

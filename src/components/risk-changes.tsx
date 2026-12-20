@@ -78,7 +78,8 @@ const MODEL_NAMES: Record<string, string> = { "claude-haiku-5-5": "Claude Haiku 
 
 /** "Summarized by Claude Haiku 5.5: 18 summaries for $0.0043", from what the run recorded. */
 function costLine(cost: ComparisonCost | undefined): string | null {
-  if (!cost || cost.cost_usd === null) return null;
+  // No line for a run that made no summaries (e.g. one that found no risks before a parser fix).
+  if (!cost || cost.cost_usd === null || cost.summaries === 0) return null;
   const model = cost.model ? (MODEL_NAMES[cost.model] ?? cost.model) : "Claude";
   return `Summarized by ${model}: ${cost.summaries} ${cost.summaries === 1 ? "summary" : "summaries"} for ${formatUsd(cost.cost_usd)}`;
 }
@@ -104,7 +105,7 @@ export function RiskChanges({ rows, filings, costs, missing }: RiskChangesProps)
       </p>
     ) : null;
   if (pairs.length === 0 && !compare && !emptyNote) {
-    return <p className="text-sm text-gray-600">Comparing needs two back-to-back years; add the prior year above.</p>;
+    return <p className="text-sm text-gray-600">What changed compares two back-to-back years of 10-Ks, and only one is shown.</p>;
   }
   return (
     <div className="flex flex-col gap-6">

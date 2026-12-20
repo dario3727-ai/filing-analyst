@@ -16,7 +16,7 @@ const IMO: TextLoadCompany = {
   id: 7,
   ticker: "IMO",
   cik: "0000049938",
-  filings: [2021, 2022, 2023, 2024, 2025].map((fiscal_year) => ({ fiscal_year, storage_path: null })),
+  filings: [2021, 2022, 2023, 2024, 2025].map((fiscal_year) => ({ fiscal_year, storage_path: null, status: "listed" })),
 };
 
 function deps(over: Partial<WebTextLoadDeps> = {}): WebTextLoadDeps & { run: ReturnType<typeof vi.fn> } {
@@ -43,10 +43,17 @@ describe("loadTenK", () => {
   });
 
   it("answers 'done' at once for a year already downloaded, so a stopped download resumes, even when switched off", async () => {
-    const withText = { ...IMO, filings: IMO.filings.map((f) => (f.fiscal_year === 2025 ? { ...f, storage_path: "IMO/2025.htm" } : f)) };
+    const withText = { ...IMO, filings: IMO.filings.map((f) => (f.fiscal_year === 2025 ? { ...f, storage_path: "IMO/2025.htm", status: "embedded" } : f)) };
     const d = deps({ company: async () => withText, config: { ...ON, enabled: false } });
     expect(await loadTenK("IMO", pick(2025), d)).toEqual({ status: "done", year: 2025 });
     expect(d.run).not.toHaveBeenCalled();
+  });
+
+  it("runs a year again when its file is stored but splitting or embedding didn't finish", async () => {
+    const stopped = { ...IMO, filings: IMO.filings.map((f) => (f.fiscal_year === 2025 ? { ...f, storage_path: "IMO/2025.htm", status: "parsed" } : f)) };
+    const d = deps({ company: async () => stopped });
+    expect(await loadTenK("IMO", pick(2025), d)).toEqual({ status: "done", year: 2025, seconds: 12 });
+    expect(d.run).toHaveBeenCalledOnce();
   });
 
   it("needs a loaded company and a listed year", async () => {

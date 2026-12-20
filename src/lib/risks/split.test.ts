@@ -72,3 +72,25 @@ describe("splitRisks", () => {
     for (const [ticker, n] of Object.entries(counts)) expect(n, ticker).toBeLessThanOrEqual(40);
   });
 });
+
+describe("run-in titles (decisions 2026-12-20)", () => {
+  it("splits on a paragraph's bold opening sentence and keeps the rest as body", () => {
+    const blocks = [
+      { text: "STRATEGIC RISKS", page: 14, kind: "text" as const, emphasis: true as const },
+      ...["We face intense competition.", "Our AI strategy requires large investments.", "Cyberattacks could harm us."].map((lead, i) => ({
+        text: `${lead} Body sentence ${i} explains it.`,
+        page: 15 + i,
+        kind: "text" as const,
+        lead,
+      })),
+      { text: "A plain follow-up paragraph.", page: 17, kind: "text" as const },
+    ];
+    const risks = splitRisks(blocks);
+    expect(risks.map((r) => [r.title, r.category, r.body])).toEqual([
+      ["We face intense competition.", "STRATEGIC RISKS", "Body sentence 0 explains it."],
+      ["Our AI strategy requires large investments.", "STRATEGIC RISKS", "Body sentence 1 explains it."],
+      ["Cyberattacks could harm us.", "STRATEGIC RISKS", "Body sentence 2 explains it.\n\nA plain follow-up paragraph."],
+    ]);
+  });
+});
+

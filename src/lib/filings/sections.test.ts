@@ -112,3 +112,61 @@ describe("parseFiling on all seven real 10-Ks", () => {
     }
   });
 });
+
+describe("running page headers and an Item 7 kept elsewhere (decisions 2026-12-20)", () => {
+  it("ignores an item name repeated atop every page (Microsoft)", () => {
+    const result = sectionsFromBlocks(
+      toBlocks([
+        ...TOC,
+        "@3 Item 1",
+        "ITEM 1. BUSINESS",
+        filler(30),
+        "@8 Item 1A",
+        "ITEM 1A. RISK FACTORS",
+        filler(40),
+        "@9 Item 1A",
+        filler(40),
+        "@10 Item 1A",
+        filler(40),
+        "@15 Item 1B. Unresolved Staff Comments",
+        "None.",
+      ]),
+    );
+    const risks = result.sections.find((s) => s.item === "1A")!;
+    expect([risks.title, risks.pageStart, risks.pageEnd]).toEqual(["RISK FACTORS", 8, 10]);
+    expect(risks.wordCount).toBeGreaterThan(700);
+  });
+
+  const pointer = [
+    ...TOC,
+    "@3 Item 1. Business",
+    filler(30),
+    "@20 ITEM 7. MANAGEMENT'S DISCUSSION AND ANALYSIS.",
+    "See the information under the caption \u201cManagement\u2019s Discussion and Analysis.\u201d",
+    "@21 Item 7A. Market Risk",
+    "See the caption Market Risk.",
+    "@22 Item 8. Financial Statements",
+    "See the financial pages.",
+    "@23 Item 9. Changes",
+    "None.",
+    "@30 Management\u2019s discussion and analysis of financial condition and results of operations 50",
+    "Consolidated statement of income 74",
+  ];
+
+  it("reads Item 7 from the MD&A caption after the numbered items, skipping contents lines", () => {
+    const result = sectionsFromBlocks(
+      toBlocks([...pointer, "@50 Management\u2019s discussion and analysis of financial condition and results of operations", filler(60), "@65 Market risks", filler(20)]),
+    );
+    const mda = result.sections.find((s) => s.item === "7")!;
+    expect([mda.pageStart, mda.pageEnd]).toEqual([50, 50]);
+    expect(mda.wordCount).toBeGreaterThan(300);
+    expect(mda.title).toBe("MANAGEMENT'S DISCUSSION AND ANALYSIS");
+    expect(result.warnings).toContainEqual(expect.stringMatching(/^Item 7 points elsewhere; read from the "Management.s discussion .*" caption on page 50$/));
+  });
+
+  it("keeps the short Item 7 when no such caption exists", () => {
+    const result = sectionsFromBlocks(toBlocks(pointer));
+    expect(result.sections.find((s) => s.item === "7")!.pageStart).toBe(20);
+  });
+});
+

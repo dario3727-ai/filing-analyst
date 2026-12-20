@@ -4,7 +4,9 @@
  * whole selection with it, so the server checks the same rules the picker
  * shows (a page can be edited), then the guardrails:
  *  - the company must be loaded and the year's 10-K listed;
- *  - a year already downloaded is "done" at once, so a stopped download resumes;
+ *  - a year already embedded is "done" at once; a year stored but not yet
+ *    split or embedded runs again and continues where it stopped (decisions
+ *    2026-12-20, step 6), so a stopped download resumes;
  *  - switched off unless TEXT_LOADS_ENABLED is "true";
  *  - the selection: at most 5 new years, no gaps (estimate.ts);
  *  - one download per company at a time;
@@ -63,8 +65,8 @@ export interface TextLoadCompany {
   id: number;
   ticker: string;
   cik: string;
-  /** Every listed 10-K year, and whether its text is downloaded. */
-  filings: { fiscal_year: number; storage_path: string | null }[];
+  /** Every listed 10-K year, where its file is stored, and how far it got (downloaded → parsed → embedded). */
+  filings: { fiscal_year: number; storage_path: string | null; status: string }[];
 }
 
 export interface TextLoadRequest {
@@ -98,7 +100,7 @@ export async function loadTenK(ticker: string, request: TextLoadRequest, deps: W
   if (!company) return { status: "not_found", message: "This company isn't loaded yet. Open its page first to load its numbers." };
   const listed = new Set(company.filings.map((f) => f.fiscal_year));
   if (!listed.has(year)) return { status: "not_found", message: `No 10-K is listed for fiscal ${year}.` };
-  const downloaded = company.filings.filter((f) => f.storage_path !== null).map((f) => f.fiscal_year);
+  const downloaded = company.filings.filter((f) => f.status === "embedded").map((f) => f.fiscal_year);
   if (downloaded.includes(year)) return { status: "done", year };
 
   if (!deps.config.enabled) {

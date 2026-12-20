@@ -19,6 +19,12 @@ interface Props {
   companyName: string;
   /** Fiscal years with a 10-K listed for the company, any order. */
   available: number[];
+  /**
+   * Years already downloaded and ready (embedded). With some, this is the
+   * Text tab's "Download more 10-Ks": it offers the rest, including a year
+   * whose download stopped halfway (decisions 2026-12-20, step 6).
+   */
+  downloaded?: number[];
 }
 
 type Progress =
@@ -27,14 +33,16 @@ type Progress =
   | { state: "comparing"; done: number; total: number }
   | { state: "stopped"; message: string };
 
-export function DownloadTenKs({ ticker, companyName, available }: Props) {
+export function DownloadTenKs({ ticker, companyName, available, downloaded = [] }: Props) {
   const router = useRouter();
   const [progress, setProgress] = useState<Progress>({ state: "idle" });
-  const years = useMemo(() => [...new Set(available)].sort((a, b) => b - a), [available]);
-  const recommended = useMemo(() => new Set(defaultYears(years)), [years]);
+  const years = useMemo(() => [...new Set(available)].filter((y) => !downloaded.includes(y)).sort((a, b) => b - a), [available, downloaded]);
+  const recommended = useMemo(() => new Set(defaultYears(years, downloaded)), [years, downloaded]);
   const [picked, setPicked] = useState<Set<number>>(() => new Set(recommended));
-  const estimate = estimateTextLoad([...picked]);
+  const estimate = estimateTextLoad([...picked], downloaded);
+  const more = downloaded.length > 0;
 
+  if (more && years.length === 0) return null;
   if (years.length === 0) {
     return <p>The SEC lists no 10-K for {companyName} in the last 10 years, so there is no filing text to search.</p>;
   }
@@ -56,7 +64,7 @@ export function DownloadTenKs({ ticker, companyName, available }: Props) {
         const response = await fetch(`/api/companies/${encodeURIComponent(ticker)}/text-load`, {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ year, years: estimate.toDownload }),
+          body: JSON.stringify({ year, years: [...picked] }),
         });
         outcome = (await response.json()) as TextLoadOutcome;
       } catch {
@@ -83,15 +91,22 @@ export function DownloadTenKs({ ticker, companyName, available }: Props) {
   const full = picked.size >= MAX_YEARS_PER_LOAD;
   return (
     <section className="flex flex-col gap-4" aria-labelledby="download-10ks-title">
-      <div>
-        <h2 id="download-10ks-title" className="text-lg font-semibold">
-          Download 10-Ks to ask questions and see what changed
-        </h2>
-        <p className="text-sm text-gray-700">
-          No 10-K has been downloaded for {companyName} yet. Pick the years to download (up to {MAX_YEARS_PER_LOAD}).
-          Back-to-back years let Filer compare what changed in the risk factors.
+      {!more && (
+        <div>
+          <h2 id="download-10ks-title" className="text-lg font-semibold">
+            Download 10-Ks to ask questions and see what changed
+          </h2>
+          <p className="text-sm text-gray-700">
+            No 10-K has been downloaded for {companyName} yet. Pick the years to download (up to {MAX_YEARS_PER_LOAD}).
+            Back-to-back years let Filer compare what changed in the risk factors.
+          </p>
+        </div>
+      )}
+      {more && (
+        <p id="download-10ks-title" className="text-sm text-gray-700">
+          Pick more years to download (up to {MAX_YEARS_PER_LOAD} at a time). They must join the downloaded years without a gap.
         </p>
-      </div>
+      )}
 
       <fieldset className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
         <legend className="sr-only">Fiscal years to download</legend>
@@ -111,7 +126,7 @@ export function DownloadTenKs({ ticker, companyName, available }: Props) {
         <dt className="text-gray-500">Claude cost</dt>
         <dd>
           {estimate.newPairs.length === 0 ? (
-            <>$0: one year has nothing to compare</>
+            <>{more ? "$0: no new back-to-back pair" : "$0: one year has nothing to compare"}</>
           ) : (
             <>
               about {formatUsd(estimate.claudeCost.typical)} for {estimate.newPairs.length}{" "}

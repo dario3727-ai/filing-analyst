@@ -66,7 +66,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tic
         const cik = (sec.data?.[0] as { cik: string } | undefined)?.cik;
         const { data, error } = await db
           .from("companies")
-          .select("id, ticker, cik, filings(fiscal_year, storage_path)")
+          .select("id, ticker, cik, filings(fiscal_year, storage_path, status)")
           .eq(cik ? "cik" : "ticker", cik ?? t)
           .limit(1);
         if (error) throw new Error(`Reading companies failed: ${error.message}`);

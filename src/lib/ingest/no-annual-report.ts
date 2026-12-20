@@ -13,12 +13,14 @@ export type NoAnnualReportKind = "foreign" | "fund" | "none";
 export const NO_ANNUAL_REPORT = "no_annual_report";
 
 export class NoAnnualReportError extends Error {
-  constructor(
-    readonly kind: NoAnnualReportKind,
-    name: string,
-  ) {
+  // A plain field, not a constructor parameter property: Node runs the scripts
+  // by stripping types, which can't handle parameter properties.
+  readonly kind: NoAnnualReportKind;
+
+  constructor(kind: NoAnnualReportKind, name: string) {
     super(noAnnualReportMessage(kind, name));
     this.name = "NoAnnualReportError";
+    this.kind = kind;
   }
 }
 

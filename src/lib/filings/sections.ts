@@ -11,6 +11,15 @@
  *  - A section runs from its heading to the next detected item heading
  *    (any item, so tiny ones like 1B "None" still end the one before).
  *  - If a heading is bare ("ITEM 1."), the next short block is its title.
+ *  - Running page headers are not headings (decisions 2026-12-20): Microsoft
+ *    prints "Item 1A" atop every Risk Factors page, so the last "Item 1A"
+ *    was page 28's header. A candidate whose exact text appears 3 or more
+ *    times is skipped (a table of contents and the body make 2).
+ *  - Item 7 kept elsewhere in the file (decisions 2026-12-20): Deere's and
+ *    Imperial Oil's Item 7 only says "see the caption 'Management's
+ *    Discussion and Analysis'". When Item 7 is that short, the section is
+ *    read from that caption (after the last numbered item, and not a
+ *    contents line ending in a page number) to the next major caption.
  */
 import { decodeFiling, htmlToBlocks, type Block } from "./blocks.ts";
 
@@ -40,6 +49,16 @@ export interface ParseResult {
 const MAX_HEADING_CHARS = 250;
 const MAX_TITLE_CHARS = 150;
 const ITEM_HEADING = /^(?:part\s+[ivx]+\s*[,.:–—-]?\s*)?item\s*(\d{1,2}[a-c]?)\b\s*[.:–—-]?\s*(.*)$/i;
+/** Same text this often → a running page header, not a heading. */
+const RUNNING_HEADER_REPEATS = 3;
+/** An Item 7 shorter than this may only point to its text elsewhere in the file. */
+const POINTER_MAX_WORDS = 300;
+const MDA_CAPTION = /^management['’]s discussion and analysis\b/i;
+/** Contents lines end with a page number: "Management's discussion and analysis ... 50". */
+const ENDS_WITH_PAGE = /\s\d{1,3}$/;
+/** Captions that end a moved MD&A: market risk, the statements, the auditor's report. */
+const AFTER_MDA =
+  /^(?:market risks?\b|quantitative and qualitative disclosures?\b|management['’]s report on internal control|report of independent registered|consolidated (?:statements?|balance sheets?)\b|statements? of consolidated\b|financial statements\b)/i;
 
 /** Sort key: "1" < "1A" < "1B" < "2" ... < "16". */
 function itemOrder(item: string): number {
@@ -58,8 +77,14 @@ interface Heading {
 
 export function findHeadings(blocks: readonly Block[]): Map<string, Heading> {
   const last = new Map<string, Heading>();
+  const key = (text: string) => text.replace(/\s+/g, " ").trim().toLowerCase();
+  const repeats = new Map<string, number>();
+  for (const block of blocks) {
+    if (block.text.length <= MAX_HEADING_CHARS && ITEM_HEADING.test(block.text)) repeats.set(key(block.text), (repeats.get(key(block.text)) ?? 0) + 1);
+  }
   blocks.forEach((block, index) => {
     if (block.text.length > MAX_HEADING_CHARS) return;
+    if ((repeats.get(key(block.text)) ?? 0) >= RUNNING_HEADER_REPEATS) return;
     const m = ITEM_HEADING.exec(block.text);
     if (!m?.[1]) return;
     const item = m[1].toUpperCase();
@@ -104,8 +129,16 @@ export function sectionsFromBlocks(blocks: readonly Block[]): ParseResult {
       }
     }
 
-    const body = blocks.slice(bodyStart, end);
-    const headingBlock = blocks[heading.index];
+    let body = blocks.slice(bodyStart, end);
+    let headingBlock = blocks[heading.index];
+    if (item === "7" && body.reduce((n, b) => n + words(b.text), 0) < POINTER_MAX_WORDS) {
+      const moved = movedMda(blocks, ordered.at(-1)?.index ?? 0);
+      if (moved) {
+        body = moved.body;
+        headingBlock = moved.caption;
+        warnings.push(`Item 7 points elsewhere; read from the "${moved.caption.text.slice(0, 60)}" caption on page ${moved.caption.page}`);
+      }
+    }
     if (body.length === 0) warnings.push(`Item ${item} has a heading but no text`);
     sections.push({
       item,
@@ -124,6 +157,15 @@ export function sectionsFromBlocks(blocks: readonly Block[]): ParseResult {
     totalBlocks: blocks.length,
     totalPages: blocks.at(-1)?.page ?? 0,
   };
+}
+
+/** The MD&A placed after the numbered items, or null when there's no such caption. */
+function movedMda(blocks: readonly Block[], afterIndex: number): { caption: Block; body: Block[] } | null {
+  const short = (b: Block) => b.text.length <= MAX_TITLE_CHARS;
+  const start = blocks.findIndex((b, i) => i > afterIndex && short(b) && MDA_CAPTION.test(b.text) && !ENDS_WITH_PAGE.test(b.text));
+  if (start === -1) return null;
+  const stop = blocks.findIndex((b, i) => i > start && short(b) && AFTER_MDA.test(b.text) && !ENDS_WITH_PAGE.test(b.text));
+  return { caption: blocks[start]!, body: blocks.slice(start + 1, stop === -1 ? blocks.length : stop) };
 }
 
 /** Raw 10-K bytes → sections. */

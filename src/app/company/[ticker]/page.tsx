@@ -382,6 +382,9 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
     </NumbersYears>
     );
 
+  // Years ready to search; the rest (including a download that stopped halfway) can still be downloaded.
+  const ready = report.filings.filter((f) => f.status === "embedded").map((f) => f.fiscal_year);
+  const moreYears = report.filings.map((f) => f.fiscal_year).filter((y) => !ready.includes(y)).sort((a, b) => a - b);
   const text =
     textYears.length === 0 ? (
       <DownloadTenKs
@@ -393,6 +396,19 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
     ) : (
     <>
       <TextYears years={textYears} addable={nextPriorYear(report.selectable, textYears)} />
+      {moreYears.length > 0 && (
+        <details className="text-sm">
+          <summary className="cursor-pointer text-gray-700 underline">Download more 10-Ks ({describeYears(moreYears)} available)</summary>
+          <div className="mt-3">
+            <DownloadTenKs
+              ticker={report.company.ticker}
+              companyName={report.company.name}
+              available={report.filings.map((f) => f.fiscal_year)}
+              downloaded={ready}
+            />
+          </div>
+        </details>
+      )}
 
       <Section title="Ask the filings" source="Milestone 3 · POST /api/ask: hybrid search → Claude with citations → number check against XBRL">
         <AskPanel

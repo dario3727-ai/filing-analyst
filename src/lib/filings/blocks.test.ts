@@ -160,3 +160,18 @@ describe("decodeFiling", () => {
     expect(decodeFiling(new Uint8Array([0x93, 0x68, 0x69, 0x94]))).toBe("“hi”");
   });
 });
+
+describe("run-in titles (decisions 2026-12-20)", () => {
+  it("records a bold opening sentence followed by plain text as the block's lead", () => {
+    const blocks = htmlToBlocks(
+      '<p><span style="font-weight:bold">We face intense competition.</span><span> Our competitors range in size from large to small and many of them compete hard.</span></p>' +
+        "<p><b>Mostly bold paragraph that is a title.</b></p><p><b>Bold</b> word without a sentence end, then plain text.</p>",
+    );
+    expect(blocks[0]).toMatchObject({ lead: "We face intense competition." });
+    expect(blocks[0]!.emphasis).toBeUndefined();
+    expect(blocks[1]).toMatchObject({ emphasis: true });
+    expect(blocks[1]!.lead).toBeUndefined();
+    expect(blocks[2]!.lead).toBeUndefined();
+  });
+});
+

@@ -5,6 +5,9 @@
  * headings ("Strategic Risks"). Kroger has only ALL-CAPS category headings
  * ("PRODUCT SAFETY") with plain paragraphs, so when a section has fewer
  * than 3 title sentences, each heading starts a risk instead.
+ * Microsoft runs its titles into the paragraph ("<b>Title.</b> Body…"): a
+ * block's bold opening sentence (`lead`) is a title too, and the rest of the
+ * paragraph starts the risk's body (decisions 2026-12-20).
  */
 import type { Block } from "../filings/blocks.ts";
 
@@ -30,7 +33,10 @@ const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
 export type BlockRole = "title" | "heading" | "body";
 
 /** Title: emphasized sentence; heading: short emphasized line without end punctuation; else body. */
+const titleLength = (text: string) => words(text) >= MIN_TITLE_WORDS && words(text) <= MAX_TITLE_WORDS;
+
 export function blockRole(block: Block): BlockRole {
+  if (block.kind === "text" && !block.emphasis && block.lead) return titleLength(block.lead) ? "title" : "body";
   if (block.kind !== "text" || !block.emphasis) return "body";
   const n = words(block.text);
   if (/[.?!]["”’)]?$/.test(block.text)) return n >= MIN_TITLE_WORDS && n <= MAX_TITLE_WORDS ? "title" : "body";
@@ -57,7 +63,9 @@ export function splitRisks(blocks: readonly Block[]): Risk[] {
       category = block.text;
     } else if (role === starts) {
       close();
-      current = { title: block.text, category: byTitle ? category : null, page: block.page, parts: [] };
+      const lead = role === "title" && !block.emphasis ? block.lead : undefined;
+      const rest = lead ? block.text.slice(lead.length).trim() : "";
+      current = { title: lead ?? block.text, category: byTitle ? category : null, page: block.page, parts: rest ? [rest] : [] };
     } else if (current) {
       current.parts.push(block.text);
     }
