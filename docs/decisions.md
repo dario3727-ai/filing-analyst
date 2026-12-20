@@ -584,3 +584,30 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
   - All years in one request: simpler, but 5 years could take over a minute, past some hosting limits, with no progress shown.
   - Counting 10-Ks instead of measuring space: no migration, but only approximate.
   - A background job queue: survives a closed tab, but needs more infrastructure; a closed tab here just leaves the finished years, and the rest resume next time.
+
+## 2026-12-20: What changed for any company, with normal Claude calls (phase 2, step 4)
+- **Decision:** after the picker's downloads, the page asks `POST /api/companies/[ticker]/risk-load` to compare one back-to-back pair of years at a time, newest first, until none remain.
+  - Each request runs the same Risk Factors pipeline as `npm run risks`, for one pair.
+  - Summaries are sent as normal Claude Haiku calls, 8 at a time (`risks/direct.ts` `runDirect`), in place of a Message Batch, as the user chose: a visitor can't wait minutes for a batch.
+  - The pipeline didn't change: sending requests was already a passed-in dependency, so the script keeps its batch and the website plugs in direct calls.
+  - The Supabase lookups moved to `risks/supabase-deps.ts`, shared by the script and the route.
+- **A Compare button** shows in What changed wherever two shown back-to-back years have no comparison. It covers years downloaded before this step, a stopped run and failed summaries (retried). Its label gives the typical estimate.
+- **The actual cost is recorded and shown:**
+  - Every reply's token usage is added up (`totalUsage`) and priced (`costUsd`, Haiku 5.5 at $0.10 / $0.50 per million tokens, normal price).
+  - It is recorded in `ingestion_runs` (mode "risks": tokens, cost, summaries, seconds).
+  - Migration `20261220120000_comparison_costs.sql` adds the public view `comparison_costs` (the user's choice: shown to every visitor). It exposes only company, years, model, summaries, tokens, cost and date, summed over a pair's successful runs. Checked: the publishable key reads the view and is still refused on `ingestion_runs`, which holds visitor keys.
+  - The page shows e.g. "Summarized by Claude Haiku 5.5: 24 summaries for $0.0053". Companies compared earlier by the batch script show no cost line.
+- **Guardrails** (`text-load/web-risk-load.ts`, tested with fakes):
+  - The same off switch as downloads.
+  - One comparison per company at a time; a "running" row older than 3 minutes is treated as dead.
+  - 40 comparisons per UTC day: twice the 10-K cap, room for a retry of each.
+  - At most 80 Claude requests per comparison (the largest so far needed 32), and at most 6 requests per click from the page.
+  - Error details are logged on the server only.
+- **A pair compared with no risks found** counts as done, so it isn't retried forever. The page says Filer couldn't find separate risks in the Risk Factors section.
+- **Checked live:**
+  - **Imperial Oil, Compare button:** FY2024 → FY2025, 3 new and 21 reworded (6 rated high), 24 summaries. 33,118 input and 3,965 output tokens for $0.005294 in 8.7 s (the estimate said about $0.0045).
+  - **Microsoft, picker end to end:** FY2025 and FY2024 downloaded (20 s and 21 s), then the comparison ran by itself, about 95 s in all. It found 0 risks: the splitter doesn't read Microsoft's Item 1A layout. That is a parser case for step 6.
+- **Alternatives:**
+  - Keep the Batch API: half the price, but a visitor would wait minutes with the page open.
+  - Compare all pairs in one request: up to 4 × 32 summaries could pass a 60-second hosting limit.
+  - Show the cost only right after the run: no migration, but later visitors wouldn't see it.

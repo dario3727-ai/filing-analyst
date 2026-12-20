@@ -7,6 +7,7 @@
  */
 import type Anthropic from "@anthropic-ai/sdk";
 import { buildChangeRows, needsSummary, type Materiality, type RiskChangeRow } from "./changes.ts";
+import { totalUsage, type TokenUsage } from "./direct.ts";
 import type { Risk } from "./split.ts";
 import { parseSummary, summaryRequest } from "./summarize.ts";
 
@@ -40,6 +41,8 @@ export interface RiskPipelineResult {
   reused: number;
   failed: number;
   rows: number;
+  /** Tokens of the replies received, for the actual cost (direct.ts costUsd). */
+  usage: TokenUsage;
 }
 
 /** Consecutive years only (2023→2024, 2024→2025): a gap means no comparison across it. */
@@ -51,7 +54,7 @@ export function consecutivePairs(years: readonly number[]): [number, number][] {
 }
 
 export async function runRiskPipeline(companies: readonly RiskCompany[], deps: RiskPipelineDeps): Promise<RiskPipelineResult> {
-  const result: RiskPipelineResult = { pairs: [], summarized: 0, reused: 0, failed: 0, rows: 0 };
+  const result: RiskPipelineResult = { pairs: [], summarized: 0, reused: 0, failed: 0, rows: 0, usage: { inputTokens: 0, outputTokens: 0 } };
   const work: { company: RiskCompany; fromYear: number; toYear: number; rows: RiskChangeRow[] }[] = [];
 
   for (const company of companies) {
@@ -85,6 +88,7 @@ export async function runRiskPipeline(companies: readonly RiskCompany[], deps: R
     }
   }
   const messages = await deps.runBatch(requests);
+  result.usage = totalUsage(messages.values());
   for (const [id, row] of byId) {
     const message = messages.get(id);
     const parsed = message ? parseSummary(message) : null;

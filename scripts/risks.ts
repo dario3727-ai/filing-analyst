@@ -5,11 +5,9 @@
 import { parseArgs } from "node:util";
 import Anthropic from "@anthropic-ai/sdk";
 import { createClient } from "@supabase/supabase-js";
-import { parseFiling } from "../src/lib/filings/sections.ts";
 import { DEV_MODEL, QA_MODEL } from "../src/lib/qa/answer.ts";
-import type { RiskChangeRow } from "../src/lib/risks/changes.ts";
-import { runRiskPipeline, type RiskCompany, type StoredSummary } from "../src/lib/risks/pipeline.ts";
-import { splitRisks } from "../src/lib/risks/split.ts";
+import { runRiskPipeline, type RiskCompany } from "../src/lib/risks/pipeline.ts";
+import { supabaseRiskDeps } from "../src/lib/risks/supabase-deps.ts";
 import { runBatch, type BatchApi } from "../src/lib/risks/summarize.ts";
 
 const { values } = parseArgs({ options: { ticker: { type: "string" }, model: { type: "string" } } });
@@ -41,38 +39,12 @@ console.log(`Comparing Risk Factors for ${companies.map((c) => c.ticker).join(",
 const started = Date.now();
 const result = await runRiskPipeline(companies, {
   model,
-  async loadRisks(ticker, year) {
-    const { data: file, error: dlError } = await db.storage.from("raw-filings").download(`${ticker}/${year}.htm`);
-    if (dlError || !file) throw new Error(`Download ${ticker}/${year}.htm failed: ${dlError?.message ?? "no data"}`);
-    const section = parseFiling(new Uint8Array(await file.arrayBuffer())).sections.find((s) => s.item === "1A");
-    return section ? splitRisks(section.blocks) : [];
-  },
-  async storedSummaries(companyId) {
-    const { data: rows, error: readError } = await db
-      .from("risk_changes")
-      .select("change_key, summary, materiality, model")
-      .eq("company_id", companyId)
-      .not("summary", "is", null);
-    if (readError) throw new Error(readError.message);
-    return new Map(
-      ((rows ?? []) as { change_key: string; summary: string; materiality: StoredSummary["materiality"]; model: string | null }[]).map((r) => [
-        r.change_key,
-        { summary: r.summary, materiality: r.materiality, model: r.model },
-      ]),
-    );
-  },
+  ...supabaseRiskDeps(db),
   runBatch: (requests) => {
     if (requests.length > 0) console.log(`  submitting ${requests.length} summary requests as one batch...`);
     return runBatch(batches, requests, {
       onPoll: (c) => console.log(`  batch: ${c.succeeded} done, ${c.processing} processing, ${c.errored} errored`),
     });
-  },
-  async replaceRows(companyId, fromYear, toYear, rows: readonly RiskChangeRow[]) {
-    const del = await db.from("risk_changes").delete().eq("company_id", companyId).eq("from_year", fromYear).eq("to_year", toYear);
-    if (del.error) throw new Error(del.error.message);
-    const { error: insError, count } = await db.from("risk_changes").insert([...rows], { count: "exact" });
-    if (insError) throw new Error(insError.message);
-    return count ?? rows.length;
   },
 });
 

@@ -19,6 +19,7 @@ import { LoadCompany, RefreshNumbers } from "@/components/load-company";
 import { NoneShown, NumbersYears, ShownForAge, YearCell } from "@/components/numbers-years";
 import { ReportTabs } from "@/components/report-tabs";
 import { RiskChanges } from "@/components/risk-changes";
+import { consecutivePairs } from "@/lib/risks/pipeline";
 import { SearchForm } from "@/components/search-form";
 import { TextYears } from "@/components/text-years";
 import { getProfile } from "@/metrics/profiles";
@@ -407,10 +408,16 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
 
       <Section
         title="What changed"
-        source="Milestone 5 · Risk Factors compared year over year: code finds the changes → risk_changes; Claude (Haiku, Batch API) summarizes and rates them"
+        source="Milestone 5 · Risk Factors compared year over year: code finds the changes → risk_changes; Claude Haiku summarizes and rates them"
       >
         <RiskChanges
           rows={report.riskChanges}
+          costs={report.comparisonCosts}
+          missing={consecutivePairs(textYears).filter(
+            ([from, to]) =>
+              !report.riskChanges.some((r) => r.from_year === from && r.to_year === to) &&
+              !report.comparisonCosts.some((c) => c.from_year === from && c.to_year === to),
+          )}
           filings={{
             ticker: report.company.ticker,
             idByYear: Object.fromEntries(report.filings.filter((f) => f.storage_path !== null).map((f) => [f.fiscal_year, Number(f.id)])),

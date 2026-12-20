@@ -119,10 +119,20 @@ export interface ReportData {
   totalFacts: number;
   /** Risk Factors comparisons whose two years are both text years. */
   riskChanges: RiskChangeRecord[];
+  /** What website comparisons of those years actually cost (comparison_costs view). */
+  comparisonCosts: ComparisonCost[];
   /** When the numbers were last computed (newest ratio); null without any. */
   numbersUpdatedAt: string | null;
   /** Numbers a week old or more, which the page asks the server to refresh. */
   numbersStale: boolean;
+}
+
+export interface ComparisonCost {
+  from_year: number;
+  to_year: number;
+  model: string | null;
+  summaries: number;
+  cost_usd: number | null;
 }
 
 /** Facts in the range, paged because the API returns at most 1,000 rows per request. */
@@ -203,7 +213,7 @@ export async function loadReport(ticker: string, textYearsParam: unknown, secCik
   const numbers = numberYears(factYears);
   const range: YearRange | null = numbers.length > 0 ? { from: numbers[0]!, to: numbers.at(-1)! } : null;
 
-  const [facts, ratios, redFlags, passages, riskChanges, newestRatio] = await Promise.all([
+  const [facts, ratios, redFlags, passages, riskChanges, newestRatio, comparisonCosts] = await Promise.all([
     range ? factsInRange(client, company.id, range) : Promise.resolve([]),
     range
       ? client
@@ -244,6 +254,17 @@ export async function loadReport(ticker: string, textYearsParam: unknown, secCik
       .order("computed_at", { ascending: false })
       .limit(1)
       .then((r) => check(r, "ratio dates") as unknown as { computed_at: string }[]),
+    textRange
+      ? client
+          .from("comparison_costs")
+          .select("from_year, to_year, model, summaries, cost_usd")
+          .eq("company_id", company.id)
+          .gte("from_year", textRange.from)
+          .lte("to_year", textRange.to)
+          .then((r) =>
+            (check(r, "comparison costs") as unknown as ComparisonCost[]).map((c) => ({ ...c, cost_usd: c.cost_usd === null ? null : Number(c.cost_usd) })),
+          )
+      : Promise.resolve([] as ComparisonCost[]),
   ]);
 
   const updatedAt = newestRatio[0]?.computed_at ?? null;
@@ -259,6 +280,7 @@ export async function loadReport(ticker: string, textYearsParam: unknown, secCik
     factYears,
     totalFacts: total.count ?? 0,
     riskChanges,
+    comparisonCosts,
     numbersUpdatedAt: updatedAt,
     numbersStale: updatedAt !== null && isStale(updatedAt, Date.now()),
   };

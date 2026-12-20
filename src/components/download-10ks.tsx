@@ -11,6 +11,7 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import type { TextLoadOutcome } from "@/lib/text-load/web-text-load";
+import { runComparisons } from "./compare-risks";
 import { defaultYears, estimateTextLoad, formatUsd, formatWait, MAX_YEARS_PER_LOAD } from "@/lib/text-load/estimate";
 
 interface Props {
@@ -20,7 +21,11 @@ interface Props {
   available: number[];
 }
 
-type Progress = { state: "idle" } | { state: "running"; year: number; done: number; total: number } | { state: "stopped"; message: string };
+type Progress =
+  | { state: "idle" }
+  | { state: "running"; year: number; done: number; total: number }
+  | { state: "comparing"; done: number; total: number }
+  | { state: "stopped"; message: string };
 
 export function DownloadTenKs({ ticker, companyName, available }: Props) {
   const router = useRouter();
@@ -64,10 +69,17 @@ export function DownloadTenKs({ ticker, companyName, available }: Props) {
         return;
       }
     }
+    // Then What changed, one pair at a time. A failure here keeps the downloads;
+    // the Text tab then offers a Compare button for the missing pairs.
+    const total = estimate.newPairs.length;
+    if (total > 0) {
+      const result = await runComparisons(ticker, (done) => setProgress({ state: "comparing", done, total }));
+      if (!result.ok) console.warn("comparison stopped:", result.message);
+    }
     router.refresh();
   }
 
-  const running = progress.state === "running";
+  const running = progress.state === "running" || progress.state === "comparing";
   const full = picked.size >= MAX_YEARS_PER_LOAD;
   return (
     <section className="flex flex-col gap-4" aria-labelledby="download-10ks-title">
@@ -132,7 +144,9 @@ export function DownloadTenKs({ ticker, companyName, available }: Props) {
         {running && (
           <span className="flex items-center gap-2 text-sm" role="status">
             <span className="inline-block size-3 animate-spin rounded-full border-2 border-gray-300 border-t-gray-700" aria-hidden />
-            Downloading FY{progress.year} ({progress.done + 1} of {progress.total})…
+            {progress.state === "running"
+              ? `Downloading FY${progress.year} (${progress.done + 1} of ${progress.total})…`
+              : `Comparing the risk factors with Claude (${progress.done} of ${progress.total} done)…`}
           </span>
         )}
       </div>

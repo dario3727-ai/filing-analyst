@@ -6,6 +6,9 @@
  * A book button before each risk opens it, highlighted, in the 10-K panel
  * (decisions 2026-12-02).
  */
+import { formatUsd } from "@/lib/text-load/estimate";
+import type { ComparisonCost } from "@/lib/web/queries";
+import { CompareRisks } from "./compare-risks";
 import { buildRiskView, type RiskChangeRecord, type RiskItem } from "@/lib/web/risk-view";
 import { OpenPassageButton } from "./filing-panel";
 
@@ -71,13 +74,42 @@ function Item({ item, filings }: { item: RiskItem; filings: RiskFilings }) {
   );
 }
 
-export function RiskChanges({ rows, filings }: { rows: readonly RiskChangeRecord[]; filings: RiskFilings }) {
+const MODEL_NAMES: Record<string, string> = { "claude-haiku-5-5": "Claude Haiku 5.5", "claude-sonnet-5-5": "Claude Sonnet 5.5" };
+
+/** "Summarized by Claude Haiku 5.5: 18 summaries for $0.0043", from what the run recorded. */
+function costLine(cost: ComparisonCost | undefined): string | null {
+  if (!cost || cost.cost_usd === null) return null;
+  const model = cost.model ? (MODEL_NAMES[cost.model] ?? cost.model) : "Claude";
+  return `Summarized by ${model}: ${cost.summaries} ${cost.summaries === 1 ? "summary" : "summaries"} for ${formatUsd(cost.cost_usd)}`;
+}
+
+interface RiskChangesProps {
+  rows: readonly RiskChangeRecord[];
+  filings: RiskFilings;
+  costs: readonly ComparisonCost[];
+  /** Back-to-back shown years with no comparison stored, which a Compare button offers. */
+  missing: [number, number][];
+}
+
+export function RiskChanges({ rows, filings, costs, missing }: RiskChangesProps) {
   const pairs = buildRiskView(rows);
-  if (pairs.length === 0) {
-    return <p className="text-sm text-gray-600">No comparison yet for these years (it needs two consecutive downloaded 10-Ks; run npm run risks).</p>;
+  const compare = missing.length > 0 ? <CompareRisks ticker={filings.ticker} missing={missing} /> : null;
+  // Compared, but no separate risks were found in Item 1A (a layout the splitter doesn't read yet).
+  const empty = costs.filter((c) => !pairs.some((p) => p.fromYear === c.from_year && p.toYear === c.to_year));
+  const emptyNote =
+    empty.length > 0 ? (
+      <p className="text-sm text-gray-600">
+        {empty.map((c) => `FY${c.from_year} → FY${c.to_year}`).join(", ")}: Filer couldn&apos;t find separate risks in these 10-Ks&apos; Risk Factors
+        section, so there is nothing to compare. The text is still searchable in Ask the filings.
+      </p>
+    ) : null;
+  if (pairs.length === 0 && !compare && !emptyNote) {
+    return <p className="text-sm text-gray-600">Comparing needs two back-to-back years; add the prior year above.</p>;
   }
   return (
     <div className="flex flex-col gap-6">
+      {compare}
+      {emptyNote}
       {pairs.map((p) => (
         <div key={`${p.fromYear}-${p.toYear}`}>
           <h3 className="font-semibold">
@@ -86,6 +118,9 @@ export function RiskChanges({ rows, filings }: { rows: readonly RiskChangeRecord
           <p className="text-xs text-gray-600">
             {p.counts.added} new · {p.counts.removed} removed · {p.counts.modified} reworded ({p.counts.high} rated high) · {p.unchanged} unchanged
           </p>
+          {costLine(costs.find((c) => c.from_year === p.fromYear && c.to_year === p.toYear)) && (
+            <p className="text-xs text-gray-500">{costLine(costs.find((c) => c.from_year === p.fromYear && c.to_year === p.toYear))}</p>
+          )}
           <ul>
             {p.items.map((item, i) => (
               <Item key={i} item={item} filings={filings} />
