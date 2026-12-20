@@ -103,7 +103,7 @@ Bare-bones look kept on purpose (decisions 2026-11-24): the milestone 2.5 pages 
 - **Done when:** any SEC ticker shows real Key financials, ratios and red flags within seconds of its first visit.
 
 ## Phase 2 after milestones: text for any company (planned 2026-12-20)
-- [ ] Step 1: cost and wait estimate (pure, tested) from measured figures: Claude cost of "What changed" per year pair, wait time per 10-K and per pair
+- [x] Step 1 (2026-12-20): cost and wait estimate (`text-load/estimate.ts`, tested): two years ≈ $0.0045 and ≈ 55 s, five ≈ $0.018 and ≈ 2.4 min; selections with gaps are refused because the Text tab reads only the newest unbroken run
 - [ ] Step 2: Text tab picker for companies without downloaded 10-Ks: the company's 10-K years (up to 5 selectable), the two most recent ticked by default, live estimate of Claude cost and wait time, a Download button
 - [ ] Step 3: server text loads, one 10-K per request (download → parse → embed), driven by the page with progress; guardrails: off switch, 20 10-Ks per UTC day site-wide, a per-visitor cap, refused at about 90% of database space; every load logged
 - [ ] Step 4: "What changed" for the chosen years with normal Claude calls (Haiku), the actual cost recorded from each reply's usage and shown when done

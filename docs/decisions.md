@@ -521,3 +521,23 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
   - The Batch API (above).
   - Allowing all 10 years (fills the free space in about 4 busy days).
   - Removing least-viewed text now (more to build and test before the basics work).
+
+## 2026-12-20: The download estimate (phase 2, step 1)
+- **Decision:** `src/lib/text-load/estimate.ts`, a pure tested function, turns the years a visitor picks into:
+  - the 10-Ks to download,
+  - the new back-to-back year pairs "What changed" will compare,
+  - a Claude cost range (low, typical, high),
+  - a wait time,
+  - a problem message when the selection can't start.
+
+  The two most recent years not downloaded yet are the default (`defaultYears`).
+- **The figures and where they come from:**
+  - About $0.00025 per summary (1,624 input and 171 output tokens on average, from the batches of 2026-11-25), at Haiku 5.5's standard $0.10 / $0.50 per million tokens.
+  - 11, 18 or 32 summaries per pair (the minimum, median and maximum of the 14 measured pairs).
+  - Two years cost about $0.0045 (range $0.0027–$0.0079) and take about 55 s; five years about $0.018 and about 2.4 minutes.
+  - The wait uses 20 s per 10-K and rounds of 8 summaries at 5 s. These are first guesses from the 2026-11-24 runs, to be measured in step 3.
+- **Found while designing:** "What changed" compares back-to-back years only, and the Text tab reads only the newest unbroken run of downloaded years. So in a pick like 2021 + 2024 + 2025, 2021 would be downloaded and never used. The estimate lists such years and refuses the selection with "Pick years without gaps". One year alone is allowed and costs nothing from Claude (no pair to compare).
+- **Reuse:** pairs come from the risks pipeline's `consecutivePairs`, so the estimate and the real run can't disagree about what gets compared.
+- **Alternatives:**
+  - One fixed price per year: wrong for one year, which costs nothing, and hides that cost grows with pairs, not years.
+  - Counting a company's risk factors before downloading: needs the 10-K, which is the thing being estimated.
