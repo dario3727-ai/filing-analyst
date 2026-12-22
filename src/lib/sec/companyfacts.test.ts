@@ -168,3 +168,36 @@ describe("parseCompanyFacts", () => {
     expect(() => parseCompanyFacts(null)).toThrow(/"facts" object/);
   });
 });
+
+describe("annual figures from foreign companies' forms", () => {
+  const revenue = (form: string, start: string, end: string, value = 1): RawFact => ({
+    concept: "us-gaap:Revenues",
+    unit: "CAD",
+    start,
+    end,
+    value,
+    accession: `0000000000-26-${form}`,
+    form,
+    filed: "2026-02-04",
+  });
+
+  it("accepts 20-F and 40-F, with amendments", () => {
+    const { facts } = selectAnnualFacts(["20-F", "20-F/A", "40-F", "40-F/A"].map((form, i) => revenue(form, `202${i}-01-01`, `202${i}-12-31`)));
+    expect(facts.map((f) => f.form).sort()).toEqual(["20-F", "20-F/A", "40-F", "40-F/A"]);
+  });
+
+  it("takes a year from a 6-K only when it ends with a listed annual report (Canadian National)", () => {
+    const raw = [
+      revenue("6-K", "2025-01-01", "2025-12-31", 17),
+      revenue("6-K", "2025-04-01", "2026-03-31", 18), // twelve months to a quarter end
+      revenue("6-K", "2025-10-01", "2025-12-31", 4), // one quarter
+    ];
+    expect(selectAnnualFacts(raw).facts).toEqual([]);
+    expect(selectAnnualFacts(raw, 0, ["2025-12-31"]).facts.map((f) => f.value)).toEqual([17]);
+  });
+
+  it("prefers the annual report when it has the year", () => {
+    const raw = [revenue("6-K", "2025-01-01", "2025-12-31", 17), revenue("40-F", "2025-01-01", "2025-12-31", 16)];
+    expect(selectAnnualFacts(raw, 0, ["2025-12-31"]).facts.map((f) => f.value)).toEqual([16]);
+  });
+});

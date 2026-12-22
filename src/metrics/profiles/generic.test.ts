@@ -69,7 +69,7 @@ describe("generic profile reuses retail where it fits", () => {
 
   it("falls back to equity including noncontrolling interests, with a note (J&J, Caterpillar)", () => {
     const equity = genericProfile.inputs.find((i) => i.id === "equity");
-    expect(equity?.tags.map((t) => t.tag)).toEqual([
+    expect(equity?.tags.map((t) => t.tag).filter((t) => t.startsWith("us-gaap:"))).toEqual([
       "us-gaap:StockholdersEquity",
       "us-gaap:StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
     ]);

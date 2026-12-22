@@ -5,6 +5,7 @@
  */
 import { inCurrency } from "../../metrics/currency.ts";
 import { resolveInput, type Fact, type ResolvedValue } from "../../metrics/resolve.ts";
+import { standardsByYear } from "../../metrics/standard.ts";
 import type { MetricUnit, SectorProfile } from "../../metrics/types.ts";
 import { formatMetric } from "./format.ts";
 
@@ -60,8 +61,9 @@ export function buildInputTable(
   /** Reporting currency (metrics/currency.ts). */
   currency = "USD",
 ): InputTableRow[] {
+  const standards = standardsByYear(facts, profile.inputs, currency);
   return profile.inputs.map((input) => {
-    const cells = years.map((y) => resolveInput(facts, input, y, currency));
+    const cells = years.map((y) => resolveInput(facts, input, y, currency, standards.get(y)));
     const present = cells.filter((c): c is ResolvedValue => c !== undefined);
     const footnotes = [...new Set(present.flatMap((c) => (c.note ? [notes.add(c.note)] : [])))];
     return {

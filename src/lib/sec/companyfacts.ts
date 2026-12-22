@@ -65,7 +65,13 @@ export interface FactStats {
   restated: number;
 }
 
-export const ANNUAL_FORMS: readonly string[] = ["10-K", "10-K/A"];
+/** Annual reports: US companies (10-K), foreign ones (20-F) and Canadian ones (40-F), with their amendments. */
+export const ANNUAL_FORMS: readonly string[] = ["10-K", "10-K/A", "20-F", "20-F/A", "40-F", "40-F/A"];
+/**
+ * Foreign companies' interim reports. Canadian National's yearly figures reach
+ * the SEC's data only through this form (decisions 2026-12-21).
+ */
+const INTERIM_FORMS: readonly string[] = ["6-K", "6-K/A"];
 const MIN_ANNUAL_DAYS = 350;
 const MAX_ANNUAL_DAYS = 380;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -137,14 +143,21 @@ function isNewer(a: RawFact, b: RawFact): boolean {
 export function selectAnnualFacts(
   raw: readonly RawFact[],
   skipped = 0,
+  /** Period ends of the company's listed annual reports; year-long 6-K figures count only for these dates. */
+  annualReportEnds: readonly string[] = [],
 ): { facts: AnnualFact[]; restatements: Restatement[]; stats: FactStats } {
   // 1. Annual-form facts with a ~1-year duration; these also tell us the fiscal year ends.
-  const fromAnnualForms = raw.filter((f) => ANNUAL_FORMS.includes(f.form));
-  const durations = fromAnnualForms.filter((f) => {
+  const isYearLong = (f: RawFact) => {
     if (f.start === null) return false;
     const days = durationDays(f.start, f.end);
     return days >= MIN_ANNUAL_DAYS && days <= MAX_ANNUAL_DAYS;
-  });
+  };
+  const annualForms = raw.filter((f) => ANNUAL_FORMS.includes(f.form));
+  // A 6-K fills in a fiscal year only when no annual form reported that year at all.
+  const covered = new Set(annualForms.filter(isYearLong).map((f) => f.end));
+  const fillIn = new Set(annualReportEnds.filter((end) => !covered.has(end)));
+  const fromAnnualForms = fillIn.size === 0 ? annualForms : [...annualForms, ...raw.filter((f) => INTERIM_FORMS.includes(f.form) && fillIn.has(f.end))];
+  const durations = fromAnnualForms.filter(isYearLong);
   const fiscalYearEnds = new Set(durations.map((f) => f.end));
 
   // 2. Point-in-time values dated at a fiscal year end.

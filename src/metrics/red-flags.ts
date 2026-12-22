@@ -7,7 +7,8 @@
  */
 import type { RatioResult } from "./engine.ts";
 import { reportingCurrency } from "./currency.ts";
-import { resolveInput, type Fact, type ResolvedValue } from "./resolve.ts";
+import { resolveInput, resolvePair, type Fact, type ResolvedValue } from "./resolve.ts";
+import { standardsByYear, type Standard } from "./standard.ts";
 import { ruleKey, type InputDef, type RedFlagRule, type SectorProfile } from "./types.ts";
 
 export interface RedFlagResult {
@@ -28,9 +29,10 @@ export function evaluateRedFlags(
   const ratioByKey = new Map(ratios.map((r) => [`${r.metric}|${r.fiscalYear}`, r]));
   const currency = reportingCurrency(facts);
   const cache = new Map<string, ResolvedValue | undefined>();
-  const resolve = (input: InputDef, year: number) => {
-    const k = `${input.id}|${year}`;
-    if (!cache.has(k)) cache.set(k, resolveInput(facts, input, year, currency));
+  const standards = standardsByYear(facts, profile.inputs, currency);
+  const resolve = (input: InputDef, year: number, standard: Standard | undefined) => {
+    const k = `${input.id}|${year}|${standard}`;
+    if (!cache.has(k)) cache.set(k, resolveInput(facts, input, year, currency, standard));
     return cache.get(k);
   };
 
@@ -51,8 +53,13 @@ export function evaluateRedFlags(
       const y = ref.year === "prior" ? year - 1 : year;
       if ("input" in ref) {
         const input = inputs.get(ref.input);
-        const r = input && resolve(input, y);
-        if (!r) return undefined;
+        let r = input && resolve(input, y, standards.get(year)); // both years under this year's standard
+        if (!input || !r) return undefined;
+        if (rule.requires.some((o) => "input" in o && o.input === ref.input && o.year !== ref.year)) {
+          const pair = resolvePair(facts, input, year, currency, standards.get(year));
+          if (pair.kind !== "ok") return undefined;
+          r = ref.year === "prior" ? pair.prior : pair.current;
+        }
         values[ruleKey(ref)] = r.value;
       } else {
         const r = ratioByKey.get(`${ref.metric}|${y}`);

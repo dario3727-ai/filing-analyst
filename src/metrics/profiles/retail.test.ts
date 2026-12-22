@@ -51,7 +51,7 @@ describe("retail profile structure", () => {
       const tags = input.tags.map((t) => t.tag);
       expect(tags.length, input.id).toBeGreaterThan(0);
       expect(new Set(tags).size, input.id).toBe(tags.length);
-      for (const tag of tags) expect(tag).toMatch(/^us-gaap:[A-Z][A-Za-z]+$/);
+      for (const tag of tags) expect(tag).toMatch(/^(us-gaap|ifrs-full):[A-Z][A-Za-z]+$/);
     }
   });
 
@@ -59,7 +59,7 @@ describe("retail profile structure", () => {
     const revenue = retailProfile.inputs.find((i) => i.id === "revenue");
     const cogs = retailProfile.inputs.find((i) => i.id === "cost_of_sales");
     expect(revenue?.tags[0]?.tag).toBe("us-gaap:Revenues");
-    expect(cogs?.tags.at(-1)).toMatchObject({
+    expect(cogs?.tags.filter((t) => t.tag.startsWith("us-gaap:")).at(-1)).toMatchObject({
       tag: "us-gaap:CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization",
       note: expect.stringMatching(/excludes depreciation/),
     });

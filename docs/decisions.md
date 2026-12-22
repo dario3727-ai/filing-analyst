@@ -667,3 +667,21 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
   - Numbers only, then deploy: sooner live, but the Text tab would be empty for every foreign company.
   - 40-F text too: each company arranges its exhibits differently, so it would hold up the deploy.
   - Storing the 20-F's own item numbers: more literal, but needs a migration, and Item 4 or 5 would mean different things depending on the form.
+
+## 2026-12-21: IFRS numbers (phase 3, step 1)
+- **Decision:** the same metrics for IFRS companies, from a second tag list (`metrics/profiles/ifrs.ts`) added after each input's US GAAP tags. Tag order compared on the saved SEC data of 24 IFRS filers.
+- **Left out on purpose** (the figure is "not applicable" instead of wrong):
+  - `CashFlowsFromUsedInOperations`: usually cash before tax and interest. Suncor reports only this one, so it has no operating cash flow.
+  - Purchases of intangible assets alone, and raw materials alone: only parts of capital spending and cost of sales.
+  - `LongtermBorrowings` when the company's noncurrent bonds are larger (TSMC: TWD 32B of loans, 927B of bonds): a new `mustCover` rule on a tag.
+- **One accounting standard per year** (`metrics/standard.ts`): the newest year's standard is used for every year it covers well, so Toyota is IFRS from fiscal 2019 (re-reported when it switched) and US GAAP before. A metric that needs both years is not applicable across the switch. Key financials, red flags and Ask's XBRL passages follow the same rule.
+- **One tag for both years, under IFRS only:** TotalEnergies' revenue changed tag in 2018 ($149B, then $209B under a broader definition), which would have shown as 40% growth. Both years now come from a tag they share, or the metric is not applicable. US GAAP lists were already checked for this, so they are left alone.
+- **Currency:** TSMC and Alibaba add a US dollar "convenience" column for the newest year. When two currencies are close in that year, the one with more amounts over all years is the company's own.
+- **Forms:** annual facts are accepted from 20-F and 40-F, and from a 6-K only for a fiscal year that ends with a listed annual report and that no annual form covers (Canadian National: all of its figures). The website passes those dates in step 2; until then 6-K facts are ignored.
+- **Checked offline:**
+  - 12 US-form companies in all three profiles: facts, ratios, red flags and Key financials are byte-for-byte the same before and after.
+  - 28 foreign filers: right currency and plausible newest-year figures for each.
+  - Red flags on 249 foreign company-years since 2016: inventory 14%, operating margin 15%, the others 6% or less. The first two are above the 1 in 10 the generic thresholds were set for (many oil, mining and chip companies in the sample). Thresholds not changed.
+- **Found, for step 2:** the SEC's company facts are missing every IFRS annual report in the sample filed after 2026-03-27 (7 of 7: TSMC, Toyota, Infosys, Sony, BHP, Diageo, Royal Bank), while the US GAAP ones filed since are there (Alibaba, Microsoft, Costco, Apple, Deere). It looks like a gap at the SEC, cause not confirmed. The figures are also in each filing's own XBRL file.
+- **Limits:** IFRS and US GAAP differ in what they count (leases, development costs, where interest paid goes), so an IFRS company's ratios are not strictly comparable with a US company's.
+- **Alternatives:** separate IFRS profiles (would duplicate every formula and red flag); converting IFRS to US GAAP (needs figures companies don't report).

@@ -5,6 +5,7 @@
  * used and any note on it, so every ratio can show where its numbers came from.
  */
 import { inCurrency } from "./currency.ts";
+import type { Standard } from "./standard.ts";
 import type { InputDef } from "./types.ts";
 
 /** The subset of a financial_facts row the resolver needs. */
@@ -26,20 +27,34 @@ export interface ResolvedValue {
   note?: string;
 }
 
-/** `currency`: the company's reporting currency (currency.ts); the profile's "USD" means that currency. */
-export function resolveInput(facts: readonly Fact[], input: InputDef, fiscalYear: number, currency = "USD"): ResolvedValue | undefined {
+/**
+ * `currency`: the company's reporting currency (currency.ts); the profile's "USD" means that currency.
+ * `standard`: only tags of this accounting standard (standard.ts); any when absent.
+ */
+export function resolveInput(
+  facts: readonly Fact[],
+  input: InputDef,
+  fiscalYear: number,
+  currency = "USD",
+  standard?: Standard,
+): ResolvedValue | undefined {
   const unit = inCurrency(input.unit, currency);
-  for (const option of input.tags) {
+  const find = (tag: string): Fact | undefined => {
     const matches = facts.filter(
       (f) =>
-        f.concept === option.tag &&
+        f.concept === tag &&
         f.unit === unit &&
         f.fiscalYear === fiscalYear &&
         (input.kind === "duration" ? f.periodStart !== null : f.periodStart === null),
     );
-    if (matches.length === 0) continue;
     // Normally one match; if two dates share a fiscal-year label, take the later one.
-    const best = matches.reduce((a, b) => (b.periodEnd > a.periodEnd ? b : a));
+    return matches.length === 0 ? undefined : matches.reduce((a, b) => (b.periodEnd > a.periodEnd ? b : a));
+  };
+  for (const option of input.tags) {
+    if (standard && !option.tag.startsWith(`${standard}:`)) continue;
+    const best = find(option.tag);
+    if (!best) continue;
+    if (option.mustCover && (find(option.mustCover)?.value ?? 0) > best.value) continue;
     return {
       value: best.value,
       tag: option.tag,
@@ -49,4 +64,31 @@ export function resolveInput(facts: readonly Fact[], input: InputDef, fiscalYear
     };
   }
   return undefined;
+}
+
+export type YearPair =
+  | { kind: "ok"; current: ResolvedValue; prior: ResolvedValue }
+  /** The two years only have different tags, which can mean different things. */
+  | { kind: "different_tags" }
+  | { kind: "missing" };
+
+/**
+ * An input for a year and the year before, for metrics that compare them.
+ * IFRS filers reuse broad tags loosely: TotalEnergies' revenue went from
+ * "Revenue" ($149B, after excise taxes) to "RevenueFromContractsWithCustomers"
+ * ($209B, before them), which would read as 40% growth. So under IFRS both
+ * years must come from one tag. US GAAP tag lists were checked for equal
+ * values across a change (retail.ts), so they are used as they are.
+ */
+export function resolvePair(facts: readonly Fact[], input: InputDef, fiscalYear: number, currency = "USD", standard?: Standard): YearPair {
+  const current = resolveInput(facts, input, fiscalYear, currency, standard);
+  const prior = resolveInput(facts, input, fiscalYear - 1, currency, standard);
+  if (!current || !prior) return { kind: "missing" };
+  if (standard !== "ifrs-full" || current.tag === prior.tag) return { kind: "ok", current, prior };
+  const withTag = (tag: string, year: number) =>
+    resolveInput(facts, { ...input, tags: input.tags.filter((t) => t.tag === tag) }, year, currency, standard);
+  const priorSame = withTag(current.tag, fiscalYear - 1);
+  if (priorSame) return { kind: "ok", current, prior: priorSame };
+  const currentSame = withTag(prior.tag, fiscalYear);
+  return currentSame ? { kind: "ok", current: currentSame, prior } : { kind: "different_tags" };
 }

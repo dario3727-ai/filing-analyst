@@ -15,6 +15,7 @@
  * by zero: a non-positive denominator gives "not applicable" with a reason.
  */
 import type { InputDef, MetricDef, RedFlagRule, SectorProfile } from "../types.ts";
+import { withIfrs } from "./ifrs.ts";
 import { divide, get, growth, pct, pts, share, usGaap } from "./shared.ts";
 
 const inputs: readonly InputDef[] = [
@@ -439,7 +440,7 @@ const redFlags: readonly RedFlagRule[] = [
 export const retailProfile: SectorProfile = {
   id: "retail",
   label: "Retail",
-  inputs,
+  inputs: withIfrs(inputs),
   metrics,
   redFlags,
 };

@@ -10,10 +10,15 @@ export type PeriodKind = "duration" | "instant";
 export type FactUnit = "USD" | "USD/shares" | "shares";
 
 export interface TagOption {
-  /** e.g. "us-gaap:Revenues" */
+  /** e.g. "us-gaap:Revenues" or "ifrs-full:Revenue" */
   tag: string;
   /** Shown next to any ratio that used this tag, e.g. a comparability caveat. */
   note?: string;
+  /**
+   * Skip this tag in a year when this other tag has a larger value: then it is
+   * only a part of the figure (borrowings that leave out the bonds).
+   */
+  mustCover?: string;
 }
 
 export interface InputDef {

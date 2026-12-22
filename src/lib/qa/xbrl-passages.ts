@@ -11,6 +11,7 @@
  */
 import { inCurrency } from "../../metrics/currency.ts";
 import { resolveInput, type Fact } from "../../metrics/resolve.ts";
+import { standardsByYear } from "../../metrics/standard.ts";
 import type { SectorProfile } from "../../metrics/types.ts";
 import type { Passage } from "../search/hybrid.ts";
 
@@ -53,9 +54,10 @@ export function buildXbrlPassages(
   currency = "USD",
 ): Passage[] {
   const passages: Passage[] = [];
+  const standards = standardsByYear(facts, profile.inputs, currency);
   for (const year of years) {
     profile.inputs.forEach((input, i) => {
-      const found = resolveInput(facts, input, year, currency);
+      const found = resolveInput(facts, input, year, currency, standards.get(year));
       if (!found) return;
       const when = input.kind === "instant" ? `at ${longDate(found.periodEnd)}` : `for the fiscal year ended ${longDate(found.periodEnd)}`;
       const note = found.note ? ` Note: ${found.note}.` : "";

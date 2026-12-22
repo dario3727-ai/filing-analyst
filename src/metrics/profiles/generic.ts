@@ -26,6 +26,7 @@
  * descriptions are rewritten where retail's mention stores.
  */
 import type { InputDef, MetricDef, RedFlagRule, SectorProfile } from "../types.ts";
+import { withIfrs } from "./ifrs.ts";
 import { retailProfile } from "./retail.ts";
 import { divide, get, pct, pts, share, usGaap } from "./shared.ts";
 
@@ -322,7 +323,7 @@ const redFlags: readonly RedFlagRule[] = [
 export const genericProfile: SectorProfile = {
   id: "generic",
   label: "Generic",
-  inputs,
+  inputs: withIfrs(inputs),
   metrics,
   redFlags,
 };
