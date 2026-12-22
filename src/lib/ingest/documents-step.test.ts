@@ -7,7 +7,7 @@ import { createFakeStore } from "../../../tests/fake-store";
 
 const CIK = "0000104169";
 const tenK = (fiscalYear: number, n: number): TenK => ({
-  accessionNumber: `0000104169-${String(fiscalYear + 1).slice(2)}-0000${n}0`,
+  form: "10-K", accessionNumber: `0000104169-${String(fiscalYear + 1).slice(2)}-0000${n}0`,
   fiscalYear,
   periodEnd: `${fiscalYear + 1}-01-31`,
   filedAt: `${fiscalYear + 1}-03-14`,

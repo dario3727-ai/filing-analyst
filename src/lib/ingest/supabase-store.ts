@@ -90,6 +90,18 @@ export function createSupabaseStore(client: SupabaseClient): IngestStore {
       return written;
     },
 
+    async getFactsFromFiling(companyId: number, accessionNo: string) {
+      const { data, error } = await client
+        .from("financial_facts")
+        .select("company_id, concept, unit, value, period_start, period_end, fiscal_year, accession_no, filed_at, form")
+        .eq("company_id", companyId)
+        .eq("accession_no", accessionNo)
+        .order("id")
+        .limit(1000);
+      if (error) fail("read facts from filing", error.message);
+      return ((data ?? []) as FactRow[]).map((r) => ({ ...r, value: Number(r.value) }));
+    },
+
     async upsertRatios(rows: readonly RatioRow[]) {
       let written = 0;
       for (let i = 0; i < rows.length; i += FACT_BATCH_SIZE) {

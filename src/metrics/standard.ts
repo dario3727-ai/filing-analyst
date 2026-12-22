@@ -35,3 +35,15 @@ export function standardsByYear(facts: readonly Fact[], inputs: readonly InputDe
   }
   return out;
 }
+
+/** What a reader should know about the standards behind the years shown; null when they are all US GAAP. */
+export function standardNote(companyName: string, standards: ReadonlyMap<number, Standard>, years: readonly number[]): string | null {
+  const shown = [...years].sort((a, b) => a - b).filter((y) => standards.has(y));
+  const ifrs = shown.filter((y) => standards.get(y) === "ifrs-full");
+  if (ifrs.length === 0) return null;
+  const compare = "IFRS counts some items differently from US GAAP, so its ratios aren't strictly comparable with a US company's.";
+  const change = shown.find((y, i) => i > 0 && standards.get(y) !== standards.get(shown[i - 1]!));
+  if (change === undefined) return `${companyName} reports under IFRS, the accounting rules most countries outside the US use. ${compare}`;
+  const [before, after] = [standards.get(shown[shown.indexOf(change) - 1]!)!, standards.get(change)!];
+  return `${companyName}'s figures follow ${STANDARD_NAMES[before]} before FY${change} and ${STANDARD_NAMES[after]} from FY${change}, so growth isn't measured across that change. ${compare}`;
+}

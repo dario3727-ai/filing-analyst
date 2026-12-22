@@ -26,6 +26,7 @@ import { getProfile } from "@/metrics/profiles";
 import { genericProfile } from "@/metrics/profiles/generic";
 import { sectorCaveat } from "@/lib/ingest/sector";
 import { reportingCurrency } from "@/metrics/currency";
+import { standardNote, standardsByYear } from "@/metrics/standard";
 import { formatDate, formatMoney, formatMonthDay } from "@/lib/web/format";
 import { findSecTicker, loadReport, secTickerForCik, toFact, type ReportData } from "@/lib/web/queries";
 import { buildInputTable, buildRatioTable, describeRedFlags, Footnotes, profileTags } from "@/lib/web/report";
@@ -132,13 +133,14 @@ function NoteList({ notes }: { notes: Footnotes }) {
 function CompanySection({ report }: { report: ReportData }) {
   const { company, filings, selectable, factYears } = report;
   const notDownloaded = filings.filter((f) => f.storage_path === null).map((f) => f.fiscal_year);
+  const forms = [...new Set(filings.map((f) => f.form))].join(", ") || "none listed";
   return (
     <Section title={`${company.name} (${company.ticker})`} source="Milestone 1 · SEC submissions API → companies, filings">
       <ul className="text-sm">
         <li>CIK {company.cik} · SIC {company.sic_code ?? "unknown"} · sector profile: {company.sector_profile}</li>
         <li>Fiscal year ends: {company.fiscal_year_end ? formatMonthDay(company.fiscal_year_end) : "unknown"}</li>
         <li>
-          10-Ks downloaded: {describeYears(selectable) || "none"}
+          Annual reports ({forms}) downloaded: {describeYears(selectable) || "none"}
           {notDownloaded.length > 0 && <> · listed but not downloaded: {describeYears(notDownloaded)}</>}
         </li>
         <li>
@@ -172,6 +174,10 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
   const facts = report.facts.map(toFact);
   const currency = reportingCurrency(facts);
 
+  const accounting = standardNote(report.company.name, standardsByYear(facts, profile.inputs, currency), years);
+  // Filings are newest first; the SEC's data can lag a report it has already published.
+  const newestReport = report.filings[0];
+
   const inputNotes = new Footnotes();
   const inputs = buildInputTable(facts, profile, years, inputNotes, currency);
   const ratioNotes = new Footnotes();
@@ -189,8 +195,8 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
   const numbers =
     years.length === 0 ? (
       <p>
-        Filer has no annual 10-K numbers for this company. Funds and ETFs (like SPY) file other reports, and most
-        foreign companies file a 20-F instead of a 10-K.
+        Filer has no annual numbers for this company. Funds and ETFs (like SPY) file other reports, and some companies
+        have no machine-readable figures at the SEC.
       </p>
     ) : (
     <NumbersYears years={years} initialCount={initialCount}>
@@ -204,6 +210,13 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
         <p className="text-sm text-gray-700">
           {report.company.name} reports in {currency}, so amounts are shown in {currency}, not converted to US dollars.
           Ratios don&apos;t depend on the currency.
+        </p>
+      )}
+      {accounting && <p className="text-sm text-gray-700">{accounting}</p>}
+      {newestReport && latest !== undefined && newestReport.fiscal_year > latest && (
+        <p className="text-sm text-gray-700">
+          The FY{newestReport.fiscal_year} {newestReport.form} was filed on {formatDate(newestReport.filed_at)}, but its figures
+          aren&apos;t in the SEC&apos;s data yet, so the newest year here is FY{latest}.
         </p>
       )}
       {years.length === 1 && (
@@ -301,7 +314,7 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
         </p>
       </Section>
 
-      <Section title="10-K filings and sections" source="Milestone 2 · documents in Storage → parser → sections, chunks">
+      <Section title="Annual reports and sections" source="Milestone 2 · documents in Storage → parser → sections, chunks">
         <div className="overflow-x-auto">
           {/* Minimum width: on phones the table scrolls sideways instead of squeezing section titles into a sliver. */}
           <table className="w-full min-w-[44rem] border-collapse text-sm">
@@ -384,14 +397,22 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
 
   // Years ready to search; the rest (including a download that stopped halfway) can still be downloaded.
   const ready = report.filings.filter((f) => f.status === "embedded").map((f) => f.fiscal_year);
-  const moreYears = report.filings.map((f) => f.fiscal_year).filter((y) => !ready.includes(y)).sort((a, b) => a - b);
+  // Text is read from 10-Ks only for now; 20-F and 40-F filers have numbers (decisions 2026-12-21).
+  const tenKs = report.filings.filter((f) => f.form === "10-K");
+  const otherForm = report.filings.find((f) => f.form !== "10-K")?.form;
+  const moreYears = tenKs.map((f) => f.fiscal_year).filter((y) => !ready.includes(y)).sort((a, b) => a - b);
   const text =
-    textYears.length === 0 ? (
+    textYears.length === 0 && tenKs.length === 0 && otherForm ? (
+      <p>
+        {report.company.name} files its annual report on Form {otherForm}. Filer reads the numbers in those, but not the text yet,
+        so Ask the filings and What changed aren&apos;t available for this company.
+      </p>
+    ) : textYears.length === 0 ? (
       <DownloadTenKs
         ticker={report.company.ticker}
         companyName={report.company.name}
         // Every 10-K listed for the company (the numbers load lists the last 10 years).
-        available={report.filings.map((f) => f.fiscal_year)}
+        available={tenKs.map((f) => f.fiscal_year)}
       />
     ) : (
     <>
@@ -403,7 +424,7 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
             <DownloadTenKs
               ticker={report.company.ticker}
               companyName={report.company.name}
-              available={report.filings.map((f) => f.fiscal_year)}
+              available={tenKs.map((f) => f.fiscal_year)}
               downloaded={ready}
             />
           </div>

@@ -3,6 +3,7 @@
  * step 3; decisions 2026-12-18). Steps 1–4 of the full run: submissions
  * (records the company's recent 10-Ks without downloading them) → company
  * facts (only the concepts its profile reads) → ratios → red flags.
+ * Works for 10-K, 20-F and 40-F filers (decisions 2026-12-21).
  * No 10-K downloads, no parsing, no embeddings, no AI: about 3 SEC requests
  * and a few seconds. Logged in ingestion_runs like a full run.
  */
@@ -60,9 +61,10 @@ export async function runNumbersIngest(
     await store.updateRun(runId, { company_id: submissions.companyId, step: "submissions", counts });
 
     const profile = getProfile(submissions.sectorProfile) ?? genericProfile;
-    const facts = await ingestCompanyFacts(sec, store, submissions.companyId, submissions.cik, conceptsUsedBy(profile));
+    const facts = await ingestCompanyFacts(sec, store, submissions.companyId, submissions.cik, conceptsUsedBy(profile), submissions.tenKs);
     counts.facts = facts.stored;
     counts.facts_reported = facts.stats.annualReported;
+    if (facts.filledYear !== null) counts.filled_from_filing = facts.filledYear;
     counts.sec_requests = sec.requestCount;
     await store.updateRun(runId, { step: "company_facts", counts });
 
@@ -71,6 +73,7 @@ export async function runNumbersIngest(
     counts.ratios_ok = ratios.ok;
     await store.updateRun(runId, { step: "ratios", counts });
 
+    const warnings = [...submissions.warnings, ...facts.warnings];
     const redFlags = await ingestRedFlags(store, submissions.companyId, ratios.profileUsed, facts.facts, ratios.results);
     counts.red_flags = redFlags.stored;
     await store.updateRun(runId, {
@@ -78,7 +81,7 @@ export async function runNumbersIngest(
       counts,
       status: "success",
       finished_at: now(),
-      ...(submissions.warnings.length > 0 ? { error: `Warnings: ${submissions.warnings.join("; ")}` } : {}),
+      ...(warnings.length > 0 ? { error: `Warnings: ${warnings.join("; ")}` } : {}),
     });
 
     return {

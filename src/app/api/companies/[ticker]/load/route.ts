@@ -108,7 +108,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tic
         return count ?? 0;
       },
       async run(t, v, reason) {
-        // Hard cap: ticker list, submissions and company facts, plus retries.
+        // Hard cap: ticker list, submissions, company facts and at most one filing's XBRL file, plus retries.
         const sec = createSecClientFromEnv(process.env, { maxRequests: 10 });
         await runNumbersIngest(t, new Date().getFullYear(), { sec, store: createSupabaseStore(db), source: "web", visitor: v, reason });
       },

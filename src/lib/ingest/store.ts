@@ -121,6 +121,8 @@ export interface IngestStore {
   upsertFilings(rows: readonly FilingRow[]): Promise<number>;
   /** Inserts or updates by (company, concept, unit, period); returns how many rows were written. */
   upsertFacts(rows: readonly FactRow[]): Promise<number>;
+  /** A company's stored facts that came from one filing. */
+  getFactsFromFiling(companyId: number, accessionNo: string): Promise<FactRow[]>;
   /** Inserts or updates by (company, fiscal year, metric); returns how many rows were written. */
   upsertRatios(rows: readonly RatioRow[]): Promise<number>;
   /**

@@ -5,7 +5,7 @@ import { loadFilingBytes } from "../../../tests/filing-fixtures";
 import { createFakeStore } from "../../../tests/fake-store";
 
 const WMT_2025: TenK = {
-  accessionNumber: "0000104169-26-000010",
+  form: "10-K", accessionNumber: "0000104169-26-000010",
   fiscalYear: 2025,
   periodEnd: "2026-01-31",
   filedAt: "2026-03-13",

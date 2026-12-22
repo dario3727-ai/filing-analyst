@@ -139,7 +139,7 @@ describe("runIngest on real Walmart data", () => {
 
     expect(asked).toContain("https://data.sec.gov/submissions/CIK0000104169-submissions-001.json");
     expect(result.submissions.tenKs.map((t) => t.fiscalYear)).toEqual([2021, 2023]);
-    expect(result.submissions.warnings).toEqual(["No 10-K found for fiscal year(s) 2022"]);
+    expect(result.submissions.warnings).toEqual(["No annual report found for fiscal year(s) 2022"]);
   });
 
   it("logs a failed run with the error, then rethrows", async () => {

@@ -85,6 +85,9 @@ export function createFakeStore(): IngestStore & {
       }
       return rows.length;
     },
+    async getFactsFromFiling(companyId, accessionNo) {
+      return [...facts.values()].filter((f) => f.company_id === companyId && f.accession_no === accessionNo);
+    },
     async upsertRatios(rows) {
       for (const row of rows) ratios.set(`${row.company_id}|${row.fiscal_year}|${row.metric}`, row);
       return rows.length;

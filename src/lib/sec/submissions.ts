@@ -1,6 +1,6 @@
 /**
  * Turns the SEC submissions JSON (company details + filing list) into checked,
- * typed data, and picks the 10-Ks for a fiscal-year window.
+ * typed data, and picks the annual reports for a fiscal-year window.
  *
  * The SEC stores the filing list as parallel arrays ("columns"):
  *   { form: ["10-K", "4", ...], filingDate: ["2026-03-13", ...], ... }
@@ -36,7 +36,12 @@ export interface Submissions {
   olderPages: SubmissionsPageRef[];
 }
 
+/** Annual reports: 10-K, or 20-F (foreign companies) or 40-F (Canadian ones); not their amendments. */
+export const ANNUAL_REPORT_FORMS: readonly string[] = ["10-K", "20-F", "40-F"];
+
+/** One annual report. Named for the usual form; `form` says which it is (decisions 2026-12-21). */
 export interface TenK {
+  form: string;
   accessionNumber: string;
   fiscalYear: number;
   periodEnd: string;
@@ -136,15 +141,15 @@ export function parseSubmissions(data: unknown): Submissions {
 // --- choosing what to load ---------------------------------------------------
 
 /**
- * Older pages that might hold a 10-K for `fromYear` or later.
- * No pages are needed if the recent list already has a 10-K for `fromYear`
+ * Older pages that might hold an annual report for `fromYear` or later.
+ * No pages are needed if the recent list already has one for `fromYear`
  * or earlier (older pages only hold older filings, so earlier fiscal years),
  * or if it reaches back past Jan 1 of `fromYear` (a 10-K for fiscal year Y
  * is filed after that year ends, so never before then).
  */
 export function olderPagesNeeded(sub: Submissions, fromYear: number): string[] {
   const hasEarlyEnoughTenK = sub.recent.some(
-    (f) => f.form === "10-K" && f.reportDate !== "" && fiscalYearLabel(f.reportDate) <= fromYear,
+    (f) => ANNUAL_REPORT_FORMS.includes(f.form) && f.reportDate !== "" && fiscalYearLabel(f.reportDate) <= fromYear,
   );
   if (hasEarlyEnoughTenK) return [];
   const earliestUseful = `${fromYear}-01-01`;
@@ -154,7 +159,7 @@ export function olderPagesNeeded(sub: Submissions, fromYear: number): string[] {
 }
 
 /**
- * The original 10-Ks (not 10-K/A amendments) whose fiscal year falls in
+ * The original annual reports (not amendments such as 10-K/A) whose fiscal year falls in
  * [fromYear, toYear], one per fiscal year (the latest filed if there are
  * several), sorted oldest first.
  */
@@ -162,10 +167,11 @@ export function selectTenKs(filings: readonly FilingRecord[], fromYear: number, 
   if (fromYear > toYear) throw new Error(`--from ${fromYear} is after --to ${toYear}`);
   const byYear = new Map<number, TenK>();
   for (const f of filings) {
-    if (f.form !== "10-K" || f.reportDate === "" || f.primaryDocument === "") continue;
+    if (!ANNUAL_REPORT_FORMS.includes(f.form) || f.reportDate === "" || f.primaryDocument === "") continue;
     const fiscalYear = fiscalYearLabel(f.reportDate);
     if (fiscalYear < fromYear || fiscalYear > toYear) continue;
     const candidate: TenK = {
+      form: f.form,
       accessionNumber: f.accessionNumber,
       fiscalYear,
       periodEnd: f.reportDate,

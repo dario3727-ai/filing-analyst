@@ -1,7 +1,7 @@
 /**
  * Ingest step 1: SEC submissions → companies and filings.
  *   ticker → CIK (company_tickers.json) → submissions (+ older pages if the
- *   window needs them) → 10-Ks in the window → upsert company and filings.
+ *   window needs them) → annual reports in the window → upsert company and filings.
  */
 import type { SecClient } from "../sec/client.ts";
 import { formatFiscalYearEnd } from "../fiscal-year.ts";
@@ -32,7 +32,7 @@ export async function ingestSubmissions(
   args: IngestArgs,
   /** Older filing pages to fetch at most; website loads use 0 (decisions 2026-12-18). */
   maxOlderPages = MAX_OLDER_PAGES,
-  /** Throw NoAnnualReportError, before storing anything, when the window has no 10-K (website loads). */
+  /** Throw NoAnnualReportError, before storing anything, when the window has no annual report (website loads). */
   requireTenKs = false,
 ): Promise<SubmissionsStepResult> {
   const warnings: string[] = [];
@@ -57,7 +57,7 @@ export async function ingestSubmissions(
   for (let y = args.fromYear; y <= args.toYear; y++) {
     if (!tenKs.some((t) => t.fiscalYear === y)) missing.push(y);
   }
-  if (missing.length > 0) warnings.push(`No 10-K found for fiscal year(s) ${missing.join(", ")}`);
+  if (missing.length > 0) warnings.push(`No annual report found for fiscal year(s) ${missing.join(", ")}`);
 
   const sectorProfile = sectorProfileForSic(submissions.sic);
   const companyId = await store.upsertCompany({
@@ -73,7 +73,7 @@ export async function ingestSubmissions(
     tenKs.map((t) => ({
       company_id: companyId,
       accession_no: t.accessionNumber,
-      form: "10-K",
+      form: t.form,
       fiscal_year: t.fiscalYear,
       period_end: t.periodEnd,
       filed_at: t.filedAt,

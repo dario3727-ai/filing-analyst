@@ -98,6 +98,20 @@ describe("selectTenKs rules (synthetic filings)", () => {
     expect(result).toEqual([]);
   });
 
+  it("reads 20-F and 40-F reports too, each with its form (Shopify went from 40-F to 10-K)", () => {
+    const result = selectTenKs(
+      [
+        filing({ form: "10-K", reportDate: "2024-12-31", accessionNumber: "0000000001-25-000001" }),
+        filing({ form: "40-F", reportDate: "2023-12-31", accessionNumber: "0000000001-24-000001" }),
+        filing({ form: "20-F", reportDate: "2022-12-31", accessionNumber: "0000000001-23-000001" }),
+        filing({ form: "20-F/A", reportDate: "2021-12-31", accessionNumber: "0000000001-22-000001" }),
+      ],
+      2020,
+      2025,
+    );
+    expect(result.map((t) => [t.fiscalYear, t.form])).toEqual([[2022, "20-F"], [2023, "40-F"], [2024, "10-K"]]);
+  });
+
   it("keeps the latest filed 10-K when two cover the same fiscal year", () => {
     const result = selectTenKs(
       [

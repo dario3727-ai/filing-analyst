@@ -66,12 +66,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ tic
         const cik = (sec.data?.[0] as { cik: string } | undefined)?.cik;
         const { data, error } = await db
           .from("companies")
-          .select("id, ticker, cik, filings(fiscal_year, storage_path, status)")
+          .select("id, ticker, cik, filings(fiscal_year, form, storage_path, status)")
           .eq(cik ? "cik" : "ticker", cik ?? t)
           .limit(1);
         if (error) throw new Error(`Reading companies failed: ${error.message}`);
-        const row = data?.[0] as (Omit<TextLoadCompany, "id"> & { id: number | string }) | undefined;
-        return row ? { ...row, id: Number(row.id) } : null;
+        const row = data?.[0] as
+          | (Omit<TextLoadCompany, "id" | "filings"> & { id: number | string; filings: (TextLoadCompany["filings"][number] & { form: string })[] })
+          | undefined;
+        // 20-F and 40-F text isn't read yet, so those years can't be downloaded.
+        return row ? { ...row, id: Number(row.id), filings: row.filings.filter((f) => f.form === "10-K") } : null;
       },
       async runningSince(companyId) {
         const { data, error } = await db

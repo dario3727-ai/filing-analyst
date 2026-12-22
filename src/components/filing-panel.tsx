@@ -441,7 +441,7 @@ export function FilingPanelProvider({ children }: { children: ReactNode }) {
                   <div className="rounded bg-yellow-100 p-2 outline outline-yellow-300">
                     <p className="whitespace-pre-wrap">{citation.citedText}</p>
                     <p className="mt-2 text-xs text-gray-600">
-                      From the company&apos;s XBRL financial data: the tagged figures it files with its 10-K, the same numbers as the financial
+                      From the company&apos;s XBRL financial data: the tagged figures it files with its annual report, the same numbers as the financial
                       statements. Stored in financial_facts and shown in Key financials.
                     </p>
                   </div>

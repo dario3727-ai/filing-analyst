@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Filer",
-  description: "Read 10-K filings: numbers checked against XBRL, answers cited.",
+  description: "Read annual reports: numbers checked against XBRL, answers cited.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -26,6 +26,12 @@ describe("NoAnnualReportError", () => {
     const error = new NoAnnualReportError("fund", "SPDR S&P 500 ETF TRUST");
     expect(error.message).toMatch(/^SPDR S&P 500 ETF TRUST is a fund or trust/);
     expect(noAnnualReportFromRunError(`${NO_ANNUAL_REPORT}: ${error.message}`)).toBe(error.message);
+    // Refusals from before foreign reports were read no longer hold.
+    expect(
+      noAnnualReportFromRunError(
+        `${NO_ANNUAL_REPORT}: TSMC is a foreign company: it files its annual report on Form 20-F or 40-F, not a 10-K. Filer reads 10-Ks only for now.`,
+      ),
+    ).toBeNull();
     expect(noAnnualReportFromRunError("SEC returned HTTP 500")).toBeNull();
     expect(noAnnualReportFromRunError(null)).toBeNull();
   });

@@ -48,7 +48,7 @@ export async function runIngest(args: IngestArgs, deps: IngestDeps): Promise<Ing
     counts.older_pages = submissions.olderPagesFetched;
     await store.updateRun(runId, { company_id: submissions.companyId, step: "submissions", counts });
 
-    const facts = await ingestCompanyFacts(sec, store, submissions.companyId, submissions.cik);
+    const facts = await ingestCompanyFacts(sec, store, submissions.companyId, submissions.cik, undefined, submissions.tenKs);
     counts.facts = facts.stored;
     counts.facts_reported = facts.stats.annualReported;
     counts.facts_restated = facts.stats.restated;
@@ -65,13 +65,16 @@ export async function runIngest(args: IngestArgs, deps: IngestDeps): Promise<Ing
     counts.red_flags = redFlags.stored;
     await store.updateRun(runId, { step: "red_flags", counts });
 
+    // The section parser reads 10-Ks only for now; a 20-F's or 40-F's numbers above don't need it.
+    const readable = submissions.tenKs.filter((t) => t.form === "10-K");
+    const unread = submissions.tenKs.length - readable.length;
     const documents = await ingestDocuments(
       sec,
       store,
       submissions.companyId,
       args.ticker,
       submissions.cik,
-      submissions.tenKs,
+      readable,
     );
     counts.documents_downloaded = documents.downloaded;
     counts.documents_already_saved = documents.alreadySaved;
@@ -79,7 +82,7 @@ export async function runIngest(args: IngestArgs, deps: IngestDeps): Promise<Ing
     counts.sec_requests = sec.requestCount;
     await store.updateRun(runId, { step: "documents", counts });
 
-    const parse = await ingestParse(store, submissions.companyId, submissions.tenKs, { reparse: args.reparse ?? false });
+    const parse = await ingestParse(store, submissions.companyId, readable, { reparse: args.reparse ?? false });
     counts.filings_parsed = parse.parsed;
     counts.filings_already_parsed = parse.skipped;
     counts.sections = parse.sections;
@@ -93,7 +96,13 @@ export async function runIngest(args: IngestArgs, deps: IngestDeps): Promise<Ing
     counts.filings_embedded = embed.filingsEmbedded;
     counts.voyage_requests = embed.requests;
     counts.voyage_tokens = embed.tokens;
-    const warnings = [...submissions.warnings, ...parse.warnings, ...embed.warnings];
+    const warnings = [
+      ...submissions.warnings,
+      ...facts.warnings,
+      ...(unread > 0 ? [`Text of ${unread} 20-F or 40-F report(s) not read`] : []),
+      ...parse.warnings,
+      ...embed.warnings,
+    ];
     await store.updateRun(runId, {
       step: "embed",
       counts,
