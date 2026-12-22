@@ -1,9 +1,10 @@
 /**
- * Whether a visitor's 10-K download may run (phase 2, step 3; decisions
+ * Whether a visitor's annual report download (10-K or 20-F) may run (phase 2, step 3; decisions
  * 2026-12-20). The page asks for one fiscal year at a time and sends the
  * whole selection with it, so the server checks the same rules the picker
  * shows (a page can be edited), then the guardrails:
- *  - the company must be loaded and the year's 10-K listed;
+ *  - the company must be loaded and the year's report listed;
+ *  - a year found unreadable before says so at once (ingest/unreadable.ts);
  *  - a year already embedded is "done" at once; a year stored but not yet
  *    split or embedded runs again and continues where it stopped (decisions
  *    2026-12-20, step 6), so a stopped download resumes;
@@ -16,6 +17,8 @@
  * Every outside lookup is passed in, so this is tested with fakes.
  */
 import type { Env } from "../env.ts";
+import { reportName } from "../filings/forms.ts";
+import { UnreadableReportError, unreadableMessage, unreadableReason } from "../ingest/unreadable.ts";
 import { startOfUtcDay } from "../ingest/web-load.ts";
 import { estimateTextLoad } from "./estimate.ts";
 
@@ -27,6 +30,7 @@ export type TextLoadOutcome =
   | { status: "disabled"; message: string }
   | { status: "limited"; message: string }
   | { status: "full"; message: string }
+  | { status: "unreadable"; message: string }
   | { status: "failed"; message: string };
 
 export interface TextLoadConfig {
@@ -65,8 +69,8 @@ export interface TextLoadCompany {
   id: number;
   ticker: string;
   cik: string;
-  /** Every listed 10-K year, where its file is stored, and how far it got (downloaded → parsed → embedded). */
-  filings: { fiscal_year: number; storage_path: string | null; status: string }[];
+  /** Every listed 10-K or 20-F year, where its file is stored, and how far it got (downloaded → parsed → embedded, or failed). */
+  filings: { fiscal_year: number; form: string; storage_path: string | null; status: string }[];
 }
 
 export interface TextLoadRequest {
@@ -98,16 +102,20 @@ export async function loadTenK(ticker: string, request: TextLoadRequest, deps: W
   const { year, selection } = request;
   const company = await deps.company(ticker);
   if (!company) return { status: "not_found", message: "This company isn't loaded yet. Open its page first to load its numbers." };
+  const name = reportName(company.filings.map((f) => f.form));
   const listed = new Set(company.filings.map((f) => f.fiscal_year));
-  if (!listed.has(year)) return { status: "not_found", message: `No 10-K is listed for fiscal ${year}.` };
+  if (!listed.has(year)) return { status: "not_found", message: `No ${name} is listed for fiscal ${year}.` };
   const downloaded = company.filings.filter((f) => f.status === "embedded").map((f) => f.fiscal_year);
   if (downloaded.includes(year)) return { status: "done", year };
 
+  const failed = company.filings.find((f) => f.fiscal_year === year && f.status === "failed");
+  if (failed) return { status: "unreadable", message: unreadableMessage([year], failed.form, unreadableReason(failed)) };
+
   if (!deps.config.enabled) {
-    return { status: "disabled", message: "Downloading 10-Ks is switched off right now. Companies already downloaded still work." };
+    return { status: "disabled", message: `Downloading ${name}s is switched off right now. Companies already downloaded still work.` };
   }
   if (!selection.includes(year) || selection.some((y) => !listed.has(y))) {
-    return { status: "invalid", message: "Pick years from the company's listed 10-Ks." };
+    return { status: "invalid", message: `Pick years from the company's listed ${name}s.` };
   }
   const problem = estimateTextLoad(selection, downloaded).problem;
   if (problem) return { status: "invalid", message: problem };
@@ -125,16 +133,16 @@ export async function loadTenK(ticker: string, request: TextLoadRequest, deps: W
   if (mine >= deps.config.hourlyPerVisitor) {
     return {
       status: "limited",
-      message: `You've reached the limit of ${deps.config.hourlyPerVisitor} 10-K downloads per hour. Try again later; downloaded years still work.`,
+      message: `You've reached the limit of ${deps.config.hourlyPerVisitor} ${name} downloads per hour. Try again later; downloaded years still work.`,
     };
   }
   const today = await deps.countSince(startOfUtcDay(now));
   if (today >= deps.config.dailyLimit) {
-    return { status: "limited", message: "The site has downloaded as many 10-Ks as it can today. Try again tomorrow (UTC); downloaded years still work." };
+    return { status: "limited", message: "The site has downloaded as many annual reports as it can today. Try again tomorrow (UTC); downloaded years still work." };
   }
   const space = await deps.spaceUsed();
   if (space.databaseBytes >= FULL_AT * deps.config.databaseLimitBytes || space.storageBytes >= FULL_AT * deps.config.storageLimitBytes) {
-    return { status: "full", message: "Filer's storage is nearly full, so new 10-K downloads are paused. Companies already downloaded still work." };
+    return { status: "full", message: "Filer's storage is nearly full, so new downloads are paused. Companies already downloaded still work." };
   }
 
   const raced = inFlight.get(key);
@@ -149,7 +157,8 @@ async function run(company: TextLoadCompany, year: number, deps: WebTextLoadDeps
     const { seconds } = await deps.run(company, year, deps.visitor);
     return { status: "done", year, seconds };
   } catch (error) {
+    if (error instanceof UnreadableReportError) return { status: "unreadable", message: error.message };
     console.error(`text load ${company.ticker} ${year}:`, error instanceof Error ? error.message : error);
-    return { status: "failed", message: `Couldn't download the fiscal ${year} 10-K. Try again in a minute; years already done are kept.` };
+    return { status: "failed", message: `Couldn't download the fiscal ${year} ${company.filings.find((f) => f.fiscal_year === year)?.form ?? "report"}. Try again in a minute; years already done are kept.` };
   }
 }

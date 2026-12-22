@@ -7,7 +7,7 @@ describe("estimateTextLoad", () => {
     expect(e.toDownload).toEqual([2024, 2025]);
     expect(e.newPairs).toEqual([[2024, 2025]]);
     // 18 summaries × (1,624 in × $0.10 + 171 out × $0.50) per million tokens.
-    expect(e.claudeCost).toEqual({ low: 0.002727, typical: 0.004462, high: 0.007933 });
+    expect(e.claudeCost).toEqual({ low: 0.002727, typical: 0.004462, high: 0.023303 });
     // Two 10-Ks at 20 s, then 18 summaries 8 at a time: 3 rounds of 5 s.
     expect(e.waitSeconds).toBe(55);
     expect(e.problem).toBeNull();

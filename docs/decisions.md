@@ -715,3 +715,19 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 - **10-Ks unchanged:** all 33 stored 10-Ks give identical sections and passages before and after.
 - **Not on the website yet:** 20-F text can't be downloaded there until step 4, which also has to pass the form to What changed (`risks/supabase-deps.ts`) and use the 20-F labels.
 - **Alternatives:** one set of rules for both forms (each fix for one could break the other); new item codes such as "3D" in the database (a migration, and every search filter would need both); reading the attached annual report exhibits (no fixed structure, and very large).
+
+## 2026-12-21: 20-F text on the website (phase 3, step 4)
+- **Decision:** the Text tab works for 20-F filers as for 10-K filers: pick years, download, Ask the filings, What changed. 40-F filers keep their numbers and a message, because a 40-F's text is in separate attached documents.
+- **Labels follow the form** (`filings/forms.ts`): "20-F", Item 3.D and so on in Ask, its sources, the side panel, What changed and the prompts to Claude. A company that changed form gets "annual report". The form is looked up from the filing when an answer is shown, so stored answers get it too, with no migration. The prompts for 10-K filers are word for word what they were. The panel's own buttons now say "report", since it holds both forms.
+- **A report that can't be searched** (`ingest/unreadable.ts`) gets the filing status "failed", which the table already allowed and nothing used:
+  - over the 50 MB storage limit (HSBC, 57 MB): never stored, never downloaded again;
+  - none of the standard sections (Shell; also ASML, Diageo, BHP): stored, so it opens in the side panel, but it doesn't count as a downloaded year.
+  - The page says which year and why, and doesn't offer it again. A download of several years stops there, because the company's other years are probably laid out the same way; the visitor can still try them. `npm run ingest` splits the stored ones again, so a better parser can rescue them.
+- **Embeddings are saved 16 at a time, not 8.** Alibaba's first report took 47 s of the route's 60 s; its second, after the change, took 16 s. Measured on 96 saves: 2.5 s at 8, 1.6 s at 16, 2.3 s at 32.
+- **At most 120 summaries a comparison, not 80.** Alibaba's needed 94, so 14 were left for a second run. The cost range shown now tops out at 94 summaries (about $0.023 a pair) instead of 32.
+- **Live results:**
+  - TSMC, two years and the comparison: 57 s (55 estimated), 16 summaries for $0.0046.
+  - Alibaba's comparison: 94 summaries for $0.024.
+  - Shell, HSBC and Royal Bank of Canada (40-F) show their messages.
+  - One of six questions, worded loosely, got an answer from Haiku with no citations, which Ask marks "not answered" by design.
+- **Alternatives:** a new column for the reason (a migration, when the stored path already tells the two apart); hiding unreadable years without a word (looks like a bug); trying every picked year even after one fails (up to five large downloads for nothing).

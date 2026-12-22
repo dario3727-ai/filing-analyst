@@ -4,6 +4,7 @@
  * failed run shows how far it got.
  * Steps: submissions → company facts → ratios → red flags → documents → parse → embed.
  */
+import { readsText } from "../filings/forms.ts";
 import type { SecClient } from "../sec/client.ts";
 import type { VoyageClient } from "../voyage/client.ts";
 import { ingestEmbeddings, type EmbedStepResult } from "./embed-step.ts";
@@ -65,8 +66,8 @@ export async function runIngest(args: IngestArgs, deps: IngestDeps): Promise<Ing
     counts.red_flags = redFlags.stored;
     await store.updateRun(runId, { step: "red_flags", counts });
 
-    // The section parser reads 10-Ks only for now; a 20-F's or 40-F's numbers above don't need it.
-    const readable = submissions.tenKs.filter((t) => t.form === "10-K");
+    // The section parser reads 10-Ks and 20-Fs; a 40-F's numbers above don't need it.
+    const readable = submissions.tenKs.filter((t) => readsText(t.form));
     const unread = submissions.tenKs.length - readable.length;
     const documents = await ingestDocuments(
       sec,
@@ -99,7 +100,7 @@ export async function runIngest(args: IngestArgs, deps: IngestDeps): Promise<Ing
     const warnings = [
       ...submissions.warnings,
       ...facts.warnings,
-      ...(unread > 0 ? [`Text of ${unread} 20-F or 40-F report(s) not read`] : []),
+      ...(unread > 0 ? [`Text of ${unread} 40-F report(s) not read`] : []),
       ...parse.warnings,
       ...embed.warnings,
     ];

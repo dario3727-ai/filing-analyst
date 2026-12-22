@@ -124,7 +124,7 @@ function highlight(doc: Document, passageText: string): HTMLElement | null {
 }
 
 const MESSAGE: Record<Status, string | null> = {
-  loading: "Loading the full 10-K (a few MB)…",
+  loading: "Loading the full report (a few MB)…",
   found: "The passage is highlighted in yellow.",
   not_found: "Couldn't pinpoint the passage in the original layout.",
   plain: null,

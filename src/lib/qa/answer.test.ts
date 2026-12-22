@@ -4,6 +4,7 @@ import type { Passage } from "../search/hybrid.ts";
 import {
   answerQuestion,
   buildRequest,
+  SYSTEM_PROMPT,
   DEV_MODEL,
   NOT_ANSWERED_OPENING,
   PARTLY_ANSWERED_OPENING,
@@ -81,6 +82,21 @@ describe("buildRequest", () => {
   it("adds the refusal fallback for Sonnet 5.5 (the default model)", () => {
     const req = buildRequest("q", passages, ctx);
     expect(req).toMatchObject({ model: QA_MODEL, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" });
+  });
+
+  it("names the form and its own item numbers for a 20-F filer", () => {
+    const req = buildRequest("q", passages, { ...ctx, forms: { 2023: "20-F", 2024: "20-F", 2025: "20-F" } });
+    const content = req.messages[0]!.content as unknown as Array<Record<string, unknown>>;
+    expect(content[1]).toMatchObject({ title: "Walmart Inc. FY2025 20-F · Item 3.D (pp. 14–15)" });
+    expect(content[2]).toMatchObject({ text: expect.stringContaining("fiscal 2023–2025 20-Fs.") });
+    expect(req.system).toContain("(20-F filings)");
+  });
+
+  it("says annual reports when the years mix forms, and leaves 10-K instructions as they were", () => {
+    const mixed = buildRequest("q", passages, { ...ctx, forms: { 2023: "20-F", 2024: "20-F", 2025: "10-K" } });
+    expect(mixed.system).toContain("(10-K and 20-F filings)");
+    expect(JSON.stringify(mixed.messages)).toContain("fiscal 2023–2025 annual reports.");
+    expect(buildRequest("q", passages, ctx).system).toBe(SYSTEM_PROMPT);
   });
 
   it("titles multi-page passages without a heading", () => {

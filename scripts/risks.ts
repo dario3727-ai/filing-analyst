@@ -19,12 +19,15 @@ if (!url || !secret || !process.env.ANTHROPIC_API_KEY) throw new Error("Missing 
 const db = createClient(url, secret, { auth: { persistSession: false } });
 const anthropic = new Anthropic();
 
-let query = db.from("companies").select("id, name, ticker, filings(fiscal_year, storage_path)").order("ticker");
+let query = db.from("companies").select("id, name, ticker, filings(fiscal_year, form, storage_path, status)").order("ticker");
 if (values.ticker) query = query.eq("ticker", values.ticker.toUpperCase());
 const { data, error } = await query;
 if (error) throw new Error(error.message);
-const companies: RiskCompany[] = ((data ?? []) as unknown as { id: number; name: string; ticker: string; filings: { fiscal_year: number; storage_path: string | null }[] }[]).map(
-  (c) => ({ id: Number(c.id), name: c.name, ticker: c.ticker, years: c.filings.filter((f) => f.storage_path).map((f) => f.fiscal_year) }),
+const companies: RiskCompany[] = ((data ?? []) as unknown as { id: number; name: string; ticker: string; filings: { fiscal_year: number; form: string; storage_path: string | null; status: string }[] }[]).map(
+  (c) => {
+    const usable = c.filings.filter((f) => f.storage_path && f.status !== "failed");
+    return { id: Number(c.id), name: c.name, ticker: c.ticker, years: usable.map((f) => f.fiscal_year), forms: Object.fromEntries(usable.map((f) => [f.fiscal_year, f.form])) };
+  },
 );
 if (companies.length === 0) throw new Error(values.ticker ? `${values.ticker} is not loaded` : "No companies loaded");
 

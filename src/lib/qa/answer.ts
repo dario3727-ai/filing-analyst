@@ -13,6 +13,8 @@
  *    reported as "declined", never shown as an answer.
  * The API call is passed in, so tests run without the network.
  */
+import { reportName } from "../filings/forms.ts";
+import { itemNumber } from "../filings/items.ts";
 import { pagesLabel } from "../filings/pages.ts";
 import type Anthropic from "@anthropic-ai/sdk";
 import type { Passage } from "../search/hybrid.ts";
@@ -36,6 +38,8 @@ export interface AnswerContext {
   model?: string;
   /** Reporting currency (metrics/currency.ts); named in the question when not US dollars. */
   currency?: string;
+  /** Each fiscal year's form ("20-F"); a year left out is a 10-K. */
+  forms?: Readonly<Record<number, string>>;
 }
 
 /** Tells Claude which currency the amounts are in when it isn't US dollars. */
@@ -86,20 +90,33 @@ export const SYSTEM_PROMPT = `You answer questions about one company's annual re
 - Describe what the filing says; do not give investment advice or recommendations.`;
 
 /** "Walmart Inc. FY2025 10-K · Item 7 · Margin (p. 35)" */
-export function passageTitle(p: Passage, companyName: string): string {
+export function passageTitle(p: Passage, companyName: string, form = "10-K"): string {
   if (p.kind === "xbrl") return `${companyName} FY${p.fiscalYear} reported financial data (XBRL) · ${p.heading}`;
   const pages = pagesLabel(p.pageStart, p.pageEnd);
-  return `${companyName} FY${p.fiscalYear} 10-K · Item ${p.item}${p.heading ? ` · ${p.heading}` : ""}${pages ? ` (${pages})` : ""}`;
+  return `${companyName} FY${p.fiscalYear} ${form} · Item ${itemNumber(p.item, form)}${p.heading ? ` · ${p.heading}` : ""}${pages ? ` (${pages})` : ""}`;
+}
+
+/** What the reports in the question's years are called: "10-K", "20-F", or "annual report" for a mix. */
+function reportNameFor(ctx: AnswerContext): string {
+  const forms: string[] = [];
+  for (let y = ctx.fromYear; y <= ctx.toYear; y++) forms.push(ctx.forms?.[y] ?? "10-K");
+  return reportName(forms);
+}
+
+/** The instructions, naming the form the company files. */
+export function systemPrompt(report: string): string {
+  return SYSTEM_PROMPT.replace("(10-K filings)", report === "annual report" ? "(10-K and 20-F filings)" : `(${report} filings)`);
 }
 
 export function buildRequest(question: string, passages: readonly Passage[], ctx: AnswerContext): CreateParams {
   const model = ctx.model ?? QA_MODEL;
   const years = ctx.fromYear === ctx.toYear ? `fiscal ${ctx.fromYear}` : `fiscal ${ctx.fromYear}–${ctx.toYear}`;
+  const report = reportNameFor(ctx);
   return {
     model,
     max_tokens: MAX_TOKENS,
     output_config: { effort: "medium" },
-    system: SYSTEM_PROMPT,
+    system: systemPrompt(report),
     messages: [
       {
         role: "user",
@@ -107,13 +124,13 @@ export function buildRequest(question: string, passages: readonly Passage[], ctx
           ...passages.map((p) => ({
             type: "search_result" as const,
             source: `chunk:${p.id}`,
-            title: passageTitle(p, ctx.companyName),
+            title: passageTitle(p, ctx.companyName, ctx.forms?.[p.fiscalYear]),
             content: [{ type: "text" as const, text: p.content }],
             citations: { enabled: true },
           })),
           {
             type: "text" as const,
-            text: `Company: ${ctx.companyName} (${ctx.ticker}). Filings searched: ${years} 10-Ks.${currencyNote(ctx.currency)}\n\nQuestion: ${question}`,
+            text: `Company: ${ctx.companyName} (${ctx.ticker}). Filings searched: ${years} ${report}s.${currencyNote(ctx.currency)}\n\nQuestion: ${question}`,
           },
         ],
       },

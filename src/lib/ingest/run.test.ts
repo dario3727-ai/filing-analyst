@@ -93,7 +93,7 @@ describe("runIngest on real Walmart data", () => {
         ratios: result.ratios.stored,
         red_flags: result.redFlags.stored,
         documents_downloaded: 3,
-        filings_parsed: 3,
+        filings_parsed: 0, // the stand-in documents have no sections, so they're marked unreadable
         passages_embedded: 0,
       },
       finished_at: "T",
@@ -102,6 +102,7 @@ describe("runIngest on real Walmart data", () => {
     expect(result.embed).toMatchObject({ skipped: true, embedded: 0 });
     expect(store.runs.get(result.runId)?.error).toContain("VOYAGE_API_KEY is not set");
     // The stand-in documents have no Item headings: the run warns rather than fails.
+    expect(result.parse.unreadable).toEqual([2023, 2024, 2025]);
     expect(result.parse.warnings).toContain("FY2025: Item 1, Item 1A, Item 7, Item 7A, Item 8 not found");
   });
 

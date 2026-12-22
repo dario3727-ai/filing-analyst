@@ -9,6 +9,8 @@ import {
   type WebTextLoadDeps,
 } from "./web-text-load.ts";
 
+import { UnreadableReportError } from "../ingest/unreadable.ts";
+
 const NOW = Date.parse("2026-12-20T12:00:00Z");
 const MB = 1024 * 1024;
 const ON = { enabled: true, dailyLimit: 20, hourlyPerVisitor: 10, databaseLimitBytes: 500 * MB, storageLimitBytes: 1024 * MB };
@@ -16,7 +18,7 @@ const IMO: TextLoadCompany = {
   id: 7,
   ticker: "IMO",
   cik: "0000049938",
-  filings: [2021, 2022, 2023, 2024, 2025].map((fiscal_year) => ({ fiscal_year, storage_path: null, status: "listed" })),
+  filings: [2021, 2022, 2023, 2024, 2025].map((fiscal_year) => ({ fiscal_year, form: "10-K", storage_path: null, status: "listed" })),
 };
 
 function deps(over: Partial<WebTextLoadDeps> = {}): WebTextLoadDeps & { run: ReturnType<typeof vi.fn> } {
@@ -54,6 +56,30 @@ describe("loadTenK", () => {
     const d = deps({ company: async () => stopped });
     expect(await loadTenK("IMO", pick(2025), d)).toEqual({ status: "done", year: 2025, seconds: 12 });
     expect(d.run).toHaveBeenCalledOnce();
+  });
+
+  it("says a report can't be searched, and doesn't try it again", async () => {
+    const message = /FY2025 20-F: Filer couldn't find/;
+    const first = deps({
+      run: async () => {
+        throw new UnreadableReportError(2025, "20-F", "no_sections");
+      },
+    });
+    expect(await loadTenK("IMO", pick(2025), first)).toMatchObject({ status: "unreadable", message: expect.stringMatching(message) });
+
+    const failed = { ...IMO, filings: IMO.filings.map((f) => ({ ...f, form: "20-F", ...(f.fiscal_year === 2025 ? { storage_path: "IMO/2025.htm", status: "failed" } : {}) })) };
+    const again = deps({ company: async () => failed });
+    expect(await loadTenK("IMO", pick(2025), again)).toMatchObject({ status: "unreadable", message: expect.stringMatching(message) });
+    expect(again.run).not.toHaveBeenCalled();
+    // Never stored: it was over the size limit.
+    const large = deps({ company: async () => ({ ...failed, filings: failed.filings.map((f) => ({ ...f, storage_path: null })) }) });
+    expect(await loadTenK("IMO", pick(2025), large)).toMatchObject({ status: "unreadable", message: expect.stringMatching(/over the 50 MB/) });
+  });
+
+  it("names the form the company files", async () => {
+    const spot = { ...IMO, filings: IMO.filings.map((f) => ({ ...f, form: "20-F" })) };
+    const off = deps({ company: async () => spot, config: { ...ON, enabled: false } });
+    expect(await loadTenK("IMO", pick(2025), off)).toMatchObject({ message: expect.stringMatching(/^Downloading 20-Fs is/) });
   });
 
   it("needs a loaded company and a listed year", async () => {

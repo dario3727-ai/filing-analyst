@@ -5,6 +5,7 @@
  *   2. file already in Storage (an earlier run crashed before updating the
  *      database) → record it, no download ("repaired").
  *   3. otherwise download the raw bytes from the SEC and upload them.
+ * A document over the storage limit is marked unreadable, once, and skipped.
  * Bytes are stored exactly as sent; decoding happens in the parser.
  */
 import type { SecClient } from "../sec/client.ts";
@@ -27,6 +28,8 @@ export interface DocumentsStepResult {
   alreadySaved: number;
   repaired: number;
   bytesDownloaded: number;
+  /** Fiscal years whose document is over the storage limit, so it isn't stored. */
+  tooLarge: number[];
   documents: { fiscalYear: number; path: string; outcome: DocumentOutcome; bytes?: number }[];
 }
 
@@ -39,7 +42,7 @@ export async function ingestDocuments(
   tenKs: readonly Pick<TenK, "accessionNumber" | "fiscalYear" | "primaryDocument">[],
 ): Promise<DocumentsStepResult> {
   const stored = new Map((await store.getFilings(companyId)).map((f) => [f.accession_no, f]));
-  const result: DocumentsStepResult = { downloaded: 0, alreadySaved: 0, repaired: 0, bytesDownloaded: 0, documents: [] };
+  const result: DocumentsStepResult = { downloaded: 0, alreadySaved: 0, repaired: 0, bytesDownloaded: 0, tooLarge: [], documents: [] };
 
   for (const tenK of tenKs) {
     const path = storagePathFor(ticker, tenK.fiscalYear);
@@ -48,6 +51,12 @@ export async function ingestDocuments(
     if (row?.storage_path) {
       result.alreadySaved++;
       result.documents.push({ fiscalYear: tenK.fiscalYear, path: row.storage_path, outcome: "already_saved" });
+      continue;
+    }
+
+    // Found too large before: don't download it again.
+    if (row?.status === "failed") {
+      result.tooLarge.push(tenK.fiscalYear);
       continue;
     }
 
@@ -61,9 +70,9 @@ export async function ingestDocuments(
     const bytes = await sec.getBytes(filingDocumentUrl(cik, tenK.accessionNumber, tenK.primaryDocument));
     if (bytes.length === 0) throw new Error(`SEC returned an empty document for ${tenK.primaryDocument}`);
     if (bytes.length > MAX_DOCUMENT_BYTES) {
-      throw new Error(
-        `${tenK.primaryDocument} is ${(bytes.length / 1e6).toFixed(1)} MB, over the ${MAX_DOCUMENT_BYTES / 1024 / 1024} MB storage limit`,
-      );
+      if (row) await store.markUnreadable(row.id);
+      result.tooLarge.push(tenK.fiscalYear);
+      continue;
     }
     // "exists" would mean another run uploaded it in the meantime; either way it's saved now.
     await store.uploadDocument(path, bytes);

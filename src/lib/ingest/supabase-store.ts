@@ -24,8 +24,8 @@ export const FACT_BATCH_SIZE = 500;
 
 /** Pages of 1,000 passages read per filing at most (a 10-K has ~300). */
 const MAX_CHUNK_PAGES = 5;
-/** Embedding updates sent at the same time. */
-const EMBEDDING_UPDATE_CONCURRENCY = 8;
+/** Embedding updates sent at the same time (measured 2026-12-21: 16 is a third faster than 8, 32 no faster than 16). */
+const EMBEDDING_UPDATE_CONCURRENCY = 16;
 
 function fail(operation: string, message: string): never {
   throw new Error(`Supabase ${operation} failed: ${message}`);
@@ -231,6 +231,11 @@ export function createSupabaseStore(client: SupabaseClient): IngestStore {
         written += count ?? batch.length;
       }
       return written;
+    },
+
+    async markUnreadable(filingId: number) {
+      const { error } = await client.from("filings").update({ status: "failed" }).eq("id", filingId);
+      if (error) fail("mark filing unreadable", error.message);
     },
 
     async markParsed(filingId: number) {

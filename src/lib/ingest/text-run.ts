@@ -1,5 +1,5 @@
 /**
- * One 10-K's text for one company, as a website download (phase 2, step 3;
+ * One annual report's text (10-K or 20-F) for one company, as a website download (phase 2, step 3;
  * decisions 2026-12-20): download the document from the SEC → split it into
  * sections and passages → embed the passages with Voyage. The same three
  * steps as a full run (run.ts), for a single fiscal year, so each request
@@ -13,6 +13,8 @@ import { ingestDocuments } from "./documents-step.ts";
 import { ingestEmbeddings } from "./embed-step.ts";
 import { ingestParse } from "./parse-step.ts";
 import type { IngestStore } from "./store.ts";
+import { UnreadableReportError } from "./unreadable.ts";
+import { readsText, reportName } from "../filings/forms.ts";
 
 export interface TextLoadTarget {
   companyId: number;
@@ -60,19 +62,22 @@ export async function runTextLoad(target: TextLoadTarget, deps: TextRunDeps): Pr
   const counts: Record<string, number> = {};
 
   try {
-    const filing = (await store.getFilings(target.companyId)).find((f) => f.fiscal_year === target.fiscalYear);
-    if (!filing) throw new Error(`No 10-K is listed for fiscal ${target.fiscalYear}`);
+    const listed = (await store.getFilings(target.companyId)).filter((f) => readsText(f.form));
+    const filing = listed.find((f) => f.fiscal_year === target.fiscalYear);
+    if (!filing) throw new Error(`No ${reportName(listed.map((f) => f.form))} is listed for fiscal ${target.fiscalYear}`);
     const tenK = { accessionNumber: filing.accession_no, fiscalYear: filing.fiscal_year, form: filing.form, primaryDocument: filing.primary_document };
     await store.updateRun(runId, { company_id: target.companyId, step: "documents" });
 
     const documents = await ingestDocuments(sec, store, target.companyId, target.ticker, target.cik, [tenK]);
     counts.documents_downloaded = documents.downloaded;
     counts.sec_requests = sec.requestCount;
+    if (documents.tooLarge.length > 0) throw new UnreadableReportError(filing.fiscal_year, filing.form, "too_large");
     await store.updateRun(runId, { step: "parse", counts });
 
     const parse = await ingestParse(store, target.companyId, [tenK]);
     counts.sections = parse.sections;
     counts.passages = parse.chunks;
+    if (parse.unreadable.length > 0) throw new UnreadableReportError(filing.fiscal_year, filing.form, "no_sections");
     await store.updateRun(runId, { step: "embed", counts });
 
     const embed = await ingestEmbeddings(store, deps.voyage, target.companyId, [target.fiscalYear]);

@@ -19,6 +19,9 @@ import { LoadCompany, RefreshNumbers } from "@/components/load-company";
 import { NoneShown, NumbersYears, ShownForAge, YearCell } from "@/components/numbers-years";
 import { ReportTabs } from "@/components/report-tabs";
 import { RiskChanges } from "@/components/risk-changes";
+import { readsText, reportName } from "@/lib/filings/forms";
+import { itemNumber } from "@/lib/filings/items";
+import { unreadableMessage, unreadableReason } from "@/lib/ingest/unreadable";
 import { consecutivePairs } from "@/lib/risks/pipeline";
 import { SearchForm } from "@/components/search-form";
 import { TextYears } from "@/components/text-years";
@@ -132,7 +135,8 @@ function NoteList({ notes }: { notes: Footnotes }) {
 
 function CompanySection({ report }: { report: ReportData }) {
   const { company, filings, selectable, factYears } = report;
-  const notDownloaded = filings.filter((f) => f.storage_path === null).map((f) => f.fiscal_year);
+  const notSearchable = filings.filter((f) => f.status === "failed").map((f) => f.fiscal_year);
+  const notDownloaded = filings.filter((f) => f.storage_path === null && f.status !== "failed").map((f) => f.fiscal_year);
   const forms = [...new Set(filings.map((f) => f.form))].join(", ") || "none listed";
   return (
     <Section title={`${company.name} (${company.ticker})`} source="Milestone 1 · SEC submissions API → companies, filings">
@@ -142,6 +146,7 @@ function CompanySection({ report }: { report: ReportData }) {
         <li>
           Annual reports ({forms}) downloaded: {describeYears(selectable) || "none"}
           {notDownloaded.length > 0 && <> · listed but not downloaded: {describeYears(notDownloaded)}</>}
+          {notSearchable.length > 0 && <> · text not searchable: {describeYears(notSearchable)}</>}
         </li>
         <li>
           XBRL facts stored: {report.totalFacts.toLocaleString("en-US")}
@@ -338,7 +343,7 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
                     <div className="text-xs text-gray-500">period ends {f.period_end}</div>
                   </td>
                   <td className={td}>{f.filed_at}</td>
-                  <td className={td}>{f.status}</td>
+                  <td className={td}>{f.status === "failed" ? "not searchable" : f.status}</td>
                   <td className={td}>
                     {f.sections.length === 0 ? (
                       "none"
@@ -348,7 +353,7 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
                           .sort((a, b) => a.page_start - b.page_start)
                           .map((s) => (
                             <li key={s.item}>
-                              Item {s.item}: {s.title} ({s.page_end > 1 && `p. ${s.page_start}–${s.page_end} · `}{s.word_count.toLocaleString("en-US")})
+                              Item {itemNumber(s.item, f.form)}: {s.title} ({s.page_end > 1 && `p. ${s.page_start}–${s.page_end} · `}{s.word_count.toLocaleString("en-US")})
                             </li>
                           ))}
                       </ul>
@@ -397,34 +402,52 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
 
   // Years ready to search; the rest (including a download that stopped halfway) can still be downloaded.
   const ready = report.filings.filter((f) => f.status === "embedded").map((f) => f.fiscal_year);
-  // Text is read from 10-Ks only for now; 20-F and 40-F filers have numbers (decisions 2026-12-21).
-  const tenKs = report.filings.filter((f) => f.form === "10-K");
-  const otherForm = report.filings.find((f) => f.form !== "10-K")?.form;
-  const moreYears = tenKs.map((f) => f.fiscal_year).filter((y) => !ready.includes(y)).sort((a, b) => a - b);
+  // Text is read from 10-Ks and 20-Fs; a 40-F's is in attached documents Filer doesn't read yet (decisions 2026-12-21).
+  const withText = report.filings.filter((f) => readsText(f.form));
+  const otherForm = report.filings.find((f) => !readsText(f.form))?.form;
+  // Tried, but the text can't be searched: said once, and not offered again.
+  const unreadable = withText.filter((f) => f.status === "failed");
+  const offered = withText.filter((f) => f.status !== "failed").map((f) => f.fiscal_year);
+  const name = reportName(withText.map((f) => f.form));
+  const shownName = reportName(withText.filter((f) => textYears.includes(f.fiscal_year)).map((f) => f.form));
+  const unreadableNotes = unreadable.map((f) => (
+    <p key={f.id} className="text-sm text-gray-600">
+      {unreadableMessage([f.fiscal_year], f.form, unreadableReason(f))}
+    </p>
+  ));
+  const moreYears = offered.filter((y) => !ready.includes(y)).sort((a, b) => a - b);
   const text =
-    textYears.length === 0 && tenKs.length === 0 && otherForm ? (
+    textYears.length === 0 && withText.length === 0 && otherForm ? (
       <p>
-        {report.company.name} files its annual report on Form {otherForm}. Filer reads the numbers in those, but not the text yet,
-        so Ask the filings and What changed aren&apos;t available for this company.
+        {report.company.name} files its annual report on Form {otherForm}. Filer reads the numbers in those, but not the text yet (it
+        is in separate attached documents), so Ask the filings and What changed aren&apos;t available for this company.
       </p>
     ) : textYears.length === 0 ? (
-      <DownloadTenKs
-        ticker={report.company.ticker}
-        companyName={report.company.name}
-        // Every 10-K listed for the company (the numbers load lists the last 10 years).
-        available={tenKs.map((f) => f.fiscal_year)}
-      />
+      <>
+        {unreadableNotes}
+        {(offered.length > 0 || unreadable.length === 0) && (
+          <DownloadTenKs
+            ticker={report.company.ticker}
+            companyName={report.company.name}
+            report={name}
+            // Every report listed for the company (the numbers load lists the last 10 years).
+            available={offered}
+          />
+        )}
+      </>
     ) : (
     <>
+      {unreadableNotes}
       <TextYears years={textYears} addable={nextPriorYear(report.selectable, textYears)} />
       {moreYears.length > 0 && (
         <details className="text-sm">
-          <summary className="cursor-pointer text-gray-700 underline">Download more 10-Ks ({describeYears(moreYears)} available)</summary>
+          <summary className="cursor-pointer text-gray-700 underline">Download more {name}s ({describeYears(moreYears)} available)</summary>
           <div className="mt-3">
             <DownloadTenKs
               ticker={report.company.ticker}
               companyName={report.company.name}
-              available={tenKs.map((f) => f.fiscal_year)}
+              report={name}
+              available={offered}
               downloaded={ready}
             />
           </div>
@@ -437,6 +460,7 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
           key={fiscalYearsLabel(textYears)}
           ticker={report.company.ticker}
           companyName={report.company.name}
+          report={shownName}
           fromYear={textYears[0]!}
           toYear={textYears.at(-1)!}
           passageCount={passages}
@@ -458,6 +482,7 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
           filings={{
             ticker: report.company.ticker,
             idByYear: Object.fromEntries(report.filings.filter((f) => f.storage_path !== null).map((f) => [f.fiscal_year, Number(f.id)])),
+            formByYear: Object.fromEntries(report.filings.map((f) => [f.fiscal_year, f.form])),
           }}
         />
       </Section>

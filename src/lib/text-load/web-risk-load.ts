@@ -20,8 +20,10 @@ export interface RiskLoadCompany {
   id: number;
   name: string;
   ticker: string;
-  /** Fiscal years with a downloaded 10-K. */
+  /** Fiscal years with a downloaded, readable report. */
   downloaded: number[];
+  /** Each year's form, for the summary prompt. */
+  forms?: Record<number, string>;
 }
 
 /** What's stored for one pair. */
@@ -87,7 +89,7 @@ export async function compareNext(ticker: string, deps: WebRiskLoadDeps): Promis
   if (!pair) return { status: "done", pair: null, remaining: 0 };
 
   if (!deps.config.enabled) {
-    return { status: "disabled", message: "Comparing 10-Ks is switched off right now. Downloaded years still work in Ask the filings." };
+    return { status: "disabled", message: "Comparing annual reports is switched off right now. Downloaded years still work in Ask the filings." };
   }
   const since = await deps.runningSince(company.id);
   if (since !== null && deps.nowMs() - Date.parse(since) < STALE_RISK_RUN_MS) {

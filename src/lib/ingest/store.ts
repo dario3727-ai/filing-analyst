@@ -160,6 +160,8 @@ export interface IngestStore {
     sections: readonly SectionWithChunks[],
   ): Promise<number>;
   markParsed(filingId: number): Promise<void>;
+  /** Status "failed": the report's text can't be searched (unreadable.ts). */
+  markUnreadable(filingId: number): Promise<void>;
 
   // --- embeddings ---
   /** A filing's passages whose embedding is still empty, in passage order. */

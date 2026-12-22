@@ -64,6 +64,8 @@ export interface AskSource {
   pageStart: number;
   pageEnd: number;
   citedText: string;
+  /** The form of that year's report; 10-K when left out. */
+  form?: string;
 }
 
 export interface AskResponse {
@@ -79,7 +81,7 @@ export interface AskResponse {
 }
 
 /** Builds the response from a stored (or just-saved) row, so new and reused answers look the same. */
-export function toAskResponse(answerId: number, row: AnswerRow, cached: boolean): AskResponse {
+export function toAskResponse(answerId: number, row: AnswerRow, cached: boolean, forms: Readonly<Record<number, string>> = {}): AskResponse {
   const n = new Map(row.citations.map((c, i) => [c.passageId, i + 1]));
   return {
     answerId,
@@ -90,7 +92,7 @@ export function toAskResponse(answerId: number, row: AnswerRow, cached: boolean)
       text: s.text,
       sources: [...new Set(s.citations.map((c) => n.get(c.passageId)).filter((x): x is number => x !== undefined))],
     })),
-    sources: row.citations.map((c, i) => ({ n: i + 1, ...c })),
+    sources: row.citations.map((c, i) => ({ n: i + 1, ...c, ...(forms[c.fiscalYear] ? { form: forms[c.fiscalYear] } : {}) })),
     numbers: row.numbers_checked,
   };
 }
@@ -101,6 +103,8 @@ export interface CompanyRef {
   ticker: string;
   /** Picks the figures sent as XBRL passages; unknown or missing → retail. */
   sectorProfile?: string;
+  /** Each fiscal year's form, for labels ("20-F"); stored answers don't need it. */
+  forms?: Readonly<Record<number, string>>;
 }
 
 export interface AskDeps {
@@ -142,7 +146,7 @@ export async function handleAsk(body: unknown, deps: AskDeps): Promise<AskResult
     const recent = await deps.recentAnswers({ companyId: company.id, fromYear, toYear, model: deps.model, since });
     const key = normalizeQuestion(question);
     const hit = recent.find((r) => REUSABLE.has(r.row.status) && normalizeQuestion(r.row.question) === key);
-    if (hit) return { ok: true, response: toAskResponse(hit.id, hit.row, true) };
+    if (hit) return { ok: true, response: toAskResponse(hit.id, hit.row, true, company.forms) };
   }
 
   const midnightUtc = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
@@ -172,7 +176,7 @@ export async function handleAsk(body: unknown, deps: AskDeps): Promise<AskResult
     // Search results first (Claude reads them in order), then the reported figures.
     passages = [...found, ...xbrl];
     const started = performance.now();
-    answer = await deps.answer(question, passages, { companyName: company.name, ticker: company.ticker, fromYear, toYear, model: deps.model, currency });
+    answer = await deps.answer(question, passages, { companyName: company.name, ticker: company.ticker, fromYear, toYear, model: deps.model, currency, ...(company.forms ? { forms: company.forms } : {}) });
     latencyMs = performance.now() - started;
   } catch (error) {
     // Details go to the server log only; the browser gets a plain message.
@@ -183,7 +187,7 @@ export async function handleAsk(body: unknown, deps: AskDeps): Promise<AskResult
   const check = checkFigures(answer.text, facts, passages.map((p) => p.content), currency);
   const row = toAnswerRow({ companyId: company.id, fromYear, toYear, question, answer, passages, check, latencyMs });
   const id = await deps.save(row);
-  return { ok: true, response: toAskResponse(id, row, false) };
+  return { ok: true, response: toAskResponse(id, row, false, company.forms) };
 }
 
 /** Per-visitor limit kept in server memory: at most `max` requests per `windowMs` per key. Rough by design. */

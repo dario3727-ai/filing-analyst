@@ -3,7 +3,7 @@
 /**
  * Ask the filings: a question box for the company and years on the page,
  * and the answer with a book button after each cited part (decisions
- * 2026-11-24). A book button opens the site-wide 10-K panel at the cited
+ * 2026-11-24). A book button opens the site-wide report panel at the cited
  * passage (filing-panel.tsx, decisions 2026-12-02); while that passage is
  * showing the book is open, and clicking it again closes the panel.
  * Talks only to our own route POST /api/ask; the panel does the rest.
@@ -17,6 +17,8 @@ import { SmallBookIcon as BookIcon, useFilingPanel } from "./filing-panel";
 interface Props {
   ticker: string;
   companyName: string;
+  /** What the searched reports are called: "10-K", "20-F" or "annual report". */
+  report: string;
   fromYear: number;
   toYear: number;
   passageCount: number;
@@ -38,7 +40,7 @@ function Rich({ text }: { text: string }) {
   );
 }
 
-export function AskPanel({ ticker, companyName, fromYear, toYear, passageCount }: Props) {
+export function AskPanel({ ticker, companyName, report, fromYear, toYear, passageCount }: Props) {
   const [question, setQuestion] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -85,8 +87,8 @@ export function AskPanel({ ticker, companyName, fromYear, toYear, passageCount }
       >
         <input
           type="text"
-          aria-label={`Ask a question about ${companyName}'s 10-Ks`}
-          placeholder={`Ask about ${companyName}'s 10-Ks, e.g. "Why did gross margin change?"`}
+          aria-label={`Ask a question about ${companyName}'s ${report}s`}
+          placeholder={`Ask about ${companyName}'s ${report}s, e.g. "Why did gross margin change?"`}
           maxLength={1000}
           className="flex-1 rounded border border-gray-300 px-3 py-2 outline-none focus:border-gray-500"
           value={question}
@@ -121,7 +123,7 @@ export function AskPanel({ ticker, companyName, fromYear, toYear, passageCount }
                     <button
                       key={n}
                       type="button"
-                      title={active ? "Close the 10-K panel" : `Source ${n}: ${sourceLabel(s)}`}
+                      title={active ? "Close the report panel" : `Source ${n}: ${sourceLabel(s)}`}
                       aria-label={`Open source ${n}: ${sourceLabel(s)}`}
                       aria-pressed={active}
                       onClick={() => (active ? panel.close() : panel.showCitation(s))}
@@ -147,7 +149,7 @@ export function AskPanel({ ticker, companyName, fromYear, toYear, passageCount }
                     <button
                       type="button"
                       aria-pressed={active}
-                      title={active ? "Close the 10-K panel" : undefined}
+                      title={active ? "Close the report panel" : undefined}
                       onClick={() => (active ? panel.close() : panel.showCitation(s))}
                       className={`inline-flex items-center gap-1 text-left underline ${active ? "font-semibold" : ""}`}
                     >

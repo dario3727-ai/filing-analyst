@@ -195,7 +195,8 @@ export async function loadReport(ticker: string, textYearsParam: unknown, secCik
     "filings",
   ) as unknown as Omit<FilingWithSections, "passages">[];
 
-  const selectable = selectableYears(filingRows.filter((f) => f.storage_path !== null).map((f) => f.fiscal_year));
+  // "failed": stored, but its text couldn't be split into sections (ingest/unreadable.ts).
+  const selectable = selectableYears(filingRows.filter((f) => f.storage_path !== null && f.status !== "failed").map((f) => f.fiscal_year));
   const text = textYears(selectable, textYearsParam);
   const textRange: YearRange | null = text.length > 0 ? { from: text[0]!, to: text.at(-1)! } : null;
 

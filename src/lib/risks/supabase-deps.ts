@@ -12,9 +12,14 @@ import { splitRisks } from "./split.ts";
 export function supabaseRiskDeps(db: SupabaseClient): Pick<RiskPipelineDeps, "loadRisks" | "storedSummaries" | "replaceRows"> {
   return {
     async loadRisks(ticker, year) {
-      const { data: file, error } = await db.storage.from("raw-filings").download(`${ticker}/${year}.htm`);
-      if (error || !file) throw new Error(`Download ${ticker}/${year}.htm failed: ${error?.message ?? "no data"}`);
-      const section = parseFiling(new Uint8Array(await file.arrayBuffer())).sections.find((s) => s.item === "1A");
+      const path = `${ticker}/${year}.htm`;
+      const { data: file, error } = await db.storage.from("raw-filings").download(path);
+      if (error || !file) throw new Error(`Download ${path} failed: ${error?.message ?? "no data"}`);
+      // The form decides which headings the parser looks for.
+      const filing = await db.from("filings").select("form").eq("storage_path", path).limit(1);
+      if (filing.error) throw new Error(`Reading the form of ${path} failed: ${filing.error.message}`);
+      const form = (filing.data?.[0] as { form: string } | undefined)?.form;
+      const section = parseFiling(new Uint8Array(await file.arrayBuffer()), form).sections.find((s) => s.item === "1A");
       return section ? splitRisks(section.blocks) : [];
     },
     async storedSummaries(companyId) {

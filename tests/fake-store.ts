@@ -144,6 +144,11 @@ export function createFakeStore(): IngestStore & {
       filingText.set(filing.id, sections.map((s) => ({ ...s, chunks: [...s.chunks] })));
       return sections.reduce((n, s) => n + s.chunks.length, 0);
     },
+    async markUnreadable(filingId) {
+      for (const [accession, f] of filings) {
+        if (idFor(accession) === filingId) filings.set(accession, { ...f, status: "failed" });
+      }
+    },
     async markParsed(filingId) {
       for (const [accession, f] of filings) {
         if (idFor(accession) === filingId) filings.set(accession, { ...f, status: "parsed" });

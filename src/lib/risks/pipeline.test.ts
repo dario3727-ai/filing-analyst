@@ -58,6 +58,11 @@ describe("summary requests and replies", () => {
     expect(req).toMatchObject({ model: "claude-haiku-5-5", output_config: { format: { type: "json_schema" } } });
     expect(req.system).toContain("Use only the text provided");
   });
+  it("names the form it compares", () => {
+    const req = summaryRequest(rows[1]!, "Spotify", "claude-haiku-5-5", "20-F");
+    expect(req.system).toContain("a company's 20-F Risk Factors");
+    expect(JSON.stringify(req.messages)).toContain("fiscal 2025 20-F Risk Factors.");
+  });
   it("accepts a valid reply and rejects refusals, cut-offs and bad JSON", () => {
     expect(parseSummary(reply({ summary: " Tariffs have now raised prices. ", materiality: "high" }))).toEqual({
       summary: "Tariffs have now raised prices.",

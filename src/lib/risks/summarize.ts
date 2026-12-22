@@ -35,9 +35,9 @@ export const SUMMARY_SCHEMA = {
   additionalProperties: false,
 } as const;
 
-/** The user message describing one change. */
-export function describeChange(row: RiskChangeRow, companyName: string): string {
-  const head = `Company: ${companyName}. Comparing the fiscal ${row.from_year} and fiscal ${row.to_year} 10-K Risk Factors.`;
+/** The user message describing one change. `report` is "10-K", "20-F" or "annual report". */
+export function describeChange(row: RiskChangeRow, companyName: string, report = "10-K"): string {
+  const head = `Company: ${companyName}. Comparing the fiscal ${row.from_year} and fiscal ${row.to_year} ${report} Risk Factors.`;
   if (row.kind === "added") {
     return `${head}\n\nThis risk is NEW in fiscal ${row.to_year} (no matching risk in fiscal ${row.from_year}).\n\nTitle: ${row.new_title}\n\nText:\n${row.new_text}`;
   }
@@ -54,12 +54,12 @@ export function describeChange(row: RiskChangeRow, companyName: string): string 
   return `${head}\n\nThis risk was REWORDED (${row.words_added} words added, ${row.words_removed} removed).\n\n${title}\n\nEdits, old → new:\n${listed}${more}\n\nFiscal ${row.to_year} full text:\n${row.new_text}`;
 }
 
-export function summaryRequest(row: RiskChangeRow, companyName: string, model: string): Params {
+export function summaryRequest(row: RiskChangeRow, companyName: string, model: string, report = "10-K"): Params {
   return {
     model,
     max_tokens: 2000,
-    system: SUMMARY_SYSTEM,
-    messages: [{ role: "user", content: describeChange(row, companyName) }],
+    system: SUMMARY_SYSTEM.replace("10-K", report),
+    messages: [{ role: "user", content: describeChange(row, companyName, report) }],
     output_config: { format: { type: "json_schema", schema: SUMMARY_SCHEMA } },
   };
 }

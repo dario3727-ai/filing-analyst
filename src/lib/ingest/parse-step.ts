@@ -4,7 +4,8 @@
  * of them with --reparse): read it from Storage, parse the target items,
  * cut passages, replace the filing's rows, then mark it parsed. A filing is
  * marked parsed only after its rows are written, so an interrupted run
- * simply redoes it next time.
+ * simply redoes it next time. A report with none of the target items is
+ * marked unreadable instead, so it never counts as a year to search.
  */
 import { chunkSection } from "../filings/chunks.ts";
 import { itemNumber } from "../filings/items.ts";
@@ -17,6 +18,8 @@ export interface ParseStepResult {
   skipped: number;
   sections: number;
   chunks: number;
+  /** Fiscal years whose report has none of the target items. */
+  unreadable: number[];
   warnings: string[];
 }
 
@@ -29,12 +32,12 @@ export async function ingestParse(
   options: { reparse?: boolean } = {},
 ): Promise<ParseStepResult> {
   const filings = new Map((await store.getFilings(companyId)).map((f) => [f.accession_no, f]));
-  const result: ParseStepResult = { parsed: 0, skipped: 0, sections: 0, chunks: 0, warnings: [] };
+  const result: ParseStepResult = { parsed: 0, skipped: 0, sections: 0, chunks: 0, unreadable: [], warnings: [] };
 
   for (const tenK of tenKs) {
     const filing = filings.get(tenK.accessionNumber);
     if (!filing?.storage_path) {
-      result.warnings.push(`FY${tenK.fiscalYear}: not downloaded, so not parsed`);
+      result.warnings.push(`FY${tenK.fiscalYear}: ${filing?.status === "failed" ? "over the storage limit" : "not downloaded"}, so not parsed`);
       continue;
     }
     if (ALREADY_PARSED.has(filing.status) && !options.reparse) {
@@ -70,6 +73,11 @@ export async function ingestParse(
       { id: filing.id, company_id: companyId, fiscal_year: filing.fiscal_year },
       sections,
     );
+    if (written === 0) {
+      await store.markUnreadable(filing.id);
+      result.unreadable.push(tenK.fiscalYear);
+      continue;
+    }
     await store.markParsed(filing.id);
     result.parsed++;
     result.sections += sections.length;

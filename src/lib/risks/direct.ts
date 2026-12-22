@@ -15,8 +15,8 @@ type Message = Anthropic.Messages.Message;
 
 /** Requests sent at once; Haiku answers each in a few seconds. */
 export const DIRECT_CONCURRENCY = 8;
-/** Hard cap per call (CLAUDE.md: hard caps on loops). The largest comparison so far needed 32. */
-export const MAX_DIRECT_REQUESTS = 80;
+/** Hard cap per call (CLAUDE.md: hard caps on loops). The largest comparison so far needed 94 (Alibaba); 80 took 21 s, so 120 fits the route's 60 s. */
+export const MAX_DIRECT_REQUESTS = 120;
 
 export interface DirectOptions {
   concurrency?: number;

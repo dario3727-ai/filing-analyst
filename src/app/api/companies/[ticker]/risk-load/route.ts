@@ -50,13 +50,21 @@ export async function POST(request: Request, { params }: { params: Promise<{ tic
         const cik = (sec.data?.[0] as { cik: string } | undefined)?.cik;
         const { data, error } = await db
           .from("companies")
-          .select("id, name, ticker, filings(fiscal_year, storage_path)")
+          .select("id, name, ticker, filings(fiscal_year, form, storage_path, status)")
           .eq(cik ? "cik" : "ticker", cik ?? t)
           .limit(1);
         if (error) throw new Error(`Reading companies failed: ${error.message}`);
-        const row = data?.[0] as { id: number | string; name: string; ticker: string; filings: { fiscal_year: number; storage_path: string | null }[] } | undefined;
+        const row = data?.[0] as { id: number | string; name: string; ticker: string; filings: { fiscal_year: number; form: string; storage_path: string | null; status: string }[] } | undefined;
         if (!row) return null;
-        return { id: Number(row.id), name: row.name, ticker: row.ticker, downloaded: row.filings.filter((f) => f.storage_path).map((f) => f.fiscal_year) };
+        // A stored report that couldn't be split into sections has nothing to compare.
+        const usable = row.filings.filter((f) => f.storage_path && f.status !== "failed");
+        return {
+          id: Number(row.id),
+          name: row.name,
+          ticker: row.ticker,
+          downloaded: usable.map((f) => f.fiscal_year),
+          forms: Object.fromEntries(usable.map((f) => [f.fiscal_year, f.form])),
+        };
       },
       async pairStates(companyId) {
         const [rows, runs] = await Promise.all([
@@ -109,7 +117,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tic
         await store.updateRun(runId, { company_id: company.id, step: "risks" });
         try {
           const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
-          const result = await runRiskPipeline([{ id: company.id, name: company.name, ticker: company.ticker, years: [fromYear, toYear] }], {
+          const result = await runRiskPipeline([{ id: company.id, name: company.name, ticker: company.ticker, years: [fromYear, toYear], ...(company.forms ? { forms: company.forms } : {}) }], {
             model,
             ...supabaseRiskDeps(db),
             runBatch: (requests) =>
@@ -137,6 +145,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ tic
     return Response.json(outcome, { status: HTTP_STATUS[outcome.status] });
   } catch (error) {
     console.error("risk load:", error instanceof Error ? error.message : error);
-    return Response.json({ status: "failed", message: "Couldn't compare these 10-Ks right now." }, { status: 500 });
+    return Response.json({ status: "failed", message: "Couldn't compare these reports right now." }, { status: 500 });
   }
 }

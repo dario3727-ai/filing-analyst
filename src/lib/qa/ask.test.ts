@@ -210,3 +210,14 @@ describe("createRateLimiter", () => {
     expect(allow("a", 60_001)).toBe(true);
   });
 });
+
+describe("the report's form", () => {
+  it("is on every source and passed to Claude, for new and stored answers alike", async () => {
+    const company = { id: 4, name: "Kroger Co", ticker: "KR", forms: { 2025: "20-F" } };
+    const { deps, saved } = fakeDeps({ findCompany: async () => company });
+    const fresh = await handleAsk(body, deps);
+    expect(fresh).toMatchObject({ ok: true, response: { sources: [{ fiscalYear: 2025, form: "20-F" }] } });
+    const again = fakeDeps({ findCompany: async () => company, recentAnswers: async () => [{ id: 77, row: saved[0]! }] });
+    expect(await handleAsk(body, again.deps)).toMatchObject({ ok: true, response: { cached: true, sources: [{ form: "20-F" }] } });
+  });
+});

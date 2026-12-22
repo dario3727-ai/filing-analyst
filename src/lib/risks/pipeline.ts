@@ -8,6 +8,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { buildChangeRows, needsSummary, type Materiality, type RiskChangeRow } from "./changes.ts";
 import { totalUsage, type TokenUsage } from "./direct.ts";
+import { reportName } from "../filings/forms.ts";
 import type { Risk } from "./split.ts";
 import { parseSummary, summaryRequest } from "./summarize.ts";
 
@@ -15,8 +16,10 @@ export interface RiskCompany {
   id: number;
   name: string;
   ticker: string;
-  /** Fiscal years with a downloaded 10-K, any order. */
+  /** Fiscal years with a downloaded annual report, any order. */
   years: number[];
+  /** Each year's form ("20-F"), named in the summary prompt; 10-K when left out. */
+  forms?: Readonly<Record<number, string>>;
 }
 
 export interface StoredSummary {
@@ -81,9 +84,10 @@ export async function runRiskPipeline(companies: readonly RiskCompany[], deps: R
   const requests: { custom_id: string; params: Anthropic.Messages.MessageCreateParamsNonStreaming }[] = [];
   const byId = new Map<string, RiskChangeRow>();
   for (const w of work) {
+    const report = reportName([w.fromYear, w.toYear].map((y) => w.company.forms?.[y] ?? "10-K"));
     for (const row of w.rows.filter(needsSummary)) {
       const id = `r${requests.length}`;
-      requests.push({ custom_id: id, params: summaryRequest(row, w.company.name, deps.model) });
+      requests.push({ custom_id: id, params: summaryRequest(row, w.company.name, deps.model, report) });
       byId.set(id, row);
     }
   }

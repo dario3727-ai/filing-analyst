@@ -7,6 +7,7 @@
  * is "true"; capped per visitor and per day, and paused when storage is
  * nearly full (web-text-load.ts). Every download is logged in ingestion_runs.
  */
+import { readsText } from "@/lib/filings/forms";
 import { createSecretClientFromEnv, createSupabaseStore } from "@/lib/ingest/supabase-store";
 import { runTextLoad } from "@/lib/ingest/text-run";
 import { createSecClientFromEnv } from "@/lib/sec/client";
@@ -25,7 +26,7 @@ const HTTP_STATUS: Record<TextLoadOutcome["status"], number> = {
   invalid: 400,
   disabled: 503,
   limited: 429,
-  full: 507,
+  full: 507, unreadable: 422,
   failed: 502,
 };
 
@@ -71,10 +72,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ tic
           .limit(1);
         if (error) throw new Error(`Reading companies failed: ${error.message}`);
         const row = data?.[0] as
-          | (Omit<TextLoadCompany, "id" | "filings"> & { id: number | string; filings: (TextLoadCompany["filings"][number] & { form: string })[] })
+          | (Omit<TextLoadCompany, "id"> & { id: number | string })
           | undefined;
-        // 20-F and 40-F text isn't read yet, so those years can't be downloaded.
-        return row ? { ...row, id: Number(row.id), filings: row.filings.filter((f) => f.form === "10-K") } : null;
+        // 40-F text isn't read yet, so those years can't be downloaded.
+        return row ? { ...row, id: Number(row.id), filings: row.filings.filter((f) => readsText(f.form)) } : null;
       },
       async runningSince(companyId) {
         const { data, error } = await db
@@ -97,7 +98,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tic
           .gte("started_at", since);
         if (v !== undefined) query = query.eq("params->>visitor", v);
         const { count, error } = await query;
-        if (error) throw new Error(`Counting 10-K downloads failed: ${error.message}`);
+        if (error) throw new Error(`Counting downloads failed: ${error.message}`);
         return count ?? 0;
       },
       async spaceUsed() {
@@ -123,6 +124,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ tic
     return Response.json(outcome, { status: HTTP_STATUS[outcome.status] });
   } catch (error) {
     console.error("text load:", error instanceof Error ? error.message : error);
-    return Response.json({ status: "failed", message: "Couldn't download this 10-K right now." }, { status: 500 });
+    return Response.json({ status: "failed", message: "Couldn't download this report right now." }, { status: 500 });
   }
 }

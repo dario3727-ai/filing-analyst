@@ -9,6 +9,10 @@ describe("sourceLabel", () => {
   it("leaves the page out when the filing's pages aren't known", () => {
     expect(sourceLabel({ item: "7", fiscalYear: 2025, heading: "Inventory", pageStart: 1, pageEnd: 1 })).toBe("FY2025 10-K · Item 7 · Inventory");
   });
+  it("labels a 20-F passage with the item number printed in a 20-F", () => {
+    const s = { item: "1A", fiscalYear: 2025, heading: null, pageStart: 12, pageEnd: 13 };
+    expect(sourceLabel({ ...s, form: "20-F" })).toBe("FY2025 20-F · Item 3.D · pp. 12–13");
+  });
   it("labels a reported XBRL figure", () => {
     const s = { item: "XBRL", fiscalYear: 2025, heading: "Revenue", pageStart: 0, pageEnd: 0 };
     expect(isXbrl(s)).toBe(true);

@@ -79,11 +79,15 @@ describe("ingestDocuments", () => {
     expect(store.filings.get(TEN_KS[0]?.accessionNumber ?? "")?.status).toBe("downloaded");
   });
 
-  it("refuses a document over the bucket's size limit, before uploading", async () => {
+  it("marks a document over the bucket's size limit unreadable without storing it, and never downloads it again", async () => {
     const store = storeWithFilings();
-    const { sec } = fakeSec(MAX_DOCUMENT_BYTES + 1);
-    await expect(ingestDocuments(sec, store, 1, "WMT", CIK, TEN_KS.slice(0, 1))).rejects.toThrow(/over the 50 MB storage limit/);
+    const { sec, downloads } = fakeSec(MAX_DOCUMENT_BYTES + 1);
+    const one = TEN_KS.slice(0, 1);
+    expect(await ingestDocuments(sec, store, 1, "WMT", CIK, one)).toMatchObject({ downloaded: 0, tooLarge: [one[0]!.fiscalYear] });
     expect(store.documents.size).toBe(0);
+    expect(store.filings.get(one[0]!.accessionNumber)?.status).toBe("failed");
+    expect(await ingestDocuments(sec, store, 1, "WMT", CIK, one)).toMatchObject({ tooLarge: [one[0]!.fiscalYear] });
+    expect(downloads).toHaveLength(1);
   });
 
   it("builds storage paths as {TICKER}/{fiscal_year}.htm", () => {

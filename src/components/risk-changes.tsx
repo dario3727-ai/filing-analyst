@@ -6,17 +6,20 @@
  * A book button before each risk opens it, highlighted, in the 10-K panel
  * (decisions 2026-12-02).
  */
+import { reportName } from "@/lib/filings/forms";
 import { formatUsd } from "@/lib/text-load/estimate";
 import type { ComparisonCost } from "@/lib/web/queries";
 import { CompareRisks } from "./compare-risks";
 import { buildRiskView, type RiskChangeRecord, type RiskItem } from "@/lib/web/risk-view";
 import { OpenPassageButton } from "./filing-panel";
 
-/** The downloaded 10-Ks a risk can be opened in. */
+/** The downloaded annual reports a risk can be opened in. */
 export interface RiskFilings {
   ticker: string;
   /** Filing id by fiscal year. */
   idByYear: Record<number, number>;
+  /** "10-K" or "20-F" by fiscal year. */
+  formByYear: Record<number, string>;
 }
 
 const KIND_LABEL: Record<RiskItem["kind"], string> = { added: "New", removed: "Removed", modified: "Reworded" };
@@ -42,7 +45,7 @@ function Item({ item, filings }: { item: RiskItem; filings: RiskFilings }) {
             filingId={filingId}
             ticker={filings.ticker}
             passageText={item.source.passageText}
-            label={`Open in the FY${item.source.fiscalYear} 10-K: ${item.title}`}
+            label={`Open in the FY${item.source.fiscalYear} ${filings.formByYear[item.source.fiscalYear] ?? "report"}: ${item.title}`}
           />
         )}
         {item.title}
@@ -94,18 +97,19 @@ interface RiskChangesProps {
 
 export function RiskChanges({ rows, filings, costs, missing }: RiskChangesProps) {
   const pairs = buildRiskView(rows);
+  const nameOf = (years: number[]) => reportName(years.flatMap((y) => filings.formByYear[y] ?? []));
   const compare = missing.length > 0 ? <CompareRisks ticker={filings.ticker} missing={missing} /> : null;
   // Compared, but no separate risks were found in Item 1A (a layout the splitter doesn't read yet).
   const empty = costs.filter((c) => !pairs.some((p) => p.fromYear === c.from_year && p.toYear === c.to_year));
   const emptyNote =
     empty.length > 0 ? (
       <p className="text-sm text-gray-600">
-        {empty.map((c) => `FY${c.from_year} → FY${c.to_year}`).join(", ")}: Filer couldn&apos;t find separate risks in these 10-Ks&apos; Risk Factors
-        section, so there is nothing to compare. The text is still searchable in Ask the filings.
+        {empty.map((c) => `FY${c.from_year} → FY${c.to_year}`).join(", ")}: Filer couldn&apos;t find separate risks in the Risk Factors
+        of these {nameOf(empty.flatMap((c) => [c.from_year, c.to_year]))}s, so there is nothing to compare. The text is still searchable in Ask the filings.
       </p>
     ) : null;
   if (pairs.length === 0 && !compare && !emptyNote) {
-    return <p className="text-sm text-gray-600">What changed compares two back-to-back years of 10-Ks, and only one is shown.</p>;
+    return <p className="text-sm text-gray-600">What changed compares two back-to-back years, and only one is shown.</p>;
   }
   return (
     <div className="flex flex-col gap-6">
@@ -114,7 +118,7 @@ export function RiskChanges({ rows, filings, costs, missing }: RiskChangesProps)
       {pairs.map((p) => (
         <div key={`${p.fromYear}-${p.toYear}`}>
           <h3 className="font-semibold">
-            FY{p.fromYear} → FY{p.toYear} 10-K
+            FY{p.fromYear} → FY{p.toYear} {nameOf([p.fromYear, p.toYear])}
           </h3>
           <p className="text-xs text-gray-600">
             {p.counts.added} new · {p.counts.removed} removed · {p.counts.modified} reworded ({p.counts.high} rated high) · {p.unchanged} unchanged

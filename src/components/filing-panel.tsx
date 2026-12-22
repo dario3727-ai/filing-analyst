@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The site-wide 10-K panel (decisions 2026-12-02). A book button in the top
+ * The site-wide report panel (decisions 2026-12-02). A book button in the top
  * right corner opens a side panel with an original 10-K; it works on every
  * page, and the button turns into an open book while the panel is open.
  * Citations in Ask the filings and the filings table open it too.
@@ -16,6 +16,7 @@
  *   reopening is instant and nothing moves.
  * - It lives in the root layout, so moving between pages keeps it as it is.
  */
+import { itemNumber } from "@/lib/filings/items";
 import { pagesLabel } from "@/lib/filings/pages";
 import { usePathname } from "next/navigation";
 import {
@@ -240,16 +241,16 @@ export function FilingPanelProvider({ children }: { children: ReactNode }) {
       return;
     }
     if (!currentTicker) {
-      setNote("Open a company to read its 10-Ks here.");
+      setNote("Open a company to read its annual reports here.");
       return;
     }
-    setNote("Loading the 10-K…");
+    setNote("Loading the report…");
     const c = await fetchChoices(currentTicker);
     const latest = c?.filings[0];
     if (c && latest) {
       setChoices(c);
       openFiling(latest.id, c.ticker);
-    } else setNote("No 10-K has been downloaded for this company yet.");
+    } else setNote("No annual report has been downloaded for this company yet.");
   }
 
   const onScroll = useCallback((filingId: number, y: number) => {
@@ -339,8 +340,8 @@ export function FilingPanelProvider({ children }: { children: ReactNode }) {
     ? `Source ${citation.n}: ${xbrl ? sourceLabel(citation) : section ? `${section.company.name} FY${section.filing.fiscalYear} ${section.filing.form}` : sourceLabel(citation)}`
     : picker && openChoice
       ? filingLabel(picker.companyName, openChoice)
-      : "10-K";
-  const frameTitle = picker && openChoice ? `${filingLabel(picker.companyName, openChoice)}, full filing` : "Full 10-K filing";
+      : "Annual report";
+  const frameTitle = picker && openChoice ? `${filingLabel(picker.companyName, openChoice)}, full filing` : "Full annual report";
   const panelStyle = { "--panel-w": `${panelWidth}px` } as CSSProperties;
 
   return (
@@ -352,8 +353,8 @@ export function FilingPanelProvider({ children }: { children: ReactNode }) {
         onClick={() => void toggle()}
         aria-expanded={open}
         aria-controls="filing-panel"
-        aria-label={open ? "Close the 10-K panel" : "Open the 10-K panel"}
-        title={open ? "Close the 10-K panel" : "Open a 10-K"}
+        aria-label={open ? "Close the report panel" : "Open the report panel"}
+        title={open ? "Close the report panel" : "Open an annual report"}
         // Positioned beside the panel only while it's open: the server always draws it closed and can't
         // see this browser's saved width, so a width-based style on first render wouldn't match.
         style={open ? { ...panelStyle, right: `calc(${PANEL_WIDTH_CSS} + 16px)` } : undefined}
@@ -368,7 +369,7 @@ export function FilingPanelProvider({ children }: { children: ReactNode }) {
       {hydrated && (
         <aside
           id="filing-panel"
-          aria-label="10-K panel"
+          aria-label="Report panel"
           inert={!open}
           style={panelStyle}
           // Phones: full width. Wider: the dragged width. While dragging, the 10-K frame ignores the pointer so it can't swallow the drag.
@@ -377,7 +378,7 @@ export function FilingPanelProvider({ children }: { children: ReactNode }) {
           <div
             role="separator"
             aria-orientation="vertical"
-            aria-label="Resize the 10-K panel"
+            aria-label="Resize the report panel"
             aria-valuenow={panelWidth}
             aria-valuemin={MIN_PANEL_WIDTH}
             tabIndex={0}
@@ -397,7 +398,7 @@ export function FilingPanelProvider({ children }: { children: ReactNode }) {
               <p className="font-semibold">{title}</p>
               {citation && section && !xbrl && (
                 <p>
-                  Item {section.section.item}: {section.section.title}
+                  Item {itemNumber(section.section.item, section.filing.form)}: {section.section.title}
                   {section.section.pageEnd > 1 && ` (${pagesLabel(section.section.pageStart, section.section.pageEnd)})`}
                 </p>
               )}
@@ -419,7 +420,7 @@ export function FilingPanelProvider({ children }: { children: ReactNode }) {
                 </label>
               )}
             </div>
-            <button type="button" onClick={() => setOpen(false)} aria-label="Close the 10-K panel" className="px-2 text-lg leading-none">
+            <button type="button" onClick={() => setOpen(false)} aria-label="Close the report panel" className="px-2 text-lg leading-none">
               ×
             </button>
           </div>
@@ -448,7 +449,7 @@ export function FilingPanelProvider({ children }: { children: ReactNode }) {
                     </p>
                   </div>
                 ) : (
-                  <p className="text-gray-500">{note ?? "Loading the 10-K…"}</p>
+                  <p className="text-gray-500">{note ?? "Loading the report…"}</p>
                 )}
               </div>
             )}
@@ -498,7 +499,7 @@ export function OpenPassageButton({ filingId, ticker, passageText, label }: { fi
   return (
     <button
       type="button"
-      title={active ? "Close the 10-K panel" : label}
+      title={active ? "Close the report panel" : label}
       aria-label={label}
       aria-pressed={active}
       onClick={() => (active ? close() : openPassage(filingId, ticker, passageText))}

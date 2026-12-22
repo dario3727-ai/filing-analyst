@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * The Text tab of a company with no downloaded 10-K (phase 2, step 2;
- * decisions 2026-12-20): the visitor picks which years' 10-Ks to download,
+ * The Text tab of a company with no downloaded annual report (phase 2, step 2;
+ * decisions 2026-12-20): the visitor picks which years' reports (10-K or 20-F) to download,
  * with the two most recent ticked, and sees what it will cost in Claude
  * money and how long it will take before starting. Download asks the server
  * for one year at a time, newest first, so whatever finishes is an unbroken
@@ -17,11 +17,13 @@ import { defaultYears, estimateTextLoad, formatUsd, formatWait, MAX_YEARS_PER_LO
 interface Props {
   ticker: string;
   companyName: string;
-  /** Fiscal years with a 10-K listed for the company, any order. */
+  /** What the reports are called: "10-K", "20-F", or "annual report" for a mix. */
+  report: string;
+  /** Fiscal years with a report listed for the company, any order. */
   available: number[];
   /**
    * Years already downloaded and ready (embedded). With some, this is the
-   * Text tab's "Download more 10-Ks": it offers the rest, including a year
+   * Text tab's "Download more": it offers the rest, including a year
    * whose download stopped halfway (decisions 2026-12-20, step 6).
    */
   downloaded?: number[];
@@ -33,18 +35,20 @@ type Progress =
   | { state: "comparing"; done: number; total: number }
   | { state: "stopped"; message: string };
 
-export function DownloadTenKs({ ticker, companyName, available, downloaded = [] }: Props) {
+export function DownloadTenKs({ ticker, companyName, report, available, downloaded = [] }: Props) {
   const router = useRouter();
   const [progress, setProgress] = useState<Progress>({ state: "idle" });
   const years = useMemo(() => [...new Set(available)].filter((y) => !downloaded.includes(y)).sort((a, b) => b - a), [available, downloaded]);
   const recommended = useMemo(() => new Set(defaultYears(years, downloaded)), [years, downloaded]);
-  const [picked, setPicked] = useState<Set<number>>(() => new Set(recommended));
+  const [chosen, setPicked] = useState<Set<number>>(() => new Set(recommended));
+  // A year can leave the list after a try (its text can't be searched), so drop it from the choice too.
+  const picked = new Set([...chosen].filter((y) => years.includes(y)));
   const estimate = estimateTextLoad([...picked], downloaded);
   const more = downloaded.length > 0;
 
   if (more && years.length === 0) return null;
   if (years.length === 0) {
-    return <p>The SEC lists no 10-K for {companyName} in the last 10 years, so there is no filing text to search.</p>;
+    return <p>The SEC lists no {report} for {companyName} in the last 10 years, so there is no filing text to search.</p>;
   }
 
   function toggle(year: number) {
@@ -71,9 +75,14 @@ export function DownloadTenKs({ ticker, companyName, available, downloaded = [] 
         outcome = { status: "failed", message: "Couldn't reach the server. Check your connection and try again." };
       }
       if (outcome.status !== "done") {
-        // Years finished so far are kept; show them and why it stopped.
-        setProgress({ state: "stopped", message: outcome.message });
-        if (i > 0) router.refresh();
+        // Years finished so far are kept; show them and why it stopped. A year that can't be searched
+        // is explained on the page after the refresh.
+        const unreadable = outcome.status === "unreadable";
+        setProgress({
+          state: "stopped",
+          message: unreadable ? `Stopped at FY${year}: its text can't be searched. Other years may be laid out the same way.` : outcome.message,
+        });
+        if (i > 0 || unreadable) router.refresh();
         return;
       }
     }
@@ -94,10 +103,10 @@ export function DownloadTenKs({ ticker, companyName, available, downloaded = [] 
       {!more && (
         <div>
           <h2 id="download-10ks-title" className="text-lg font-semibold">
-            Download 10-Ks to ask questions and see what changed
+            Download {report}s to ask questions and see what changed
           </h2>
           <p className="text-sm text-gray-700">
-            No 10-K has been downloaded for {companyName} yet. Pick the years to download (up to {MAX_YEARS_PER_LOAD}).
+            No {report} has been downloaded for {companyName} yet. Pick the years to download (up to {MAX_YEARS_PER_LOAD}).
             Back-to-back years let Filer compare what changed in the risk factors.
           </p>
         </div>
@@ -142,7 +151,7 @@ export function DownloadTenKs({ ticker, companyName, available, downloaded = [] 
         <dd>{estimate.toDownload.length > 0 ? formatWait(estimate.waitSeconds) : "—"}</dd>
       </dl>
       <p className="text-xs text-gray-500">
-        Downloading and preparing the 10-Ks for search cost nothing from Claude. Questions in Ask the filings are billed
+        Downloading and preparing the {report}s for search cost nothing from Claude. Questions in Ask the filings are billed
         separately when asked.
       </p>
 
@@ -154,7 +163,7 @@ export function DownloadTenKs({ ticker, companyName, available, downloaded = [] 
           onClick={() => void download()}
           className="rounded bg-gray-900 px-3 py-1.5 text-sm text-white disabled:opacity-40"
         >
-          Download {estimate.toDownload.length} {estimate.toDownload.length === 1 ? "10-K" : "10-Ks"}
+          Download {estimate.toDownload.length} {estimate.toDownload.length === 1 ? "year" : "years"}
         </button>
         {running && (
           <span className="flex items-center gap-2 text-sm" role="status">

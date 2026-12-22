@@ -19,8 +19,8 @@ export const HAIKU_OUTPUT_PER_MTOK = 0.5;
 export const SUMMARY_INPUT_TOKENS = 1624;
 export const SUMMARY_OUTPUT_TOKENS = 171;
 
-/** Summaries per year pair over the 14 measured pairs. */
-export const SUMMARIES_PER_PAIR = { low: 11, typical: 18, high: 32 } as const;
+/** Summaries per year pair: 11–32 over the 14 measured pairs, and 94 for Alibaba's 20-Fs, the most seen (2026-12-21). */
+export const SUMMARIES_PER_PAIR = { low: 11, typical: 18, high: 94 } as const;
 
 /**
  * Wait time per 10-K (download from the SEC, split into sections, embed) and

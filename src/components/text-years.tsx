@@ -46,7 +46,7 @@ export function TextYears({ years, addable }: Props) {
       )}
       {pending && <span className="text-gray-500">Loading…</span>}
       {addable === null && years.length <= DEFAULT_TEXT_YEARS && (
-        <span className="text-xs text-gray-500">Earlier years can be added once their 10-Ks are downloaded.</span>
+        <span className="text-xs text-gray-500">Earlier years can be added once they are downloaded.</span>
       )}
     </div>
   );
