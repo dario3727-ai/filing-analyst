@@ -2,19 +2,22 @@
 
 /**
  * The site-wide report panel (decisions 2026-12-02). A book button in the top
- * right corner opens a side panel with an original 10-K; it works on every
- * page, and the button turns into an open book while the panel is open.
+ * right corner of a company's page opens a side panel with that company's
+ * original 10-K; the button turns into an open book while the panel is open.
  * Citations in Ask the filings and the filings table open it too.
  *
- * - The book button opens the 10-K last open, at the spot it was left; if
- *   none, the current company's latest downloaded 10-K.
+ * - The panel belongs to the company page being viewed (decisions 2026-12-22):
+ *   there is no button without a company, and moving to another company (or
+ *   the landing page) closes the panel and lets go of its 10-K.
+ * - The book button opens the company's 10-K last open, at the spot it was
+ *   left; if that was another company's, this one's latest downloaded 10-K.
  * - A year picker in the header switches between the company's downloaded
  *   10-Ks.
  * - Which 10-K, its highlighted passage and the scroll spot of recently read
  *   10-Ks are saved in this browser (panel-memory.ts), so they survive
  *   reloads. Closing only slides the panel away: the 10-K stays loaded, so
  *   reopening is instant and nothing moves.
- * - It lives in the root layout, so moving between pages keeps it as it is.
+ * - It lives in the root layout, so changing tabs or years keeps it as it is.
  */
 import { itemNumber } from "@/lib/filings/items";
 import { pagesLabel } from "@/lib/filings/pages";
@@ -141,6 +144,24 @@ export function FilingPanelProvider({ children }: { children: ReactNode }) {
   const currentTicker = parseTicker(/^\/company\/([^/]+)/.exec(pathname)?.[1] ?? null) ?? null;
   // The passage asked for last: a slower answer for an earlier click is ignored.
   const requestedRef = useRef<number | null>(null);
+  const asideRef = useRef<HTMLElement | null>(null);
+
+  // Another company, or none: put the panel away, so it never shows a report from a different company's page.
+  const [panelTicker, setPanelTicker] = useState(currentTicker);
+  if (panelTicker !== currentTicker) {
+    setPanelTicker(currentTicker);
+    setOpen(false);
+    setDoc(null);
+    setCitation(null);
+    setSection(null);
+    setNote(null);
+  }
+  // An answer still on its way for the company just left is ignored.
+  const tickerRef = useRef(currentTicker);
+  useEffect(() => {
+    tickerRef.current = currentTicker;
+    requestedRef.current = null;
+  }, [currentTicker]);
 
   const [panelWidth, setPanelWidth] = useState(() => {
     if (typeof window === "undefined") return DEFAULT_PANEL_WIDTH;
@@ -232,20 +253,18 @@ export function FilingPanelProvider({ children }: { children: ReactNode }) {
       setOpen(false);
       return;
     }
+    if (!currentTicker) return;
     setOpen(true);
     // Whatever was open before is still loaded: just slide it back in.
     if (doc || citation) return;
     const memory = readMemory();
-    if (memory) {
+    if (memory && memory.ticker === currentTicker) {
       setDoc({ filingId: memory.filingId, ticker: memory.ticker, passageText: memory.passageText, initialScroll: scrollFor(memory, memory.filingId) });
-      return;
-    }
-    if (!currentTicker) {
-      setNote("Open a company to read its annual reports here.");
       return;
     }
     setNote("Loading the report…");
     const c = await fetchChoices(currentTicker);
+    if (tickerRef.current !== currentTicker) return;
     const latest = c?.filings[0];
     if (c && latest) {
       setChoices(c);
@@ -256,6 +275,24 @@ export function FilingPanelProvider({ children }: { children: ReactNode }) {
   const onScroll = useCallback((filingId: number, y: number) => {
     writeMemory((m) => (m ? withScroll(m, filingId, y) : m));
   }, []);
+
+  // The wheel over the panel never scrolls the page behind it: over the header, or while the 10-K is still
+  // loading, it scrolls the 10-K. (Over a loaded 10-K the frame gets the wheel itself.) Added by hand because
+  // React's own wheel listeners can't stop the page from scrolling.
+  useEffect(() => {
+    const aside = asideRef.current;
+    if (!hydrated || !aside) return;
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey) return; // zooming
+      const message = e.target instanceof Element ? e.target.closest("[data-panel-message]") : null;
+      if (message && message.scrollHeight > message.clientHeight) return;
+      e.preventDefault();
+      const lines = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
+      if (!message) aside.querySelector("iframe")?.contentWindow?.scrollBy({ top: e.deltaY * lines, left: e.deltaX * lines });
+    };
+    aside.addEventListener("wheel", onWheel, { passive: false });
+    return () => aside.removeEventListener("wheel", onWheel);
+  }, [hydrated]);
 
   // While the panel is open on a wider screen, the page makes room for it so
   // the text wraps beside the panel instead of hiding under it.
@@ -348,26 +385,30 @@ export function FilingPanelProvider({ children }: { children: ReactNode }) {
     <PanelContext.Provider value={api}>
       {children}
 
-      <button
-        type="button"
-        onClick={() => void toggle()}
-        aria-expanded={open}
-        aria-controls="filing-panel"
-        aria-label={open ? "Close the report panel" : "Open the report panel"}
-        title={open ? "Close the report panel" : "Open an annual report"}
-        // Positioned beside the panel only while it's open: the server always draws it closed and can't
-        // see this browser's saved width, so a width-based style on first render wouldn't match.
-        style={open ? { ...panelStyle, right: `calc(${PANEL_WIDTH_CSS} + 16px)` } : undefined}
-        // Phones: the open panel is full width, so its × closes it and this button steps aside.
-        className={`fixed top-4 right-4 z-40 h-11 w-11 transition-[right] duration-200 ease-out motion-reduce:transition-none items-center justify-center rounded-full border border-gray-300 bg-white text-black shadow-md hover:border-gray-500 ${open ? "hidden sm:flex" : "flex"}`}
-      >
-        {open ? <OpenBookIcon /> : <ClosedBookIcon />}
-      </button>
+      {/* Only on a company's page. Not on the server: it doesn't always know the address yet. */}
+      {hydrated && currentTicker && (
+        <button
+          type="button"
+          onClick={() => void toggle()}
+          aria-expanded={open}
+          aria-controls="filing-panel"
+          aria-label={open ? "Close the report panel" : "Open the report panel"}
+          title={open ? "Close the report panel" : "Open an annual report"}
+          // Positioned beside the panel only while it's open: the server always draws it closed and can't
+          // see this browser's saved width, so a width-based style on first render wouldn't match.
+          style={open ? { ...panelStyle, right: `calc(${PANEL_WIDTH_CSS} + 16px)` } : undefined}
+          // Phones: the open panel is full width, so its × closes it and this button steps aside.
+          className={`fixed top-4 right-4 z-40 h-11 w-11 transition-[right] duration-200 ease-out motion-reduce:transition-none items-center justify-center rounded-full border border-gray-300 bg-white text-black shadow-md hover:border-gray-500 ${open ? "hidden sm:flex" : "flex"}`}
+        >
+          {open ? <OpenBookIcon /> : <ClosedBookIcon />}
+        </button>
+      )}
 
       {/* Rendered once the page is running in the browser, closed, so opening can slide it in; closing slides
           it away and the 10-K stays loaded. Not on the server: it can't know this browser's saved width. */}
       {hydrated && (
         <aside
+          ref={asideRef}
           id="filing-panel"
           aria-label="Report panel"
           inert={!open}
@@ -389,7 +430,8 @@ export function FilingPanelProvider({ children }: { children: ReactNode }) {
             onPointerCancel={endResize}
             onKeyDown={resizeByKey}
             onDoubleClick={() => setPanelWidth(clampPanelWidth(DEFAULT_PANEL_WIDTH, window.innerWidth))}
-            className="group absolute inset-y-0 -left-2 z-10 hidden w-4 cursor-col-resize touch-none sm:block"
+            // Hidden while closed: it sticks out past the panel, so its edge would show on the page.
+            className={`group absolute inset-y-0 -left-2 z-10 hidden w-4 cursor-col-resize touch-none sm:block ${open ? "" : "invisible"}`}
           >
             <span className="absolute top-1/2 left-1/2 h-12 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-gray-300 group-hover:bg-gray-500 group-focus-visible:bg-gray-500" />
           </div>
@@ -439,7 +481,7 @@ export function FilingPanelProvider({ children }: { children: ReactNode }) {
               />
             )}
             {covered && (
-              <div className="absolute inset-0 overflow-y-auto bg-white p-3 text-sm leading-6">
+              <div data-panel-message="" className="absolute inset-0 overflow-y-auto overscroll-contain bg-white p-3 text-sm leading-6">
                 {xbrl && citation ? (
                   <div className="rounded bg-yellow-100 p-2 outline outline-yellow-300">
                     <p className="whitespace-pre-wrap">{citation.citedText}</p>

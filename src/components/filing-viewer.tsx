@@ -3,7 +3,8 @@
 /**
  * An original 10-K inside the site-wide panel (decisions 2026-11-30,
  * 2026-12-02). Loads GET /api/filing in a locked-down frame (no scripts run
- * inside it); the filing's text wraps to the panel's width. When opened from
+ * inside it); the filing's text wraps to the panel's width (reflow.ts does this
+ * for reports laid out as fixed printed pages). When opened from
  * a citation it finds the passage's opening words in the filing's text from
  * this page, highlights them and scrolls there; if the spot can't be
  * pinpointed (some table rows, passages across a page break) it says so.
@@ -22,6 +23,7 @@
 import { useEffect, useRef, useState } from "react";
 import { filingViewUrl } from "@/lib/web/filing-html";
 import { locate, snippetFor } from "@/lib/web/find-in-text";
+import { flowToWidth } from "@/lib/web/reflow";
 import { scrollDuration, scrollPositionAt } from "@/lib/web/scroll-motion";
 
 interface Props {
@@ -210,8 +212,19 @@ export function FilingViewer({ filingId, passageText, initialScroll, title, visi
         src={filingViewUrl(filingId)}
         // Same origin so this page can highlight inside it; no allow-scripts, so the filing itself can't run anything.
         sandbox="allow-same-origin"
-        onLoad={() => setLoaded(true)}
-        className="w-full flex-1"
+        onLoad={() => {
+          const doc = frame.current?.contentDocument;
+          if (doc?.body) {
+            try {
+              flowToWidth(doc);
+            } catch {
+              // The report still reads in its original layout.
+            }
+          }
+          setLoaded(true);
+        }}
+        // Until it's in, it can't scroll, so the wheel would move the page behind it; the panel handles the wheel instead.
+        className={`w-full flex-1 ${loaded ? "" : "pointer-events-none"}`}
       />
     </div>
   );
