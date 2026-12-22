@@ -62,7 +62,7 @@ export async function runTextLoad(target: TextLoadTarget, deps: TextRunDeps): Pr
   try {
     const filing = (await store.getFilings(target.companyId)).find((f) => f.fiscal_year === target.fiscalYear);
     if (!filing) throw new Error(`No 10-K is listed for fiscal ${target.fiscalYear}`);
-    const tenK = { accessionNumber: filing.accession_no, fiscalYear: filing.fiscal_year, primaryDocument: filing.primary_document };
+    const tenK = { accessionNumber: filing.accession_no, fiscalYear: filing.fiscal_year, form: filing.form, primaryDocument: filing.primary_document };
     await store.updateRun(runId, { company_id: target.companyId, step: "documents" });
 
     const documents = await ingestDocuments(sec, store, target.companyId, target.ticker, target.cik, [tenK]);

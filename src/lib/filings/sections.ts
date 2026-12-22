@@ -22,6 +22,8 @@
  *    contents line ending in a page number) to the next major caption.
  */
 import { decodeFiling, htmlToBlocks, type Block } from "./blocks.ts";
+import { withTrustedPages } from "./pages.ts";
+import { sectionsFrom20F } from "./sections-20f.ts";
 
 /** Items we extract: Business, Risk Factors, MD&A, Market Risk, Financial Statements. */
 export const TARGET_ITEMS = ["1", "1A", "7", "7A", "8"] as const;
@@ -168,7 +170,8 @@ function movedMda(blocks: readonly Block[], afterIndex: number): { caption: Bloc
   return { caption: blocks[start]!, body: blocks.slice(start + 1, stop === -1 ? blocks.length : stop) };
 }
 
-/** Raw 10-K bytes → sections. */
-export function parseFiling(bytes: Uint8Array): ParseResult {
-  return sectionsFromBlocks(htmlToBlocks(decodeFiling(bytes)));
+/** Raw annual report bytes → sections, read by the rules of its form (10-K or 20-F). */
+export function parseFiling(bytes: Uint8Array, form = "10-K"): ParseResult {
+  const blocks = withTrustedPages(htmlToBlocks(decodeFiling(bytes)));
+  return form.startsWith("20-F") ? sectionsFrom20F(blocks) : sectionsFromBlocks(blocks);
 }

@@ -10,6 +10,9 @@
  *    row read as one line. <br> also ends a block.
  *  - Pages: start at 1; CSS page-break-before/after (or break-before/after:
  *    page) moves to the next page.
+ *  - Fixed-layout files (TSMC, ASML; decisions 2026-12-21) have no page breaks
+ *    and put every printed line in its own box at a set height. There each
+ *    page box is a page, and lines set close together are one paragraph.
  *  - Kind: rows of a DATA table are "table"; everything else is "text".
  *    Filings also use tables for layout (a "•" cell beside a text cell), so
  *    a table counts as data only if at least 30% of its non-empty cells are
@@ -67,6 +70,37 @@ const HIDDEN = /display\s*:\s*none/i;
 const BREAK_BEFORE = /(page-break-before|break-before)\s*:\s*(always|page)/i;
 const BREAK_AFTER = /(page-break-after|break-after)\s*:\s*(always|page)/i;
 
+/** A page box of a fixed-layout file; the custom property only occurs in those. */
+const FIXED_PAGE = /--position\s*:\s*absolute/i;
+const FIXED_BOX = /position\s*:\s*var\(--position\)/i;
+/** Lines of one paragraph sit 1.2 line heights apart, paragraphs about 2.4 (TSMC). */
+const SAME_PARAGRAPH_GAP = 1.5;
+const points = (style: string, property: string) => {
+  const m = new RegExp(`(?:^|;)\\s*${property}\\s*:\\s*(-?[\\d.]+)pt`, "i").exec(style);
+  return m ? Number(m[1]) : undefined;
+};
+
+/** One printed line of a fixed-layout page: its block, and where it sits. */
+interface Line {
+  index: number;
+  top: number;
+  height: number;
+}
+
+/** Joins the last block to the one before when they are neighbouring lines of one paragraph; true if joined. */
+function joinLine(blocks: Block[], previous: Line | undefined, line: Line): boolean {
+  const a = previous ? blocks[previous.index] : undefined;
+  const b = blocks[line.index];
+  if (!previous || !a || !b || line.index !== previous.index + 1 || a.page !== b.page) return false;
+  const gap = line.top - previous.top;
+  if (gap < 0 || gap > line.height * SAME_PARAGRAPH_GAP) return false;
+  // A title above plain text, a new bullet and an item heading start a block of their own.
+  if (a.emphasis !== b.emphasis || /^(?:[•●▪]|item\s*\d)/i.test(b.text)) return false;
+  a.text = `${a.text} ${b.text}`;
+  blocks.pop();
+  return true;
+}
+
 /**
  * Removes invisible zero-width characters (Kroger's filing uses them as
  * spacers), collapses whitespace including non-breaking spaces, and trims.
@@ -107,6 +141,11 @@ export function htmlToBlocks(html: string): Block[] {
   // Inside a table row, a whole row is one block even when each cell wraps
   // its text in <p> or <div> (Kroger does this for 97% of its cells).
   let rowDepth = 0;
+
+  // Fixed-layout files only: the enclosing boxes' offset and the last line read.
+  let boxTop = 0;
+  let fixedPages = 0;
+  let lastLine: Line | undefined;
 
   const flush = () => {
     const text = normalizeText(buffer.join(""));
@@ -152,7 +191,16 @@ export function htmlToBlocks(html: string): Block[] {
       flush();
       page++;
     }
+    if (FIXED_PAGE.test(style)) {
+      flush();
+      if (fixedPages++ > 0) page++;
+      boxTop = 0;
+      lastLine = undefined;
+    }
     if (isBlock) flush();
+    const outerTop = boxTop;
+    if (fixedPages > 0 && FIXED_BOX.test(style)) boxTop += points(style, "top") ?? 0;
+    const blocksBefore = blocks.length;
     if (name === "table") tables.push({ startBlock: blocks.length, cells: 0, numeric: 0 });
 
     const isCell = name === "td" || name === "th";
@@ -175,6 +223,12 @@ export function htmlToBlocks(html: string): Block[] {
       push(" ");
     }
     if (isBlock) flush();
+    const lineHeight = fixedPages > 0 && rowDepth === 0 && tables.length === 0 ? points(style, "line-height") : undefined;
+    if (lineHeight !== undefined && blocks.length === blocksBefore + 1) {
+      const line: Line = { index: blocks.length - 1, top: boxTop, height: lineHeight };
+      lastLine = joinLine(blocks, lastLine, line) ? { ...line, index: line.index - 1 } : line;
+    }
+    boxTop = outerTop;
 
     if (name === "table") {
       const table = tables.pop();

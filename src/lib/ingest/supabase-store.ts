@@ -141,13 +141,14 @@ export function createSupabaseStore(client: SupabaseClient): IngestStore {
     async getFilings(companyId: number) {
       const { data, error } = await client
         .from("filings")
-        .select("id, accession_no, fiscal_year, primary_document, storage_path, status")
+        .select("id, accession_no, form, fiscal_year, primary_document, storage_path, status")
         .eq("company_id", companyId);
       if (error) fail("get filings", error.message);
       return (data ?? []).map(
         (r): StoredFiling => ({
           id: Number(r.id),
           accession_no: String(r.accession_no),
+          form: String(r.form),
           fiscal_year: Number(r.fiscal_year),
           primary_document: String(r.primary_document),
           storage_path: r.storage_path === null ? null : String(r.storage_path),

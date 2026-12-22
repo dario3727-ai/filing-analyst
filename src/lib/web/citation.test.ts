@@ -6,6 +6,9 @@ describe("sourceLabel", () => {
     expect(sourceLabel({ item: "7", fiscalYear: 2025, heading: "Inventory", pageStart: 36, pageEnd: 37 })).toBe("FY2025 10-K · Item 7 · Inventory · pp. 36–37");
     expect(sourceLabel({ item: "1A", fiscalYear: 2024, heading: null, pageStart: 12, pageEnd: 12 })).toBe("FY2024 10-K · Item 1A · p. 12");
   });
+  it("leaves the page out when the filing's pages aren't known", () => {
+    expect(sourceLabel({ item: "7", fiscalYear: 2025, heading: "Inventory", pageStart: 1, pageEnd: 1 })).toBe("FY2025 10-K · Item 7 · Inventory");
+  });
   it("labels a reported XBRL figure", () => {
     const s = { item: "XBRL", fiscalYear: 2025, heading: "Revenue", pageStart: 0, pageEnd: 0 };
     expect(isXbrl(s)).toBe(true);

@@ -62,6 +62,8 @@ export interface RedFlagRow {
 export interface StoredFiling {
   id: number;
   accession_no: string;
+  /** "10-K", "20-F" or "40-F". */
+  form: string;
   fiscal_year: number;
   primary_document: string;
   storage_path: string | null;

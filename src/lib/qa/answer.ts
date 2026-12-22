@@ -13,6 +13,7 @@
  *    reported as "declined", never shown as an answer.
  * The API call is passed in, so tests run without the network.
  */
+import { pagesLabel } from "../filings/pages.ts";
 import type Anthropic from "@anthropic-ai/sdk";
 import type { Passage } from "../search/hybrid.ts";
 
@@ -87,8 +88,8 @@ export const SYSTEM_PROMPT = `You answer questions about one company's annual re
 /** "Walmart Inc. FY2025 10-K · Item 7 · Margin (p. 35)" */
 export function passageTitle(p: Passage, companyName: string): string {
   if (p.kind === "xbrl") return `${companyName} FY${p.fiscalYear} reported financial data (XBRL) · ${p.heading}`;
-  const pages = p.pageStart === p.pageEnd ? `p. ${p.pageStart}` : `pp. ${p.pageStart}–${p.pageEnd}`;
-  return `${companyName} FY${p.fiscalYear} 10-K · Item ${p.item}${p.heading ? ` · ${p.heading}` : ""} (${pages})`;
+  const pages = pagesLabel(p.pageStart, p.pageEnd);
+  return `${companyName} FY${p.fiscalYear} 10-K · Item ${p.item}${p.heading ? ` · ${p.heading}` : ""}${pages ? ` (${pages})` : ""}`;
 }
 
 export function buildRequest(question: string, passages: readonly Passage[], ctx: AnswerContext): CreateParams {

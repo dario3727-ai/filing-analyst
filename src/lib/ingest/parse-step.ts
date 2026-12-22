@@ -1,12 +1,13 @@
 /**
- * Ingest step 6: stored 10-K → sections and chunks.
- * For each 10-K in the window that's downloaded but not yet parsed (or all
+ * Ingest step 6: stored annual report → sections and chunks.
+ * For each report in the window that's downloaded but not yet parsed (or all
  * of them with --reparse): read it from Storage, parse the target items,
  * cut passages, replace the filing's rows, then mark it parsed. A filing is
  * marked parsed only after its rows are written, so an interrupted run
  * simply redoes it next time.
  */
 import { chunkSection } from "../filings/chunks.ts";
+import { itemNumber } from "../filings/items.ts";
 import { parseFiling } from "../filings/sections.ts";
 import type { TenK } from "../sec/submissions.ts";
 import type { IngestStore, SectionWithChunks } from "./store.ts";
@@ -24,7 +25,7 @@ const ALREADY_PARSED = new Set(["parsed", "embedded"]);
 export async function ingestParse(
   store: IngestStore,
   companyId: number,
-  tenKs: readonly Pick<TenK, "accessionNumber" | "fiscalYear" | "primaryDocument">[],
+  tenKs: readonly Pick<TenK, "accessionNumber" | "fiscalYear" | "form" | "primaryDocument">[],
   options: { reparse?: boolean } = {},
 ): Promise<ParseStepResult> {
   const filings = new Map((await store.getFilings(companyId)).map((f) => [f.accession_no, f]));
@@ -41,9 +42,9 @@ export async function ingestParse(
       continue;
     }
 
-    const parsed = parseFiling(await store.downloadDocument(filing.storage_path));
+    const parsed = parseFiling(await store.downloadDocument(filing.storage_path), tenK.form);
     if (parsed.missing.length > 0) {
-      result.warnings.push(`FY${tenK.fiscalYear}: Item ${parsed.missing.join(", Item ")} not found`);
+      result.warnings.push(`FY${tenK.fiscalYear}: Item ${parsed.missing.map((i) => itemNumber(i, tenK.form)).join(", Item ")} not found`);
     }
     for (const w of parsed.warnings) result.warnings.push(`FY${tenK.fiscalYear}: ${w}`);
 

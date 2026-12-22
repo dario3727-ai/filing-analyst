@@ -697,3 +697,21 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 - **Checked live:** TSMC, Toyota, Alibaba, Royal Bank, Canadian National and Shopify each loaded in 4 to 8 seconds with the newest year present. US companies' numbers are the same as before.
 - **Known gaps:** Canadian National has no FY2021 (its 2021 annual figures aren't in the SEC's data and only the newest year is filled in). Toyota has no single cost of sales figure under IFRS, so its gross margin is not applicable.
 - **Alternatives:** only a note about the missing year (simpler, but TSMC, Toyota and Royal Bank would show year-old numbers); an XML library (a dependency for three kinds of element).
+
+## 2026-12-21: 20-F section parser (phase 3, step 3)
+- **Decision:** a separate small module (`lib/filings/sections-20f.ts`) chosen by the filing's form, so the 10-K rules stay as they were. Designed from 13 real 20-Fs.
+- **Stored under the matching 10-K item:** Item 4 as 1 (Business), 3.D as 1A (Risk Factors), 5 as 7 (MD&A), 11 as 7A (Market Risk), 18 as 8 (Financial Statements). Search, Ask and What changed then work on both forms with no migration; `itemNumber(item, form)` gives the number a reader finds in the document.
+- **What differs from a 10-K:**
+  - The first heading after the contents list counts, not the last: AstraZeneca and Novo Nordisk print the item's name atop every page. Those repeats, "continued" and "- 16 -" are dropped from the text.
+  - Item 18 often only says "see page F-1", so statements printed after Item 19 are added to it.
+- **Fixed-layout files** (TSMC, ASML, Diageo): no page breaks, and every printed line is its own box at a set height. Each page box is now a page, and lines 1.2 line heights apart are joined into one paragraph. TSMC went from no pages and 20 cut-off risk titles to 177 pages and 25 whole ones.
+- **Files with no usable pages:** stored as page 1, and page 1 is never shown, so a citation leaves the page out. In a file with real pages, page 1 is the cover, which no section starts on.
+- **Page numbers count from the cover,** as for 10-Ks, so they can differ from the number printed on the page (TSMC's Item 4 is p. 20 in the file, 14 in its contents list).
+- **Results on the 13:**
+  - All five sections in 9: TSMC, Toyota, Alibaba, SAP, Sony, Infosys, Spotify, AstraZeneca, Novo Nordisk.
+  - None in 4: Shell, ASML, Diageo and BHP only have a table saying which pages answer which item. They are reported as missing, not guessed. HSBC was checked earlier and has no item headings either.
+- **Thin on purpose:** AstraZeneca's and Novo Nordisk's MD&A, and Novo Nordisk's risk factors and statements, mostly refer to an annual report attached as an exhibit. Filer reads only the 20-F itself. An item under 300 words logs a warning.
+- **Risks that split** (for What changed): Alibaba 89, Infosys 61, Spotify 57, TSMC 25, Sony 20, Toyota 16, SAP 13; Novo Nordisk 1 and AstraZeneca 0, because their risk titles aren't bold or italic.
+- **10-Ks unchanged:** all 33 stored 10-Ks give identical sections and passages before and after.
+- **Not on the website yet:** 20-F text can't be downloaded there until step 4, which also has to pass the form to What changed (`risks/supabase-deps.ts`) and use the 20-F labels.
+- **Alternatives:** one set of rules for both forms (each fix for one could break the other); new item codes such as "3D" in the database (a migration, and every search filter would need both); reading the attached annual report exhibits (no fixed structure, and very large).

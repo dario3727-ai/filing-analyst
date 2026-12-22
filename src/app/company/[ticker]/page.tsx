@@ -348,7 +348,7 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
                           .sort((a, b) => a.page_start - b.page_start)
                           .map((s) => (
                             <li key={s.item}>
-                              Item {s.item}: {s.title} (p. {s.page_start}–{s.page_end} · {s.word_count.toLocaleString("en-US")})
+                              Item {s.item}: {s.title} ({s.page_end > 1 && `p. ${s.page_start}–${s.page_end} · `}{s.word_count.toLocaleString("en-US")})
                             </li>
                           ))}
                       </ul>

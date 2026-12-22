@@ -113,6 +113,7 @@ export function createFakeStore(): IngestStore & {
           (f): StoredFiling => ({
             id: idFor(f.accession_no),
             accession_no: f.accession_no,
+            form: f.form,
             fiscal_year: f.fiscal_year,
             primary_document: f.primary_document,
             storage_path: f.storage_path ?? null,

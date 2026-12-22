@@ -16,6 +16,7 @@
  *   reopening is instant and nothing moves.
  * - It lives in the root layout, so moving between pages keeps it as it is.
  */
+import { pagesLabel } from "@/lib/filings/pages";
 import { usePathname } from "next/navigation";
 import {
   createContext,
@@ -396,7 +397,8 @@ export function FilingPanelProvider({ children }: { children: ReactNode }) {
               <p className="font-semibold">{title}</p>
               {citation && section && !xbrl && (
                 <p>
-                  Item {section.section.item}: {section.section.title} (pp. {section.section.pageStart}–{section.section.pageEnd})
+                  Item {section.section.item}: {section.section.title}
+                  {section.section.pageEnd > 1 && ` (${pagesLabel(section.section.pageStart, section.section.pageEnd)})`}
                 </p>
               )}
               {picker && (
