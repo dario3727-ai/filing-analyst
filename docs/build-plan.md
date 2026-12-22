@@ -111,6 +111,15 @@ Bare-bones look kept on purpose (decisions 2026-11-24): the milestone 2.5 pages 
 - [x] Step 6 (2026-12-20): edge cases: stopped downloads resume (done = embedded) with "Download more 10-Ks" in the Text tab, large files resume past the Voyage cap, running page headers and run-in risk titles (MSFT), Item 7 kept elsewhere in the file (DE, IMO), an accurate one-10-K message; `npm run ingest` fixed (erasableSyntaxOnly)
 - **Done when:** a visitor can open any 10-K filer's Text tab, pick years, see the estimate, and within a couple of minutes ask questions and read what changed.
 
+## Phase 3 after milestones: foreign companies, before the deploy (planned 2026-12-21)
+Scope: numbers for 20-F and 40-F filers, text for 20-F filers. 40-F text comes after the deploy.
+- [ ] Step 1: IFRS numbers in code: an IFRS tag list beside the US GAAP one for the same metrics; annual facts accepted from 20-F and 40-F, and from a 6-K only when it covers a full fiscal year of a listed annual report (CN); no growth rate across a switch of accounting standard (Toyota). Tested on saved SEC data; US companies' numbers must not change
+- [ ] Step 2: foreign companies load on the website: 20-F and 40-F listed with their real form, the "foreign company" refusal removed, a clear note when the SEC's data lacks the newest year (TSMC, Toyota, Royal Bank), wording that says "annual report" where "10-K" would be wrong, companies that changed form (Shopify: 40-F, then 10-K)
+- [ ] Step 3: 20-F section parser: Items 4, 3.D, 5, 11 and 18 read as Business, Risk Factors, MD&A, Market Risk and Financial Statements; checked on ten real 20-Fs; when a file has no page breaks (TSMC, ASML, HSBC), citations leave out the page instead of saying "p. 1"
+- [ ] Step 4: Text tab for 20-F filers: picker, download, Ask and What changed with 20-F labels; a file size limit; a plain message when a report can't be split (Shell, ASML, HSBC) or is a 40-F; numbers keep working either way
+- [ ] Step 5: edge cases and live checks: an IFRS company, a US GAAP 20-F filer (Alibaba), a bank, a 40-F filer, and the US companies again
+- **Done when:** a visitor can open a 20-F or 40-F filer and see its numbers with any missing year explained, and for a 20-F with standard headings ask questions and read what changed.
+
 ## Test set (confirmed 2026-11-24)
 
 Six retailers that differ in size and format, plus one non-retail crash test. Details and reasons in `docs/decisions.md`.

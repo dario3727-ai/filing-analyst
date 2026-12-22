@@ -652,3 +652,18 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 - **Alternatives:**
   - Following "incorporated by reference" to a separate Exhibit 13 file: none of the companies seen so far needed it (the text was in the same file), and it would mean a second download per year.
   - Detecting page headers by position on the page: the blocks don't keep layout, and repetition was enough.
+
+## 2026-12-21: Foreign companies before the deploy (phase 3 plan)
+- **Decision (user):** support 20-F and 40-F numbers and 20-F text before deploying; 40-F text after.
+- **Why:** many well-known companies (TSMC, Toyota, SAP, Shell) are turned away today. Numbers need a tag list, not a new pipeline. 40-F text needs its own way of finding exhibits: Royal Bank's, BCE's and Suncor's 40-F is a cover of 1,200 to 2,600 words.
+- **What a read-only check of 16 filers showed:**
+  - Figures: with a rough tag list, most companies had 7 to 12 of the 12 main figures for their newest year.
+  - SEC company facts lag: no figures for the newest year of TSMC (filed April 2026), Toyota (June) or Royal Bank (December). Shown as missing, never guessed.
+  - CN's US GAAP facts are all under form 6-K, none under 40-F.
+  - 20-F headings: 7 of 10 files have the standard Item 3, 4, 5, 11 and 18 headings in the body (TSMC, Alibaba, Novo Nordisk, SAP, Toyota, AstraZeneca, Spotify). Shell has them only in a cross-reference table; ASML and HSBC have none.
+  - TSMC, ASML and HSBC have no page breaks in the HTML, so every block counts as page 1. HSBC's file is 57 MB.
+- **Planned, to confirm in step 3:** store 20-F sections under the matching 10-K item (3.D as 1A, and so on) and choose the label shown from the filing's form. Search, What changed and the database check on `sections.item` then work unchanged, with no migration.
+- **Alternatives:**
+  - Numbers only, then deploy: sooner live, but the Text tab would be empty for every foreign company.
+  - 40-F text too: each company arranges its exhibits differently, so it would hold up the deploy.
+  - Storing the 20-F's own item numbers: more literal, but needs a migration, and Item 4 or 5 would mean different things depending on the form.
