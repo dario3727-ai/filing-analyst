@@ -98,6 +98,14 @@ describe("runNumbersIngest", () => {
     expect(store.runs.get(1)).toMatchObject({ status: "failed", step: "submissions" });
   });
 
+  it("takes the year end from the newest report when the SEC leaves it empty (Alibaba)", async () => {
+    const url = "https://data.sec.gov/submissions/CIK0000104169.json";
+    const submissions = { ...(JSON.parse(ROUTES[url]!) as Record<string, unknown>), fiscalYearEnd: null };
+    const store = createFakeStore();
+    await runNumbersIngest("WMT", 2025, { sec: fakeSec({ ...ROUTES, [url]: JSON.stringify(submissions) }).sec, store, now: () => "T", source: "web" });
+    expect([...store.companies.values()][0]).toMatchObject({ fiscal_year_end: "01-31" });
+  });
+
   it("stops before storing anything for a fund with no 10-K, and logs why", async () => {
     const column = (values: unknown[]) => values;
     const routes = {

@@ -26,6 +26,12 @@ export interface SubmissionsStepResult {
   warnings: string[];
 }
 
+/** "2026-03-31" → "03-31", from the newest report, for a company whose year end the SEC leaves empty (Alibaba, NetEase). */
+function newestYearEnd(tenKs: readonly Pick<TenK, "periodEnd">[]): string | null {
+  const newest = tenKs.map((t) => t.periodEnd).sort().at(-1);
+  return newest ? newest.slice(5) : null;
+}
+
 export async function ingestSubmissions(
   sec: SecClient,
   store: IngestStore,
@@ -66,7 +72,7 @@ export async function ingestSubmissions(
     name: submissions.name,
     sic_code: submissions.sic,
     sector_profile: sectorProfile,
-    fiscal_year_end: submissions.fiscalYearEnd === null ? null : formatFiscalYearEnd(submissions.fiscalYearEnd),
+    fiscal_year_end: submissions.fiscalYearEnd === null ? newestYearEnd(tenKs) : formatFiscalYearEnd(submissions.fiscalYearEnd),
   });
 
   await store.upsertFilings(

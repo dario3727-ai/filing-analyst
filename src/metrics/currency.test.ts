@@ -23,10 +23,13 @@ describe("reportingCurrency", () => {
     expect(reportingCurrency([fact("EUR", 2023), fact("EUR", 2023), fact("EUR", 2024), fact("USD", 2025)])).toBe("USD");
   });
 
-  it("is USD without any amounts, and on a tie", () => {
+  it("takes the home currency when a dollar conversion covers every amount (PDD, or TSMC's newest year alone)", () => {
+    expect(reportingCurrency([fact("CNY", 2025), fact("USD", 2025), fact("CNY", 2024), fact("USD", 2024)])).toBe("CNY");
+  });
+
+  it("is USD without any amounts", () => {
     expect(reportingCurrency([])).toBe("USD");
     expect(reportingCurrency([fact("shares", 2025)])).toBe("USD");
-    expect(reportingCurrency([fact("CAD", 2025), fact("USD", 2025)])).toBe("USD");
   });
 });
 

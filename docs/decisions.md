@@ -731,3 +731,12 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
   - Shell, HSBC and Royal Bank of Canada (40-F) show their messages.
   - One of six questions, worded loosely, got an answer from Haiku with no citations, which Ask marks "not answered" by design.
 - **Alternatives:** a new column for the reason (a migration, when the stored path already tells the two apart); hiding unreadable years without a word (looks like a bug); trying every picked year even after one fails (up to five large downloads for nothing).
+
+## 2026-12-21: foreign company checks before the deploy (phase 3, step 5)
+- **What was checked:** 22 foreign companies' numbers, among them IFRS and US GAAP filers, banks (HSBC, Royal Bank, TD, MUFG), insurers (Manulife, Sun Life, Aegon), 40-F filers and one with no revenue yet (NervGen). For 9 companies, every key figure of the newest year was matched to the row it is printed on in the 20-F. Novo Nordisk's couldn't be: its statements are in an exhibit. 40-F figures were checked by eye and by assets = liabilities + equity, not against the printed report.
+- **Wrong and fixed:**
+  - **Manulife's revenue** showed C$8.1B, only its fee income (net margin 69%). Under IFRS, a revenue figure smaller than the company's insurance revenue is now left out, so revenue, its growth and net margin are blank. Sun Life's total still counts.
+  - **Currency in Ask the filings:** PDD, and TSMC with one year chosen, have as many US dollar conversions as home currency amounts in those years, and a tie went to dollars. Each year is converted at its own rate, so growth would have been wrong too. A tie now goes to the other currency. Company pages read more years and were right already.
+  - **Alibaba's year end** showed "unknown", because the SEC leaves it empty (NetEase too); it now comes from the newest report's period.
+- **Blank on purpose:** free cash flow for Alibaba, PDD, Toyota, Infosys and Shell, and long-term debt for Alibaba, PDD, TSMC and Infosys. The standard tags are missing or cover only part of the total.
+- **Alternatives:** adding up an insurer's revenue parts (each insurer splits them differently); reading companies' own tags (one rule per company); converting everything to dollars (needs exchange rates, and hides the company's real growth).

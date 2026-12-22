@@ -17,7 +17,9 @@ const CURRENCY = /^[A-Z]{3}$/;
  * switched currency is read in the one it uses now. Some foreign companies
  * (TSMC, Alibaba) add a US dollar "convenience" column for the newest year
  * only; when two currencies are close in that year, the one with more amounts
- * over all years is the company's own.
+ * over all years is the company's own. Others (PDD) add the dollar column for
+ * every year, so the counts can tie: then the other currency is the company's
+ * own, because a dollar column that only matches it is a conversion.
  */
 export function reportingCurrency(facts: readonly Fact[]): string {
   const money = facts.filter((f) => CURRENCY.test(f.unit));
@@ -28,8 +30,8 @@ export function reportingCurrency(facts: readonly Fact[]): string {
   const most = Math.max(...counts.values());
   const close = new Map([...counts].filter(([, n]) => n * 2 >= most).map(([unit]) => [unit, 0]));
   for (const f of money) if (close.has(f.unit)) close.set(f.unit, close.get(f.unit)! + 1);
-  // Most amounts wins; a tie goes to USD, then alphabetical, so the answer never depends on row order.
-  return [...close].sort(([a, n], [b, m]) => m - n || Number(b === "USD") - Number(a === "USD") || a.localeCompare(b))[0]![0];
+  // Most amounts wins; a tie goes to the currency that isn't USD, then alphabetical, so the answer never depends on row order.
+  return [...close].sort(([a, n], [b, m]) => m - n || Number(a === "USD") - Number(b === "USD") || a.localeCompare(b))[0]![0];
 }
 
 /** A profile unit in the reporting currency: "USD/shares" → "CAD/shares". */

@@ -1,3 +1,4 @@
+import { financialProfile } from "@/metrics/profiles/financial";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -134,5 +135,21 @@ describe("the same tag in both years (IFRS)", () => {
     expect(evaluateRedFlags(facts, genericProfile, computeRatios(facts, genericProfile))).toEqual([]);
     const real = facts.map((f) => (f.fiscalYear === 2019 && f.periodStart === null ? { ...f, concept: "ifrs-full:TradeAndOtherCurrentReceivables" } : f));
     expect(evaluateRedFlags(real, genericProfile, computeRatios(real, genericProfile)).map((f) => f.rule)).toEqual(["receivables_outpace_sales"]);
+  });
+});
+
+describe("an insurer that tags only its fee income as revenue (Manulife 2024)", () => {
+  const cad = (name: string, value: number): Fact => ({
+    concept: `ifrs-full:${name}`, unit: "CAD", periodStart: "2024-01-01", periodEnd: "2024-12-31", fiscalYear: 2024, value,
+  });
+  const margin = (facts: Fact[]) => computeRatios(facts, financialProfile).find((r) => r.metric === "net_margin" && r.fiscalYear === 2024);
+  const income = cad("ProfitLossAttributableToOwnersOfParent", 5_385);
+
+  it("has no revenue rather than a wrong one", () => {
+    const fees = [income, cad("Revenue", 7_588), cad("RevenueFromContractsWithCustomers", 7_588), cad("InsuranceRevenue", 26_592)];
+    expect(margin(fees)).toMatchObject({ value: null });
+  });
+  it("still reads a total that includes the insurance revenue (Sun Life)", () => {
+    expect(margin([income, cad("Revenue", 38_796), cad("InsuranceRevenue", 22_000)])).toMatchObject({ status: "ok" });
   });
 });

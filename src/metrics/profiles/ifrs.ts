@@ -17,9 +17,10 @@ import type { InputDef, TagOption } from "../types.ts";
 const ifrs = (name: string, more: Omit<TagOption, "tag"> = {}): TagOption => ({ tag: `ifrs-full:${name}`, ...more });
 
 const IFRS_TAGS: Readonly<Record<string, readonly TagOption[]>> = {
+  // Manulife tags only its fee income as revenue (C$8B, against C$27B of insurance revenue).
   revenue: [
-    ifrs("Revenue"),
-    ifrs("RevenueFromContractsWithCustomers"), // BCE, Suncor, TotalEnergies; only a part where Revenue exists (Spotify)
+    ifrs("Revenue", { mustCover: "ifrs-full:InsuranceRevenue" }),
+    ifrs("RevenueFromContractsWithCustomers", { mustCover: "ifrs-full:InsuranceRevenue" }), // BCE, Suncor, TotalEnergies; only a part where Revenue exists (Spotify)
     ifrs("RevenueFromSaleOfGoods", { note: "Revenue is sales of goods only; other revenue isn't included" }), // Novartis, Sanofi
     ifrs("RevenueAndOperatingIncome", { note: "Revenue is the company's total operating income" }), // HSBC
   ],
