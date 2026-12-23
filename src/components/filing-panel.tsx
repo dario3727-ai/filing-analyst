@@ -13,6 +13,7 @@
  *   left; if that was another company's, this one's latest downloaded 10-K.
  * - A year picker in the header switches between the company's downloaded
  *   10-Ks.
+ * - Zoom buttons in the header change the report's text size; it still wraps.
  * - Which 10-K, its highlighted passage and the scroll spot of recently read
  *   10-Ks are saved in this browser (panel-memory.ts), so they survive
  *   reloads. Closing only slides the panel away: the 10-K stays loaded, so
@@ -49,6 +50,7 @@ import {
   parseStoredWidth,
   widthFromPointer,
 } from "@/lib/web/panel-width";
+import { DEFAULT_ZOOM, PANEL_ZOOM_STORAGE_KEY, parseStoredZoom, stepZoom } from "@/lib/web/panel-zoom";
 import type { SectionView } from "@/lib/web/section";
 import { FilingViewer } from "./filing-viewer";
 
@@ -171,6 +173,22 @@ export function FilingPanelProvider({ children }: { children: ReactNode }) {
       return DEFAULT_PANEL_WIDTH;
     }
   });
+  const [zoom, setZoom] = useState(() => {
+    if (typeof window === "undefined") return DEFAULT_ZOOM;
+    try {
+      return parseStoredZoom(window.localStorage.getItem(PANEL_ZOOM_STORAGE_KEY));
+    } catch {
+      return DEFAULT_ZOOM;
+    }
+  });
+  function changeZoom(next: number) {
+    setZoom(next);
+    try {
+      window.localStorage.setItem(PANEL_ZOOM_STORAGE_KEY, String(next));
+    } catch {
+      // Not remembered; nothing else depends on it.
+    }
+  }
   // State drives the styling; the ref answers "is a drag on?" at once, before React re-renders.
   const [resizing, setResizing] = useState(false);
   const draggingRef = useRef(false);
@@ -462,9 +480,44 @@ export function FilingPanelProvider({ children }: { children: ReactNode }) {
                 </label>
               )}
             </div>
-            <button type="button" onClick={() => setOpen(false)} aria-label="Close the report panel" className="px-2 text-lg leading-none">
-              ×
-            </button>
+            <div className="flex shrink-0 items-center gap-2">
+              {doc && !covered && (
+                <div role="group" aria-label="Text size" className="flex items-center rounded border border-gray-300 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => changeZoom(stepZoom(zoom, -1))}
+                    disabled={stepZoom(zoom, -1) === zoom}
+                    aria-label="Smaller text"
+                    title="Smaller text"
+                    className="h-7 w-7 text-base leading-none hover:bg-gray-100 disabled:text-gray-300"
+                  >
+                    −
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => changeZoom(DEFAULT_ZOOM)}
+                    aria-label={`Text size ${zoom}%, reset to 100%`}
+                    title="Reset to 100%"
+                    className="h-7 w-11 tabular-nums hover:bg-gray-100"
+                  >
+                    {zoom}%
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => changeZoom(stepZoom(zoom, 1))}
+                    disabled={stepZoom(zoom, 1) === zoom}
+                    aria-label="Larger text"
+                    title="Larger text"
+                    className="h-7 w-7 text-base leading-none hover:bg-gray-100 disabled:text-gray-300"
+                  >
+                    +
+                  </button>
+                </div>
+              )}
+              <button type="button" onClick={() => setOpen(false)} aria-label="Close the report panel" className="px-2 text-lg leading-none">
+                ×
+              </button>
+            </div>
           </div>
           {/* The body: the 10-K fills it; an XBRL figure, a loading note or a message sits on top. */}
           <div className="relative flex min-h-0 flex-1 flex-col">
@@ -477,6 +530,7 @@ export function FilingPanelProvider({ children }: { children: ReactNode }) {
                 initialScroll={doc.initialScroll}
                 title={frameTitle}
                 visible={!covered}
+                zoom={zoom}
                 onScroll={onScroll}
               />
             )}

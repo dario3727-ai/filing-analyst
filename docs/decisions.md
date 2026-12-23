@@ -747,3 +747,9 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 - **20-Fs wrap to the panel's width** (`src/lib/web/reflow.ts`). Two layouts didn't: text in a block as wide as the paper (TSMC 2024, Sony, Toyota, BHP), now narrowed by a style rule; and every printed line pinned to a spot on the page (TSMC 2025, ASML, Diageo), where the lines are unpinned and joined back into paragraphs by their spacing (`paragraphStarts`, tested). The text itself isn't changed, so highlighting works as before. Images shrink to fit in every report.
 - **Checked:** at a 464 px wide panel, no running text cut off in 9 stored reports and 10 sample 20-Fs, except one line in BHP and two long links in Infosys. Wide tables still scroll sideways, as in 10-Ks. Centered headings in pinned reports become left-aligned.
 - **Alternatives:** shrinking the page to fit (text at about half size); rewriting the stored report (it should stay as filed).
+
+## 2026-12-23: Zoom buttons in the report panel (user's request)
+- **Decision:** − and + in the panel's header change the report's text size in steps from 70% to 200%; clicking the percentage goes back to 100%. The size is remembered in this browser and applies to every report.
+- **How:** CSS `zoom` on the report inside the frame, which lays it out again, so text still wraps to the panel. The passage at the top of the panel stays there. The steps are in `panel-zoom.ts` (tested).
+- **Checked:** Walmart's 10-K and TSMC's 20-F: no text cut off up to 150% in a 464 px wide panel. At 200%, 5 of Walmart's 1,000 text pieces are, and wide tables scroll sideways sooner. A risk's highlight still lands at 150%.
+- **Alternatives:** scaling the frame with `transform` (text wouldn't wrap); changing only font sizes (reports set them on every piece of text); the browser's own zoom (enlarges the whole page).

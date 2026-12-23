@@ -35,6 +35,8 @@ interface Props {
   title: string;
   /** False while covered; the filing stays loaded underneath. */
   visible: boolean;
+  /** Text size in percent. */
+  zoom: number;
   onScroll?: (filingId: number, y: number) => void;
 }
 
@@ -133,7 +135,7 @@ const MESSAGE: Record<Status, string | null> = {
   error: "Couldn't load the filing.",
 };
 
-export function FilingViewer({ filingId, passageText, initialScroll, title, visible, onScroll }: Props) {
+export function FilingViewer({ filingId, passageText, initialScroll, title, visible, zoom, onScroll }: Props) {
   const frame = useRef<HTMLIFrameElement | null>(null);
   // Read once: this component is keyed by filing, so it's the spot for this 10-K's first load.
   const pendingScroll = useRef(initialScroll);
@@ -151,6 +153,24 @@ export function FilingViewer({ filingId, passageText, initialScroll, title, visi
 
   // Stop any scroll animation when this 10-K goes away.
   useEffect(() => () => stopAnimation.current?.(), []);
+
+  // Text size. CSS zoom lays the filing out again, so its text still wraps to the panel. What was at the top
+  // of the panel stays there. Declared before the highlight, which has to measure the zoomed layout.
+  useEffect(() => {
+    const doc = frame.current?.contentDocument;
+    const win = doc?.defaultView;
+    if (!loaded || !doc?.body || !win) return;
+    stopAnimation.current?.();
+    const reading = placedRef.current ? doc.elementFromPoint(doc.documentElement.clientWidth / 2, 20) : null;
+    const before = reading?.getBoundingClientRect();
+    doc.body.style.setProperty("zoom", String(zoom / 100));
+    if (reading && before) {
+      // Keep the same line of a tall element at the top, not just its first one.
+      const after = reading.getBoundingClientRect();
+      const part = before.height > 0 ? Math.min(1, Math.max(0, (20 - before.top) / before.height)) : 0;
+      win.scrollBy({ top: after.top + part * after.height - 20 });
+    }
+  }, [loaded, zoom]);
 
   // Once the filing is in, and whenever the cited passage changes, (re)place the highlight and scroll.
   useEffect(() => {
