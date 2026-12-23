@@ -57,7 +57,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tic
         const row = data?.[0] as { id: number | string; name: string; ticker: string; filings: { fiscal_year: number; form: string; storage_path: string | null; status: string }[] } | undefined;
         if (!row) return null;
         // A stored report that couldn't be split into sections has nothing to compare.
-        const usable = row.filings.filter((f) => f.storage_path && f.status !== "failed");
+        const usable = row.filings.filter((f) => f.status === "embedded");
         return {
           id: Number(row.id),
           name: row.name,

@@ -13,6 +13,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { AskPanel } from "@/components/ask-panel";
+import { CompanyIntro } from "@/components/company-intro";
 import { DownloadTenKs } from "@/components/download-10ks";
 import { OpenFilingButton } from "@/components/filing-panel";
 import { LoadCompany, RefreshNumbers } from "@/components/load-company";
@@ -136,16 +137,17 @@ function NoteList({ notes }: { notes: Footnotes }) {
 function CompanySection({ report }: { report: ReportData }) {
   const { company, filings, selectable, factYears } = report;
   const notSearchable = filings.filter((f) => f.status === "failed").map((f) => f.fiscal_year);
-  const notDownloaded = filings.filter((f) => f.storage_path === null && f.status !== "failed").map((f) => f.fiscal_year);
+  const notDownloaded = filings.filter((f) => f.status !== "embedded" && f.status !== "failed").map((f) => f.fiscal_year);
   const forms = [...new Set(filings.map((f) => f.form))].join(", ") || "none listed";
   return (
     <Section title={`${company.name} (${company.ticker})`} source="Milestone 1 · SEC submissions API → companies, filings">
+      <CompanyIntro ticker={company.ticker} filings={filings} intros={report.intros} />
       <ul className="text-sm">
         <li>CIK {company.cik} · SIC {company.sic_code ?? "unknown"} · sector profile: {company.sector_profile}</li>
         <li>Fiscal year ends: {company.fiscal_year_end ? formatMonthDay(company.fiscal_year_end) : "unknown"}</li>
         <li>
-          Annual reports ({forms}) downloaded: {describeYears(selectable) || "none"}
-          {notDownloaded.length > 0 && <> · listed but not downloaded: {describeYears(notDownloaded)}</>}
+          Annual reports ({forms}) with searchable text: {describeYears(selectable) || "none"}
+          {notDownloaded.length > 0 && <> · text not downloaded: {describeYears(notDownloaded)}</>}
           {notSearchable.length > 0 && <> · text not searchable: {describeYears(notSearchable)}</>}
         </li>
         <li>

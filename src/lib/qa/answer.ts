@@ -141,7 +141,7 @@ export function buildRequest(question: string, passages: readonly Passage[], ctx
 }
 
 /** Reads Claude's reply: text segments with citations mapped back to passage ids. */
-export function parseAnswer(message: Message, passages: readonly Passage[]): Answer {
+export function parseAnswer(message: Message, passages: readonly Pick<Passage, "id">[]): Answer {
   const segments: AnswerSegment[] = [];
   for (const block of message.content) {
     if (block.type !== "text") continue; // thinking and fallback blocks carry no answer text

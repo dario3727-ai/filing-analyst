@@ -11,6 +11,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Fact } from "../../metrics/resolve.ts";
 import { isStale } from "../ingest/web-load.ts";
+import type { IntroRow } from "../intro/state.ts";
 import type { RatioRow, RedFlagRow } from "./report.ts";
 import type { RiskChangeRecord } from "./risk-view.ts";
 import type { CompanyOption } from "./search.ts";
@@ -121,6 +122,8 @@ export interface ReportData {
   riskChanges: RiskChangeRecord[];
   /** What website comparisons of those years actually cost (comparison_costs view). */
   comparisonCosts: ComparisonCost[];
+  /** The company intro, one row per annual report it was written from. */
+  intros: IntroRow[];
   /** When the numbers were last computed (newest ratio); null without any. */
   numbersUpdatedAt: string | null;
   /** Numbers a week old or more, which the page asks the server to refresh. */
@@ -195,8 +198,8 @@ export async function loadReport(ticker: string, textYearsParam: unknown, secCik
     "filings",
   ) as unknown as Omit<FilingWithSections, "passages">[];
 
-  // "failed": stored, but its text couldn't be split into sections (ingest/unreadable.ts).
-  const selectable = selectableYears(filingRows.filter((f) => f.storage_path !== null && f.status !== "failed").map((f) => f.fiscal_year));
+  // Searchable only once embedded: a report can be stored just for the intro (intro/run.ts), or be unreadable ("failed").
+  const selectable = selectableYears(filingRows.filter((f) => f.status === "embedded").map((f) => f.fiscal_year));
   const text = textYears(selectable, textYearsParam);
   const textRange: YearRange | null = text.length > 0 ? { from: text[0]!, to: text.at(-1)! } : null;
 
@@ -214,7 +217,7 @@ export async function loadReport(ticker: string, textYearsParam: unknown, secCik
   const numbers = numberYears(factYears);
   const range: YearRange | null = numbers.length > 0 ? { from: numbers[0]!, to: numbers.at(-1)! } : null;
 
-  const [facts, ratios, redFlags, passages, riskChanges, newestRatio, comparisonCosts] = await Promise.all([
+  const [facts, ratios, redFlags, passages, riskChanges, newestRatio, comparisonCosts, intros] = await Promise.all([
     range ? factsInRange(client, company.id, range) : Promise.resolve([]),
     range
       ? client
@@ -266,6 +269,11 @@ export async function loadReport(ticker: string, textYearsParam: unknown, secCik
             (check(r, "comparison costs") as unknown as ComparisonCost[]).map((c) => ({ ...c, cost_usd: c.cost_usd === null ? null : Number(c.cost_usd) })),
           )
       : Promise.resolve([] as ComparisonCost[]),
+    client
+      .from("company_intros")
+      .select("filing_id, status, sentences")
+      .eq("company_id", company.id)
+      .then((r) => check(r, "introductions") as unknown as IntroRow[]),
   ]);
 
   const updatedAt = newestRatio[0]?.computed_at ?? null;
@@ -282,6 +290,7 @@ export async function loadReport(ticker: string, textYearsParam: unknown, secCik
     totalFacts: total.count ?? 0,
     riskChanges,
     comparisonCosts,
+    intros,
     numbersUpdatedAt: updatedAt,
     numbersStale: updatedAt !== null && isStale(updatedAt, Date.now()),
   };

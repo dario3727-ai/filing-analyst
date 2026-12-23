@@ -753,3 +753,20 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 - **How:** CSS `zoom` on the report inside the frame, which lays it out again, so text still wraps to the panel. The passage at the top of the panel stays there. The steps are in `panel-zoom.ts` (tested).
 - **Checked:** Walmart's 10-K and TSMC's 20-F: no text cut off up to 150% in a 464 px wide panel. At 200%, 5 of Walmart's 1,000 text pieces are, and wide tables scroll sideways sooner. A risk's highlight still lands at 150%.
 - **Alternatives:** scaling the frame with `transform` (text wouldn't wrap); changing only font sizes (reports set them on every piece of text); the browser's own zoom (enlarges the whole page).
+
+## 2026-12-23: Company introductions (user's request)
+- **Decision:** a paragraph at the top of each company's page says what the company does, how it makes money and what a casual reader would miss, in an analyst's voice. No mission statements, slogans or praise. The user chose Sonnet and the longer of two versions, after reading samples.
+- **Source:** only the Business section of the newest annual report (10-K Item 1, 20-F Item 4), not what Claude remembers, so every sentence has a book button per passage it came from. Written once per report and kept (`company_intros`, new table); a newer report gets a new one, and the old one stays up until it's ready.
+- **When:** the first time someone opens a company's page. The numbers show at once and the intro follows. The browser asks for it, so crawlers don't cost money.
+- **No downloaded report needed:** the newest report is saved and split in memory. Its passages aren't stored or embedded, so the filing stays "downloaded", and a later text download reuses the file. Because of this, a year now counts as searchable only when it's embedded, not when its file is stored.
+- **Three checks before it's shown** (`lib/intro/write.ts`):
+  1. Code: every sentence has a citation.
+  2. Code: no percentages, amounts or large numbers (figures come from XBRL). Years, consumer prices, small counts and names like 1688.com pass.
+  3. Haiku, in a separate call, reads each sentence beside the passages it cites and reports the misleading ones.
+  - A draft that fails goes back with the problems named, up to 3 drafts. After the last, bad sentences are dropped; if the first sentence is bad or fewer than 3 are left, no intro is shown. No new draft starts after 30 seconds, to stay inside a host's 60-second limit.
+- **Why the third check:** Western Alliance's first intro cited everything and still called home loans the second largest category, when its source put commercial real estate ahead. Haiku caught that, a misleading Deere sentence and a planted mistake for $0.005 across 8 texts. Sonnet cost 12 times as much and mostly quibbled.
+- **Cost:** usually 5 to 8 cents, more than the 3 to 6 estimated from the samples, because most first drafts need a rewrite. Alibaba's cost 12 with only the first 15,000 or so tokens of its section read. A rewrite reads the report from the prompt cache.
+- **Limits:** off unless `INTROS_ENABLED=true`; 70 a day site-wide (about $5), 10 per visitor per hour, one at a time per company, paused at 90% of the storage space. Each new company also stores one report, about 4.5 MB on average.
+- **No intro, with a line saying why:** 40-F filers, reports without readable sections (Shell), and drafts that fail the checks.
+- **Known limits:** Haiku can miss things, so an imprecise phrase can still get through; the book buttons are there to check. The bigger the company's section, the more the intro leans on its first part.
+- **Alternatives:** asking Claude without a report (no sources, and out of date for smaller companies); all sections of the report (several times the cost); writing all intros in advance with the Batch API (half the price, but most would never be read).

@@ -132,6 +132,19 @@ Unique on (section_id, chunk_index). Indexes: (company_id, fiscal_year), (filing
 | old_text, new_text | text | for reworded risks |
 | chunk_id | bigint → chunks | source passage |
 
+### company_intros *(built)*
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | bigint identity, PK | |
+| company_id | bigint → companies | |
+| filing_id | bigint → filings, unique | the annual report it was written from |
+| status | text | `written` (shown), `no_business`, `rejected` (checked) |
+| sentences | jsonb | `[{"text", "sources": [cited passage, …]}]` |
+| problems | text[] | what was wrong with each draft that failed |
+| attempts | int | drafts written |
+| model, input_tokens, output_tokens, cost_usd | | cost includes the check |
+| created_at | timestamptz | |
+
 ### ingestion_runs *(built, private)*
 | Column | Type | Notes |
 | --- | --- | --- |
