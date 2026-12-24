@@ -25,6 +25,8 @@ export const CHECK_MODEL = DEV_MODEL;
 export const MAX_ATTEMPTS = 3;
 /** The fewest sentences left after dropping bad ones from the last draft. */
 export const MIN_SENTENCES = 3;
+/** ...and the most words it may have; a little over the target is fine, a paragraph written twice is not. */
+export const MAX_SHOWN_WORDS = 160;
 /** The start of a very long section (Alibaba's): it opens with the overview, and the length is most of the cost. */
 export const MAX_PASSAGE_TOKENS = 15_000;
 export const MIN_WORDS = 55;
@@ -79,9 +81,10 @@ Leave out:
 - facts true of almost any company: holiday seasonality, many suppliers, selling online, being regulated or having competitors;
 - accounting details and plain lists of segments.
 
-Figures: years and consumer prices are fine. Leave out all others: revenue, amounts, percentages and counts of stores, customers or locations. Put proportions in words ("about half", "nearly all"). Before you reply, check that the paragraph has no % sign and no number of a thousand or more except a year.
+Figures: years and consumer prices are fine. Leave out all others: revenue, amounts, percentages and counts of stores, customers or locations. Put proportions in words ("about half", "nearly all"). That means no % sign and no number of a thousand or more except a year.
 Style: plain words, active verbs, calm and specific. Prefer one telling detail to a list; never list more than three things in a row. Translate jargon. End on a fact about the business, not a summary.
-No investment opinion or forecast, no heading, no bullet points, no bold, no mention of the report, the filing or search results. Support every sentence with a citation.`;
+No investment opinion or forecast, no heading, no bullet points, no bold, no mention of the report, the filing or search results. Support every sentence with a citation, the first one too.
+Your reply is published as it is: the finished paragraph once, with no notes, corrections or second version.`;
 
 /** The second reader (decisions 2026-12-23): sees only the sentences and the passages they cite. */
 export const CHECK_PROMPT = `You check a short company introduction against its sources before it is published. Each sentence comes with the passages it cites.
@@ -153,6 +156,8 @@ export function passagesWithinCap(passages: readonly IntroPassage[], maxTokens =
 }
 
 const words = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
+const countWords = (sentences: readonly IntroSentence[]) => sentences.reduce((n, s) => n + words(s.text), 0);
+const repeats = (sentences: readonly IntroSentence[]) => new Set(sentences.map((s) => s.text)).size < sentences.length;
 const hasContent = (text: string) => /[\p{L}\p{N}]/u.test(text);
 const splitter = new Intl.Segmenter("en", { granularity: "sentence" });
 /** A piece ending in one of these isn't the end of a sentence: "Gap Inc. sells…". */
@@ -228,7 +233,8 @@ export function introProblems(sentences: readonly IntroSentence[]): Problem[] {
     if (figures.length > 0) problems.push({ sentence, text: `This sentence contains ${figures.map((f) => `"${f}"`).join(", ")}; say it in words or leave it out: "${s.text}"` });
     if (s.sources.length === 0) problems.push({ sentence, text: `This sentence has no citation; support it with one or leave it out: "${s.text}"` });
   });
-  const count = sentences.reduce((n, s) => n + words(s.text), 0);
+  if (repeats(sentences)) problems.push({ sentence: null, text: "The paragraph is there more than once; write it once, without notes." });
+  const count = countWords(sentences);
   if (count < MIN_WORDS || count > MAX_WORDS) problems.push({ sentence: null, text: `The paragraph has ${count} words; it should have 80 to 110.` });
   return problems;
 }
@@ -240,7 +246,7 @@ export function buildIntroRequest(
 ): Parameters<CreateMessage>[0] {
   const ask = `Write the introduction for ${company.name} (${company.ticker}).`;
   const again = rejected
-    ? `\n\nAn earlier draft broke the rules:\n<draft>\n${rejected.text}\n</draft>\n\nProblems:\n${rejected.problems.map((p) => `- ${p}`).join("\n")}\n\nWrite the paragraph again with these fixed and the rest kept. Reply with the paragraph only.`
+    ? `\n\nAn earlier draft broke the rules:\n<draft>\n${rejected.text}\n</draft>\n\nProblems:\n${rejected.problems.map((p) => `- ${p}`).join("\n")}\n\nWrite the paragraph again with these fixed and the rest kept. The draft is shown without its citations: cite the search results again for every sentence, including those you keep.`
     : "";
   return {
     model: INTRO_MODEL,
@@ -318,7 +324,7 @@ export async function writeIntro(
       // Drop the bad sentences if a real paragraph is left; the first says what the company does, so it must stand.
       const bad = new Set(problems.map((p) => p.sentence));
       const kept = result.sentences.filter((_, i) => !bad.has(i));
-      if (!bad.has(0) && kept.length >= MIN_SENTENCES) return { ...result, sentences: kept, status: "written" };
+      if (!bad.has(0) && kept.length >= MIN_SENTENCES && countWords(kept) <= MAX_SHOWN_WORDS && !repeats(kept)) return { ...result, sentences: kept, status: "written" };
     }
     if (last) break;
   }

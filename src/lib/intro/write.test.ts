@@ -24,7 +24,7 @@ function reply(parts: [string, number?][], stop = "end_turn"): Reply {
 }
 
 const LONG = "Deere builds machines for farmers and builders and sells them through dealers in most of the places where people grow crops today. ";
-const GOOD: [string, number?][] = [[LONG, 0], [LONG, 1], [LONG, 0]];
+const GOOD: [string, number?][] = [[LONG, 0], [LONG.replace("Deere", "It"), 1], [LONG.replace("Deere", "The company"), 0]];
 
 describe("toSentences", () => {
   it("gives a sentence every passage cited inside it, most used first", () => {
@@ -71,7 +71,7 @@ describe("findFigures", () => {
 describe("introProblems", () => {
   const sentence = (text: string, sources = ["x"]) => ({ text, sources });
   it("passes a cited paragraph of a sensible length", () => {
-    expect(introProblems([sentence(LONG), sentence(LONG), sentence(LONG)])).toEqual([]);
+    expect(introProblems(["Deere", "It", "The company"].map((name) => sentence(LONG.replace("Deere", name))))).toEqual([]);
   });
   it("names a figure, a missing citation and a wrong length", () => {
     const problems = introProblems([sentence("It earns 40% abroad."), sentence("It is large.", [])]);
@@ -93,7 +93,7 @@ describe("passagesWithinCap", () => {
 
 /** The checker's verdict: the sentence numbers (1 = first) it calls misleading. */
 const verdict = (...bad: number[]) =>
-  reply([[JSON.stringify({ sentences: [1, 2, 3, 4].map((number) => ({ number, misleading: bad.includes(number), reason: bad.includes(number) ? "The passage says otherwise." : "Supported." })) })]]);
+  reply([[JSON.stringify({ sentences: [1, 2, 3, 4, 5, 6, 7].map((number) => ({ number, misleading: bad.includes(number), reason: bad.includes(number) ? "The passage says otherwise." : "Supported." })) })]]);
 
 /** Answers drafts and checks from two lists, the last one repeating. */
 function claude(drafts: Reply[], verdicts: Reply[] = [verdict()]) {
@@ -153,6 +153,13 @@ describe("writeIntro", () => {
     const intro = await writeIntro(DEERE, PASSAGES, c.create);
     expect(intro.status).toBe("rejected");
     expect(c.drafts()).toHaveLength(MAX_ATTEMPTS);
+  });
+
+  it("never shows a paragraph written twice around a note (Five Below)", async () => {
+    const c = claude([reply([...GOOD, ["Correction: here it is again. "], ...GOOD])]);
+    const intro = await writeIntro(DEERE, PASSAGES, c.create);
+    expect(intro.status).toBe("rejected");
+    expect(intro.problems.join()).toContain("more than once");
   });
 
   it("treats the draft in hand as the last when time runs out", async () => {

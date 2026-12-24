@@ -29,7 +29,7 @@ async function setup(document: Uint8Array = loadFilingBytes("WMT", 2025)) {
       model: params.model,
       stop_reason: "end_turn",
       usage: { input_tokens: 10_000, output_tokens: 1000 },
-      content: [1, 2, 3].map(() => ({ type: "text", text, citations: [{ type: "search_result_location", search_result_index: 0, source: first.source, cited_text: first.content[0]!.text }] })),
+      content: ["Walmart", "It", "The company"].map((name) => ({ type: "text", text: text.replace("Walmart", name), citations: [{ type: "search_result_location", search_result_index: 0, source: first.source, cited_text: first.content[0]!.text }] })),
     } as unknown as Awaited<ReturnType<CreateMessage>>; // only the fields the code reads
   });
   const deps = {
