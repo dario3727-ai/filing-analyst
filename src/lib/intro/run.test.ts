@@ -20,7 +20,7 @@ async function setup(document: Uint8Array = loadFilingBytes("WMT", 2025)) {
   // Cites the first passage it was sent, three times over.
   const createMessage = vi.fn<CreateMessage>(async (params) => {
     if (params.model === CHECK_MODEL) {
-      const text = '{"misleading":[]}';
+      const text = JSON.stringify({ sentences: [1, 2, 3].map((number) => ({ number, reason: "Supported.", misleading: false })) });
       return { stop_reason: "end_turn", usage: { input_tokens: 0, output_tokens: 0 }, content: [{ type: "text", text }] } as unknown as Awaited<ReturnType<CreateMessage>>;
     }
     const first = (params.messages[0]!.content as { source: string; content: { text: string }[] }[])[0]!;

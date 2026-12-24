@@ -92,7 +92,8 @@ describe("passagesWithinCap", () => {
 });
 
 /** The checker's verdict: the sentence numbers (1 = first) it calls misleading. */
-const verdict = (...bad: number[]) => reply([[JSON.stringify({ misleading: bad.map((sentence) => ({ sentence, reason: "The passage says otherwise." })) })]]);
+const verdict = (...bad: number[]) =>
+  reply([[JSON.stringify({ sentences: [1, 2, 3, 4].map((number) => ({ number, misleading: bad.includes(number), reason: bad.includes(number) ? "The passage says otherwise." : "Supported." })) })]]);
 
 /** Answers drafts and checks from two lists, the last one repeating. */
 function claude(drafts: Reply[], verdicts: Reply[] = [verdict()]) {
@@ -105,7 +106,9 @@ function claude(drafts: Reply[], verdicts: Reply[] = [verdict()]) {
 describe("parseCheck", () => {
   it("throws without a usable verdict, so an unchecked intro is never shown", () => {
     expect(() => parseCheck(reply([["Looks fine to me"]]), [])).toThrow("no verdict");
-    expect(() => parseCheck(reply([['{"misleading":[]}']], "max_tokens"), [])).toThrow("no verdict");
+    expect(() => parseCheck(reply([['{"sentences":[]}']], "max_tokens"), [])).toThrow("no verdict");
+    // A sentence it skipped wasn't checked.
+    expect(() => parseCheck(reply([['{"sentences":[]}']]), [{ text: "It sells.", sources: ["x"] }])).toThrow("no verdict");
   });
 });
 

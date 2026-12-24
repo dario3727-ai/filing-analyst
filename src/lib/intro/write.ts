@@ -71,7 +71,7 @@ Write one paragraph of 4 or 5 sentences, 80 to 110 words:
 
 Accuracy:
 - Any interpretation must follow directly from facts in the text. If the text does not support a point, leave it out.
-- Call something large, small, main, most or growing only if the text says so or gives the numbers that show it. An amount alone does not show a share, and "next largest" needs every category compared.
+- Call something large, small, main, most or growing, or a group of people small or few, only if the text says so or gives the numbers that show it. An amount alone does not show a share, and "next largest" needs every category compared.
 - Keep the text's exceptions: if some stores, dealers or plants are owned and others are not, do not describe them all as one kind.
 
 Leave out:
@@ -86,25 +86,27 @@ No investment opinion or forecast, no heading, no bullet points, no bold, no men
 /** The second reader (decisions 2026-12-23): sees only the sentences and the passages they cite. */
 export const CHECK_PROMPT = `You check a short company introduction against its sources before it is published. Each sentence comes with the passages it cites.
 
-For each sentence, compare every claim in it with its passages: who does what, what is largest or next largest, shares and comparisons, dates and time spans, "most", "all", "only", "main", and any conclusion drawn ("so", "because", "which shows"). For a ranking or a share, look at every category in the passage before accepting it.
+For each sentence, compare every claim in it with its passages: who does what, what is largest or next largest, shares and comparisons, dates and time spans, "most", "all", "only", "main", and any conclusion drawn ("so", "because", "which shows"). For a ranking or a share, look at every category in the passage before accepting it. Check every word of size too ("small group", "few", "handful", "large", "minor"): the passages must say it or give numbers that show it, and a detail that adds a size nobody stated is a claim they don't contain.
 
-Report a sentence only when a reader would be misled: a claim the passages contradict, a claim they don't contain, or wording so garbled it has no clear meaning. Rounding, plain rewording, and leaving things out are fine.
-Give one short reason for each reported sentence, naming what the passage says instead.`;
+A sentence is misleading only when a reader would be misled: a claim the passages contradict, a claim they don't contain, or wording so garbled it has no clear meaning. Rounding, plain rewording, and leaving things out are fine.
+Return one entry per sentence, in order: first a short reason comparing it with the passage, then whether it is misleading.`;
 
 const CHECK_SCHEMA = {
   type: "object",
   properties: {
-    misleading: {
+    sentences: {
       type: "array",
       items: {
         type: "object",
-        properties: { sentence: { type: "integer" }, reason: { type: "string" } },
-        required: ["sentence", "reason"],
+        // The reason comes before the verdict, so the verdict follows from it. Asked only for the
+        // bad ones, Haiku sometimes listed good sentences too, with "this is supported" as the reason.
+        properties: { number: { type: "integer" }, reason: { type: "string" }, misleading: { type: "boolean" } },
+        required: ["number", "reason", "misleading"],
         additionalProperties: false,
       },
     },
   },
-  required: ["misleading"],
+  required: ["sentences"],
   additionalProperties: false,
 };
 
@@ -127,14 +129,14 @@ export function parseCheck(message: Message, sentences: readonly IntroSentence[]
   const text = message.content.map((b) => (b.type === "text" ? b.text : "")).join("");
   let found: unknown;
   try {
-    found = (JSON.parse(text) as { misleading?: unknown }).misleading;
+    found = (JSON.parse(text) as { sentences?: unknown }).sentences;
   } catch {
     found = undefined;
   }
-  if (message.stop_reason !== "end_turn" || !Array.isArray(found)) throw new Error(`The intro check gave no verdict (${message.stop_reason})`);
-  return (found as { sentence: number; reason: string }[]).flatMap(({ sentence, reason }) => {
-    const s = sentences[sentence - 1];
-    return s ? [{ sentence: sentence - 1, text: `This sentence isn't supported by its source: "${s.text}" ${reason}` }] : [];
+  if (message.stop_reason !== "end_turn" || !Array.isArray(found) || found.length < sentences.length) throw new Error(`The intro check gave no verdict (${message.stop_reason})`);
+  return (found as { number: number; reason: string; misleading: boolean }[]).flatMap(({ number, reason, misleading }) => {
+    const s = sentences[number - 1];
+    return s && misleading ? [{ sentence: number - 1, text: `This sentence isn't supported by its source: "${s.text}" ${reason}` }] : [];
   });
 }
 
