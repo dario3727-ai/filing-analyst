@@ -44,6 +44,12 @@ describe("redline", () => {
     ]);
   });
 
+  it("holds the same edits as the diff it came from, also across a paragraph break", () => {
+    const [a, b] = ["One two.\nGone now.\nThree four.", "One 2.\nThree 4.\nNew end."];
+    const ops = diffWords(a, b);
+    expect(edits(redline(ops, a, b).flat())).toEqual(edits(ops));
+  });
+
   it("keeps a paragraph whole when its first words were reworded", () => {
     expect(show("Intro.\nOur stores may close.", "Intro.\nMany shops may close.")).toEqual(["Intro.", "[-Our stores-] [+Many shops+] may close."]);
   });
