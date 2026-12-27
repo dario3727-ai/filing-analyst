@@ -25,7 +25,8 @@ describe("buildRiskView", () => {
     row({ position: 0, kind: "unchanged" }),
     row({ position: 1, kind: "modified", new_title: "Tariffs", old_title: "Tariffs", materiality: "low", words_added: 50 }),
     row({ position: 2, kind: "modified", new_title: "Debt", old_title: "Debt", materiality: "high", words_added: 5,
-      diff: [{ op: "equal", text: "Tariffs" }, { op: "delete", text: "could require" }, { op: "insert", text: "have required" }] }),
+      old_text: "Lenders could require cash.", new_text: "Lenders have required cash.",
+      diff: [{ op: "equal", text: "Debt Lenders" }, { op: "delete", text: "could require" }, { op: "insert", text: "have required" }, { op: "equal", text: "cash." }] }),
     row({ position: 3, kind: "added", old_title: null, new_title: "AI agents", old_text: null, new_text: "Shoppers use AI.", materiality: "high" }),
     row({ position: 4, kind: "removed", new_title: null, old_title: "COVID-19", old_text: "Stores closed.", new_text: null, materiality: "medium" }),
     row({ from_year: 2023, to_year: 2024, kind: "unchanged" }),
@@ -41,11 +42,23 @@ describe("buildRiskView", () => {
     ]);
   });
 
-  it("counts changes and unchanged risks, and carries the text or edits to show", () => {
+  it("counts changes and unchanged risks, and carries the text to show", () => {
     expect(view[0]).toMatchObject({ unchanged: 1, counts: { added: 1, removed: 1, modified: 2, high: 2 } });
-    expect(view[0]!.items[0]).toMatchObject({ text: "Shoppers use AI.", edits: [] });
-    expect(view[0]!.items[2]!.edits).toEqual([{ before: "could require", after: "have required" }]);
+    expect(view[0]!.items[0]).toMatchObject({ text: "Shoppers use AI.", changes: 0, redline: [] });
     expect(view[1]).toMatchObject({ items: [], unchanged: 1 });
+  });
+
+  it("shows a reworded risk's whole text with its changes in place, and its heading only when that changed", () => {
+    const debt = view[0]!.items[2]!;
+    expect(debt.changes).toBe(1);
+    expect(debt.redline).toEqual([
+      [{ op: "equal", text: "Lenders" }, { op: "delete", text: "could require" }, { op: "insert", text: "have required" }, { op: "equal", text: "cash." }],
+    ]);
+    const renamed = buildRiskView([
+      row({ old_title: "Old debt", new_title: "New debt", old_text: "Same.", new_text: "Same.",
+        diff: [{ op: "delete", text: "Old" }, { op: "insert", text: "New" }, { op: "equal", text: "debt Same." }] }),
+    ])[0]!.items[0]!;
+    expect(renamed.redline.map((p) => p.map((o) => o.text).join(" "))).toEqual(["Old New debt", "Same."]);
   });
 
   it("says which 10-K to read each risk in: the newer year for new and reworded, the older for removed", () => {

@@ -2,10 +2,12 @@
  * What changed: Risk Factors compared year over year, rendered on the
  * server from risk_changes (milestone 5). Bare-bones like the rest of the
  * page: new, removed and reworded risks, most material first, each with
- * Claude's one-line summary; the exact wording changes behind a toggle.
+ * Claude's one-line summary; the full text, with wording changes marked in
+ * place, behind a toggle.
  * A book button before each risk opens it, highlighted, in the 10-K panel
  * (decisions 2026-12-02).
  */
+import { Fragment } from "react";
 import { reportName } from "@/lib/filings/forms";
 import { formatUsd } from "@/lib/text-load/estimate";
 import type { ComparisonCost } from "@/lib/web/queries";
@@ -23,7 +25,8 @@ export interface RiskFilings {
 }
 
 const KIND_LABEL: Record<RiskItem["kind"], string> = { added: "New", removed: "Removed", modified: "Reworded" };
-const MAX_EDITS_SHOWN = 40;
+const REMOVED = "bg-red-50 text-red-800";
+const ADDED = "bg-green-50 text-green-800 no-underline";
 
 function Materiality({ value }: { value: RiskItem["materiality"] }) {
   if (!value) return <span className="text-gray-400">not rated</span>;
@@ -52,19 +55,26 @@ function Item({ item, filings }: { item: RiskItem; filings: RiskFilings }) {
       </p>
       {item.oldTitle && <p className="text-xs text-gray-500">Was: {item.oldTitle}</p>}
       <p className="text-sm">{item.summary ?? <span className="text-gray-400">No summary yet (run npm run risks again).</span>}</p>
-      {item.kind === "modified" && item.edits.length > 0 && (
+      {item.changes > 0 && (
         <details className="mt-1 text-xs">
-          <summary className="cursor-pointer text-gray-600">Show the {item.edits.length} wording change{item.edits.length === 1 ? "" : "s"}</summary>
-          <ul className="mt-1 flex flex-col gap-1">
-            {item.edits.slice(0, MAX_EDITS_SHOWN).map((e, i) => (
-              <li key={i}>
-                {e.before && <del className="bg-red-50 text-red-800">{e.before}</del>}
-                {e.before && e.after && " → "}
-                {e.after && <ins className="bg-green-50 text-green-800 no-underline">{e.after}</ins>}
-              </li>
+          <summary className="cursor-pointer text-gray-600">
+            Show the full text with {item.changes === 1 ? "its 1 wording change" : `its ${item.changes} wording changes`} marked
+          </summary>
+          <p className="mt-1 text-gray-500">
+            <del className={REMOVED}>Removed</del> <ins className={ADDED}>Added</ins>
+          </p>
+          <div className="mt-1 flex flex-col gap-2 text-sm">
+            {item.redline.map((paragraph, i) => (
+              <p key={i}>
+                {paragraph.map((part, j) => (
+                  <Fragment key={j}>
+                    {j > 0 && " "}
+                    {part.op === "delete" ? <del className={REMOVED}>{part.text}</del> : part.op === "insert" ? <ins className={ADDED}>{part.text}</ins> : part.text}
+                  </Fragment>
+                ))}
+              </p>
             ))}
-            {item.edits.length > MAX_EDITS_SHOWN && <li className="text-gray-500">…and {item.edits.length - MAX_EDITS_SHOWN} more.</li>}
-          </ul>
+          </div>
         </details>
       )}
       {item.text && (

@@ -4,7 +4,7 @@
  * first (then most words changed); unchanged risks only counted.
  * Each risk also says which 10-K to open it in (decisions 2026-12-02).
  */
-import { edits, type DiffOp, type Edit } from "../risks/diff.ts";
+import { edits, redline, type DiffOp } from "../risks/diff.ts";
 
 export interface RiskChangeRecord {
   from_year: number;
@@ -35,8 +35,10 @@ export interface RiskItem {
   wordsAdded: number;
   wordsRemoved: number;
   numbersOnly: boolean;
-  /** Reworded: each edit, old → new. */
-  edits: Edit[];
+  /** Reworded: how many places changed. */
+  changes: number;
+  /** Reworded: the risk's whole text by paragraph, with removed and added words in place. */
+  redline: DiffOp[][];
   /** Added or removed: the risk's full text. */
   text: string | null;
   /**
@@ -45,6 +47,13 @@ export interface RiskItem {
    * and text, for finding and highlighting it.
    */
   source: { fiscalYear: number; passageText: string } | null;
+}
+
+/** The heading is already shown above the text, so it is left out unless its wording changed. */
+function redlineOf(r: RiskChangeRecord): DiffOp[][] {
+  // The same "title, newline, text" that was compared (risks/changes.ts).
+  const paragraphs = redline(r.diff, `${r.old_title}\n${r.old_text}`, `${r.new_title}\n${r.new_text}`);
+  return r.old_title === r.new_title ? paragraphs.slice(1) : paragraphs;
 }
 
 function sourceOf(r: RiskChangeRecord): RiskItem["source"] {
@@ -85,7 +94,8 @@ export function buildRiskView(rows: readonly RiskChangeRecord[]): RiskPairView[]
             wordsAdded: r.words_added,
             wordsRemoved: r.words_removed,
             numbersOnly: r.numbers_only,
-            edits: r.kind === "modified" ? edits(r.diff) : [],
+            changes: r.kind === "modified" ? edits(r.diff).length : 0,
+            redline: r.kind === "modified" ? redlineOf(r) : [],
             text: r.kind === "added" ? r.new_text : r.kind === "removed" ? r.old_text : null,
             source: sourceOf(r),
           }),

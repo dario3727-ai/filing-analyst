@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { diffStats, diffWords, edits, onlyNumbersChanged } from "./diff.ts";
+import { diffStats, diffWords, edits, onlyNumbersChanged, redline } from "./diff.ts";
 
 describe("diffWords", () => {
   it("finds a word-level rewording exactly (the 'could require' → 'has required' case)", () => {
@@ -29,6 +29,29 @@ describe("diffWords", () => {
     const a = Array.from({ length: 3000 }, (_, i) => `a${i}`).join(" ");
     const b = Array.from({ length: 3000 }, (_, i) => `b${i}`).join(" ");
     expect(diffWords(a, b).map((o) => o.op)).toEqual(["delete", "insert"]);
+  });
+});
+
+describe("redline", () => {
+  const show = (a: string, b: string) =>
+    redline(diffWords(a, b), a, b).map((p) => p.map((o) => (o.op === "equal" ? o.text : o.op === "delete" ? `[-${o.text}-]` : `[+${o.text}+]`)).join(" "));
+
+  it("keeps the unchanged words around each change, and the paragraphs", () => {
+    expect(show("Trade\nTariffs could raise costs.\n\nWe import goods.", "Trade\nTariffs have raised costs.\n\nWe import goods.")).toEqual([
+      "Trade",
+      "Tariffs [-could raise-] [+have raised+] costs.",
+      "We import goods.",
+    ]);
+  });
+
+  it("keeps a paragraph whole when its first words were reworded", () => {
+    expect(show("Intro.\nOur stores may close.", "Intro.\nMany shops may close.")).toEqual(["Intro.", "[-Our stores-] [+Many shops+] may close."]);
+  });
+
+  it("gives a removed and an added paragraph their own place", () => {
+    expect(show("One.\nGone now.\nThree.", "One.\nThree.")).toEqual(["One.", "[-Gone now.-]", "Three."]);
+    expect(show("One.\nThree.", "One.\nBrand new.\nThree.")).toEqual(["One.", "[+Brand new.+]", "Three."]);
+    expect(show("One.\nGone now.\nThree.", "One.\nBrand new.\nThree.")).toEqual(["One.", "[-Gone now.-]", "[+Brand new.+]", "Three."]);
   });
 });
 

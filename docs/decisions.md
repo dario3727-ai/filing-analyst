@@ -772,3 +772,10 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 - **No intro, with a line saying why:** 40-F filers, reports without readable sections (Shell), and drafts that fail the checks.
 - **Known limits:** Haiku can miss things, so an imprecise phrase can still get through; the book buttons are there to check. The bigger the company's section, the more the intro leans on its first part.
 - **Alternatives:** asking Claude without a report (no sources, and out of date for smaller companies); all sections of the report (several times the cost); writing all intros in advance with the Batch API (half the price, but most would never be read).
+
+## 2026-12-26: Reworded risks show their whole text, with the changes in place
+
+- **Decision (user's request):** opening a reworded risk's arrow in What changed shows the risk's full text, paragraph by paragraph, with removed words struck out in red and added words in green. It used to list the edits alone ("could require → have required"), which didn't say where each one was.
+- **How:** the stored word diff already holds every word of both versions, but not the paragraph breaks. `redline` (src/lib/risks/diff.ts) puts them back from the two stored texts. No new data, table or AI call. Checked on all 396 stored rewordings: the marked text rebuilds both versions word for word.
+- **Cost:** the page is bigger (Palantir's went from 0.7 to 1.1 MB before compression), because the text is sent with the page and opens at once.
+- **Alternatives:** a few words of context around each edit (shorter, but not the whole paragraph); fetching the text on click (smaller page, but a wait and another route).

@@ -107,6 +107,49 @@ export function edits(ops: readonly DiffOp[]): Edit[] {
   return out;
 }
 
+/**
+ * The whole text with its changes in place, paragraph by paragraph. The ops hold single-spaced words,
+ * so the paragraph breaks come from the two texts that were compared (`a` old, `b` new).
+ */
+export function redline(ops: readonly DiffOp[], a: string, b: string): DiffOp[][] {
+  const oldStarts = paragraphStarts(a);
+  const newStarts = paragraphStarts(b);
+  const paragraphs: DiffOp[][] = [];
+  let current: DiffOp[] = [];
+  let i = 0; // next old word
+  let j = 0; // next new word
+  const only = (op: DiffOp["op"]) => current.length > 0 && current.every((o) => o.op === op);
+  for (const { op, text } of ops) {
+    for (const word of tokenize(text)) {
+      // A paragraph whose first words were reworded starts in both texts; the second start is not another break.
+      const starts =
+        op === "delete" ? oldStarts.has(i) && (!only("insert") || newStarts.has(j)) : newStarts.has(j) && (!only("delete") || oldStarts.has(i));
+      if (starts && current.length > 0) {
+        paragraphs.push(current);
+        current = [];
+      }
+      const last = current.at(-1);
+      if (last?.op === op) last.text += ` ${word}`;
+      else current.push({ op, text: word });
+      if (op !== "insert") i++;
+      if (op !== "delete") j++;
+    }
+  }
+  if (current.length > 0) paragraphs.push(current);
+  return paragraphs;
+}
+
+/** The position of each paragraph's first word, counted in words. */
+function paragraphStarts(text: string): Set<number> {
+  const starts = new Set<number>();
+  let count = 0;
+  for (const paragraph of text.split(/\n+/)) {
+    starts.add(count);
+    count += tokenize(paragraph).length;
+  }
+  return starts;
+}
+
 /** True when every change only swaps numbers (years, page or note references): "fiscal 2024" → "fiscal 2025". */
 export function onlyNumbersChanged(ops: readonly DiffOp[]): boolean {
   const changed = edits(ops);
