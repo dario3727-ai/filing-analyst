@@ -39,7 +39,7 @@ export async function runComparisons(ticker: string, onPair: (done: number, rema
   return { ok: true, costUsd, pairs };
 }
 
-/** The button shown in What changed when shown years have no comparison yet. */
+/** The button shown when the chosen years have no comparison yet. */
 export function CompareRisks({ ticker, missing }: { ticker: string; missing: [number, number][] }) {
   const router = useRouter();
   const [state, setState] = useState<{ running: boolean; done: number; message: string | null }>({ running: false, done: 0, message: null });

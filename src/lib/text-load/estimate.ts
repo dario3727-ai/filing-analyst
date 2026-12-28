@@ -38,7 +38,7 @@ export const MAX_YEARS_PER_LOAD = 5;
 export interface TextLoadEstimate {
   /** Years that would be downloaded, oldest first (selected and not already downloaded). */
   toDownload: number[];
-  /** Back-to-back year pairs "What changed" would newly compare, oldest first. */
+  /** Back-to-back year pairs whose risk factors would newly be compared, oldest first. */
   newPairs: [number, number][];
   /**
    * Selected years the Text tab couldn't use: it reads only the newest unbroken

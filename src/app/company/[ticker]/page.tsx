@@ -6,7 +6,8 @@
  * (decisions 2026-12-27), shown as year tiles.
  * Below the company details, Numbers / Text tabs split the sections:
  * red flags, financials, ratios and XBRL facts vs the reports in use, Ask
- * the filings and What changed (?tab=text; Numbers by default).
+ * the filings and the changes to the risk factors between two years
+ * (?changes=2024; the newest two by default) (?tab=text; Numbers by default).
  */
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -15,6 +16,7 @@ import { CompanyIntro } from "@/components/company-intro";
 import { LoadCompany, RefreshNumbers } from "@/components/load-company";
 import { NumbersYears } from "@/components/numbers-years";
 import { NumbersTable } from "@/components/numbers-table";
+import { PairPicker } from "@/components/pair-picker";
 import { PageHeader } from "@/components/page-header";
 import { Section, SmallPrint } from "@/components/page-section";
 import { RedFlags } from "@/components/red-flags";
@@ -24,7 +26,6 @@ import { ReportTiles } from "@/components/report-tiles";
 import { RiskChanges } from "@/components/risk-changes";
 import { readsText, reportName } from "@/lib/filings/forms";
 import { unreadableMessage, unreadableReason } from "@/lib/ingest/unreadable";
-import { consecutivePairs } from "@/lib/risks/pipeline";
 import { getProfile } from "@/metrics/profiles";
 import { genericProfile } from "@/metrics/profiles/generic";
 import { sectorCaveat } from "@/lib/ingest/sector";
@@ -34,6 +35,7 @@ import { formatDate, formatMoney, formatMonthDay } from "@/lib/web/format";
 import { findSecTicker, loadReport, secTickerForCik, toFact, type ReportData } from "@/lib/web/queries";
 import { buildInputTable, buildRatioTable, describeRedFlags, Footnotes, groupRedFlags, profileTags } from "@/lib/web/report";
 import { reportTiles } from "@/lib/web/report-tiles";
+import { changesTitle, yearPairs } from "@/lib/web/risk-pairs";
 import { parseTab, type ReportTab } from "@/lib/web/tabs";
 import { fiscalYearsLabel, initialNumberCount } from "@/lib/web/years";
 
@@ -51,7 +53,7 @@ async function Report({ params, searchParams }: Pick<PageProps<"/company/[ticker
   const { ticker } = await params;
   const query = await searchParams;
   const known = await findSecTicker(ticker);
-  const report = await loadReport(ticker, known?.cik);
+  const report = await loadReport(ticker, known?.cik, query.changes);
   if (!report) {
     // Not loaded: a real SEC company gets a page saying so; anything else is a 404.
     if (!known) notFound();
@@ -252,13 +254,15 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
   const shownName = reportName(withText.filter((f) => textYears.includes(f.fiscal_year)).map((f) => f.form));
   // Tried, but the text can't be searched: the tile says so, and why is said here.
   const unreadable = withText.filter((f) => f.status === "failed");
+  const formByYear = Object.fromEntries(report.filings.map((f) => [f.fiscal_year, f.form]));
+  const pairs = yearPairs(textYears);
   const reports = (
     <Section title={`${name}s Filer reads`}>
       <p className="text-gray-700">
         {textYears.length === 0
           ? `None yet. Add ${name}s to ask questions about them and see what changed from year to year.`
           : `Ask the filings searches the ${textYears.length === 1 ? "report" : `${textYears.length} reports`} in use${
-              textYears.length === 1 ? ". Add a second year to see what changed." : ", and What changed compares each one with the year before."
+              textYears.length === 1 ? ". Add a second year to see how its risk factors changed." : ", and the risk factors of each one are compared with the year before."
             }`}
         {years.length > 0 && ` The Numbers tab doesn't need them: it already has ${fiscalYearsLabel(years)} from the SEC's data.`}
       </p>
@@ -273,7 +277,7 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
     withText.length === 0 ? (
       <p>
         {otherForm
-          ? `${report.company.name} files its annual report on Form ${otherForm}. Filer reads the numbers in those, but not the text yet (it is in separate attached documents), so Ask the filings and What changed aren't available for this company.`
+          ? `${report.company.name} files its annual report on Form ${otherForm}. Filer reads the numbers in those, but not the text yet (it is in separate attached documents), so Ask the filings and the risk factor changes aren't available for this company.`
           : `The SEC lists no annual report for ${report.company.name} in the last 10 years, so there is no text to search.`}
       </p>
     ) : textYears.length === 0 ? (
@@ -295,22 +299,22 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
         />
       </Section>
 
-      <Section title="What changed">
-        <RiskChanges
-          rows={report.riskChanges}
-          costs={report.comparisonCosts}
-          missing={consecutivePairs(textYears).filter(
-            ([from, to]) =>
-              !report.riskChanges.some((r) => r.from_year === from && r.to_year === to) &&
-              !report.comparisonCosts.some((c) => c.from_year === from && c.to_year === to),
-          )}
-          filings={{
-            ticker: report.company.ticker,
-            idByYear: Object.fromEntries(report.filings.filter((f) => f.storage_path !== null).map((f) => [f.fiscal_year, Number(f.id)])),
-            formByYear: Object.fromEntries(report.filings.map((f) => [f.fiscal_year, f.form])),
-          }}
-        />
-      </Section>
+      {report.changesPair && (
+        <Section title={changesTitle([report.changesPair.from, report.changesPair.to].map((y) => formByYear[y] ?? "10-K"))}>
+          {pairs.length > 1 && <PairPicker pairs={pairs} chosen={report.changesPair} />}
+          <RiskChanges
+            pair={report.changesPair}
+            rows={report.riskChanges}
+            costs={report.comparisonCosts}
+            uncompared={report.uncompared}
+            filings={{
+              ticker: report.company.ticker,
+              idByYear: Object.fromEntries(downloaded.map((f) => [f.fiscal_year, Number(f.id)])),
+              formByYear,
+            }}
+          />
+        </Section>
+      )}
     </>
   );
 

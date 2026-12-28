@@ -81,7 +81,7 @@ export function ReportTiles({ ticker, report, tiles }: Props) {
         return;
       }
     }
-    // A failed comparison keeps the downloads; What changed then offers a Compare button.
+    // A failed comparison keeps the downloads; the risk changes section then offers a Compare button.
     if (pairs > 0) {
       const result = await runComparisons(ticker, (done) => setProgress({ state: "comparing", done, total: pairs, years }));
       if (!result.ok) console.warn("comparison stopped:", result.message);
@@ -202,7 +202,7 @@ function AddBox({ report, picked, addition, downloaded, onAdd, onCancel }: AddBo
       <dl className="grid grid-cols-1 gap-x-5 gap-y-2 sm:grid-cols-[auto_1fr]">
         <dt className="font-medium">Ask the filings</dt>
         <dd className="text-gray-700">will {downloaded.length > 0 && "also "}search {fy(years)}.</dd>
-        <dt className="font-medium">What changed</dt>
+        <dt className="font-medium">Risk changes</dt>
         <dd className="text-gray-700">
           {pairs.length > 0
             ? `will compare the risk factors of ${pairs.map(([a, b]) => `FY${a} → FY${b}`).join(", ")}.`

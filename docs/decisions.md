@@ -801,3 +801,12 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 - **Older reports are now listed on a website load.** It read only the SEC's first page of filings (2026-12-18), so Walmart and Alphabet listed 3 years, and JPMorgan, Goldman Sachs, Royal Bank and TD one, with nothing to add. It now reads up to 3 older pages, 3 more free requests and about a second. A bank has dozens of pages (JPMorgan 58), so the ones covering last year's filing date, and the years before it, go first (`likelyAnnualReportPages`): JPMorgan 1 → 4 years, Goldman 1 → 3, Walmart 3 → 9. An older page that fails is skipped with a warning. Companies already loaded get theirs at their next weekly refresh.
 - **Checked live:** Palantir's FY2022 added from its tile in 43 seconds. The comparison cost $0.014, inside the range shown but three times the typical figure: Palantir's needed 46 summaries, against 18 usually.
 - **Alternatives:** hiding a downloaded year from Ask (one more state to explain, and little use so far); tiles above both tabs (the Numbers tab doesn't use the downloads).
+
+## 2026-12-27: Risk factor changes, one pair of years at a time (portfolio-ready, step 3)
+- **Decision:** "What changed" is now "Changes made to Item 1A, Risk Factors", or Item 3.D for a 20-F, the number a reader finds in that document. Buttons at the top choose the two years when more than one pair is in use. New, Removed and Reworded are separate groups in green, red and blue, each with a sign, a count and a line saying what it means. The counts also filter.
+- **Back-to-back years only.** Each pair is one stored comparison, so switching is free. Any two years would need a new comparison by Claude for every combination.
+- **One pair per page load:** the page loads only the chosen pair's text and just checks that the others exist. Before, it sent every pair at once, which grew with each report added.
+- **The pair is in the address** (`?changes=2024`, the newer year), so a link opens the same comparison and Back works. The newest pair is the default and is left out.
+- **Color is never the only signal:** the sign and the word are always there, for color-blind readers and for printing.
+- **With one report in use** there is no section; the year tiles say to add a second year.
+- **Alternatives:** two free year menus (would allow pairs with no comparison); switching in the browser with every pair already loaded (instant, but a heavier page for everyone); showing only the groups with something in them (a 0 is information: nothing new was added).

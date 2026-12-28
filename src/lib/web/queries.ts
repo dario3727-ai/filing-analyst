@@ -13,6 +13,7 @@ import type { Fact } from "../../metrics/resolve.ts";
 import { isStale } from "../ingest/web-load.ts";
 import type { IntroRow } from "../intro/state.ts";
 import type { RatioRow, RedFlagRow } from "./report.ts";
+import { choosePair, yearPairs, type YearPair } from "./risk-pairs.ts";
 import type { RiskChangeRecord } from "./risk-view.ts";
 import { displayName } from "./company-name.ts";
 import type { FeaturedCandidate } from "./featured.ts";
@@ -114,7 +115,7 @@ export interface ReportData {
   company: CompanyRow;
   /** Up to 10 fiscal years the numbers tables can show, oldest first (the page shows the latest 3 by default). */
   numberYears: number[];
-  /** Fiscal years Ask the filings and What changed cover, oldest first: the latest unbroken run of downloaded reports. */
+  /** Fiscal years Ask the filings and the risk factor changes cover, oldest first: the latest unbroken run of downloaded reports. */
   textYears: number[];
   filings: FilingWithSections[];
   /** Facts for the number years. */
@@ -124,7 +125,11 @@ export interface ReportData {
   /** Earliest and latest fiscal year with any stored XBRL fact. */
   factYears: { first: number; last: number } | null;
   totalFacts: number;
-  /** Risk Factors comparisons whose two years are both text years. */
+  /** The two years whose Risk Factors comparison is shown; null with fewer than two text years. */
+  changesPair: YearPair | null;
+  /** Pairs of text years with no comparison stored yet. */
+  uncompared: YearPair[];
+  /** The changes between the two years of `changesPair`. */
   riskChanges: RiskChangeRecord[];
   /** What website comparisons of those years actually cost (comparison_costs view). */
   comparisonCosts: ComparisonCost[];
@@ -169,6 +174,7 @@ async function factsInRange(client: SupabaseClient, companyId: number, range: Ye
 
 /**
  * Everything the results page shows for one company; null if the ticker isn't loaded.
+ * `changesParam` is ?changes= (risk-pairs.ts), which comparison to show.
  *
  * A company is found by its CIK when the SEC lists the ticker (`secCik`), so
  * a company loaded under an old ticker is found under its new one, and a
@@ -176,7 +182,7 @@ async function factsInRange(client: SupabaseClient, companyId: number, range: Ye
  * ticker is then shown as the SEC lists it today. Without an SEC listing
  * (delisted), the stored ticker is used.
  */
-export async function loadReport(ticker: string, secCik?: string): Promise<ReportData | null> {
+export async function loadReport(ticker: string, secCik?: string, changesParam?: unknown): Promise<ReportData | null> {
   const client = db();
   const t = ticker.toUpperCase();
   const found = check(
@@ -206,6 +212,10 @@ export async function loadReport(ticker: string, secCik?: string): Promise<Repor
   const text = selectableYears(filingRows.filter((f) => f.status === "embedded").map((f) => f.fiscal_year));
   const textRange: YearRange | null = text.length > 0 ? { from: text[0]!, to: text.at(-1)! } : null;
 
+  // Only the chosen comparison is loaded; the others are just checked for being there.
+  const changesPair = choosePair(text, changesParam);
+  const pairs = yearPairs(text);
+
   const countFacts = client.from("financial_facts").select("id", { count: "exact", head: true }).eq("company_id", company.id);
   const yearEdge = (ascending: boolean) =>
     client.from("financial_facts").select("fiscal_year").eq("company_id", company.id).order("fiscal_year", { ascending }).limit(1);
@@ -220,7 +230,7 @@ export async function loadReport(ticker: string, secCik?: string): Promise<Repor
   const numbers = numberYears(factYears);
   const range: YearRange | null = numbers.length > 0 ? { from: numbers[0]!, to: numbers.at(-1)! } : null;
 
-  const [facts, ratios, redFlags, passages, riskChanges, newestRatio, comparisonCosts, intros] = await Promise.all([
+  const [facts, ratios, redFlags, passages, riskChanges, newestRatio, comparisonCosts, intros, storedChanges] = await Promise.all([
     range ? factsInRange(client, company.id, range) : Promise.resolve([]),
     range
       ? client
@@ -241,16 +251,15 @@ export async function loadReport(ticker: string, secCik?: string): Promise<Repor
           .then((r) => check(r, "red flags") as unknown as RedFlagRow[])
       : Promise.resolve([]),
     Promise.all(filingRows.map((f) => (f.storage_path !== null ? countPassages(f.id).then((r) => r.count ?? 0) : Promise.resolve(null)))),
-    textRange
+    changesPair
       ? client
           .from("risk_changes")
           .select(
             "from_year, to_year, position, kind, category, old_title, new_title, old_text, new_text, diff, words_added, words_removed, numbers_only, summary, materiality",
           )
           .eq("company_id", company.id)
-          // Both years of a comparison must be text years: no pair reaching outside them.
-          .gte("from_year", textRange.from)
-          .lte("to_year", textRange.to)
+          .eq("from_year", changesPair.from)
+          .eq("to_year", changesPair.to)
           .order("position")
           .then((r) => check(r, "risk changes") as unknown as RiskChangeRecord[])
       : Promise.resolve([]),
@@ -277,6 +286,20 @@ export async function loadReport(ticker: string, secCik?: string): Promise<Repor
       .select("filing_id, status, sentences")
       .eq("company_id", company.id)
       .then((r) => check(r, "introductions") as unknown as IntroRow[]),
+    Promise.all(
+      pairs.map((p) =>
+        client
+          .from("risk_changes")
+          .select("id", { count: "exact", head: true })
+          .eq("company_id", company.id)
+          .eq("from_year", p.from)
+          .eq("to_year", p.to)
+          .then((r) => {
+            if (r.error) throw new Error(`Counting risk changes failed: ${r.error.message}`);
+            return r.count ?? 0;
+          }),
+      ),
+    ),
   ]);
 
   const updatedAt = newestRatio[0]?.computed_at ?? null;
@@ -290,6 +313,9 @@ export async function loadReport(ticker: string, secCik?: string): Promise<Repor
     redFlags,
     factYears,
     totalFacts: total.count ?? 0,
+    changesPair,
+    // A comparison that found no risks has a recorded run but no rows.
+    uncompared: pairs.filter((p, i) => storedChanges[i] === 0 && !comparisonCosts.some((c) => c.from_year === p.from && c.to_year === p.to)),
     riskChanges,
     comparisonCosts,
     intros,
