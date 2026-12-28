@@ -64,7 +64,7 @@ function Elsewhere({ load }: { load: Load }) {
         </p>
         {load.state === "running" && <span className="text-gray-500 tabular-nums">{percent}%</span>}
         <Link href={href} className="flex min-h-11 items-center font-medium whitespace-nowrap underline underline-offset-4">
-          {load.state === "running" ? "Go back" : load.state === "ready" ? "Open" : "See why"}
+          {load.state === "running" ? "Go back" : load.state === "ready" ? "Open" : "Try again"}
         </Link>
         {load.state !== "running" && (
           <button type="button" onClick={() => markSeen(load.ticker)} aria-label={`Dismiss: ${load.name}`} className="min-h-11 px-2 text-lg text-gray-500 hover:text-black">
