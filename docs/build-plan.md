@@ -123,6 +123,15 @@ Scope: numbers for 20-F and 40-F filers, text for 20-F filers. 40-F text comes a
 - [x] Step 5 (2026-12-21): checks on 22 foreign companies (IFRS and US GAAP, banks, insurers, 40-F filers) and the US ones again; key figures of 9 companies matched to the printed 20-F; fixed Manulife's revenue, the currency Ask picks for PDD and a single TSMC year, and Alibaba's year end
 - **Done when:** a visitor can open a 20-F or 40-F filer and see its numbers with any missing year explained, and for a 20-F with standard headings ask questions and read what changed.
 
+## Portfolio-ready (planned 2026-12-27)
+- [x] Step 1 (2026-12-27): the new look on every page (header, landing page, tables with trend lines, red flags by rule, Ask and What changed restyled); checked at desktop and phone width on US and foreign companies
+- [ ] Step 2: annual reports as year tiles: in use, available to add, or unreadable, and what adding one gives, with its wait and cost
+- [ ] Step 3: What changed: titled "Changes made to Item 1A, Risk Factors", a picker for back-to-back years, New / Removed / Reworded as separate colored groups with counts
+- [ ] Step 4: opening a company uses every downloaded report, or downloads the two newest when there are none; loading ends only when everything is ready, the intro included
+- [ ] Step 5: loading screen: progress bar at the top, a rolling book cube, five ready companies to open meanwhile; loading goes on while the visitor looks at another company
+- [ ] Step 6: full check: new, foreign and unreadable companies, limits reached, phone size
+- **Done when:** a first-time visitor can open any company, understand what is loaded and why they are waiting, and reach every feature.
+
 ## Test set (confirmed 2026-11-24)
 
 Six retailers that differ in size and format, plus one non-retail crash test. Details and reasons in `docs/decisions.md`.

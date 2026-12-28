@@ -80,6 +80,8 @@ export function buildInputTable(
 export interface RatioCell {
   /** "24.5%", "n/a", or "—" when no row exists for that year. */
   text: string;
+  /** The stored number, for the trend line; null when there is none. */
+  value: number | null;
   notApplicable: boolean;
   footnotes: number[];
 }
@@ -120,13 +122,13 @@ export function buildRatioTable(
     description: m.description,
     cells: years.map((y): RatioCell => {
       const row = byKey.get(`${m.id}@${y}`);
-      if (!row) return { text: "—", notApplicable: false, footnotes: [] };
+      if (!row) return { text: "—", value: null, notApplicable: false, footnotes: [] };
       const footnotes = readNotes(row.inputs).map((n) => notes.add(n));
       if (row.status !== "ok" || row.value === null) {
-        return { text: "n/a", notApplicable: true, footnotes: [notes.add(row.reason ?? "No reason recorded."), ...footnotes] };
+        return { text: "n/a", value: null, notApplicable: true, footnotes: [notes.add(row.reason ?? "No reason recorded."), ...footnotes] };
       }
       const value = Number(row.value);
-      return { text: m.unit ? formatMetric(value, m.unit) : String(value), notApplicable: false, footnotes };
+      return { text: m.unit ? formatMetric(value, m.unit) : String(value), value, notApplicable: false, footnotes };
     }),
   }));
 }
@@ -154,6 +156,26 @@ export function describeRedFlags(rows: readonly RedFlagRow[], profile: SectorPro
         threshold: rule?.threshold ?? "Rule not in the current profile.",
       };
     });
+}
+
+export interface RedFlagGroup {
+  rule: string;
+  label: string;
+  threshold: string;
+  /** The years it fired, newest first. */
+  years: { fiscalYear: number; detail: string }[];
+}
+
+/** One entry per rule instead of one per year; rules that fired most recently come first. */
+export function groupRedFlags(flags: readonly RedFlagView[]): RedFlagGroup[] {
+  const groups = new Map<string, RedFlagGroup>();
+  // describeRedFlags sorts newest year first, so both the groups and their years stay in that order.
+  for (const f of flags) {
+    const group = groups.get(f.rule) ?? { rule: f.rule, label: f.label, threshold: f.threshold, years: [] };
+    group.years.push({ fiscalYear: f.fiscalYear, detail: f.detail });
+    groups.set(f.rule, group);
+  }
+  return [...groups.values()];
 }
 
 /** Every XBRL concept any profile input could use, to mark facts the app already reads. */

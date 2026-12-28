@@ -14,7 +14,8 @@ import { isStale } from "../ingest/web-load.ts";
 import type { IntroRow } from "../intro/state.ts";
 import type { RatioRow, RedFlagRow } from "./report.ts";
 import type { RiskChangeRecord } from "./risk-view.ts";
-import type { CompanyOption } from "./search.ts";
+import { displayName } from "./company-name.ts";
+import type { FeaturedCandidate } from "./featured.ts";
 import { numberYears, selectableYears, textYears, type YearRange } from "./years.ts";
 
 /** Hard cap on paged fact reads: 10 pages × 1,000 rows. */
@@ -33,13 +34,19 @@ function check<T>(result: { data: T; error: { message: string } | null }, what: 
   return result.data;
 }
 
-/** Every ingested company, for the search box. */
-export async function listCompanies(): Promise<CompanyOption[]> {
+/** Every loaded company and how ready its text is, for the landing page's buttons (featured.ts). */
+export async function listFeaturedCandidates(): Promise<FeaturedCandidate[]> {
   // Not companies whose ticker was given to another (stored as CIK…, supabase-store.ts).
-  return check(
-    await db().from("companies").select("ticker, name").not("ticker", "like", "CIK%").order("ticker"),
+  const rows = check(
+    await db().from("companies").select("ticker, name, filings(status), company_intros(status)").not("ticker", "like", "CIK%"),
     "companies",
-  ) as unknown as CompanyOption[];
+  ) as unknown as { ticker: string; name: string; filings: { status: string }[]; company_intros: { status: string }[] }[];
+  return rows.map((c) => ({
+    ticker: c.ticker,
+    name: c.name,
+    searchable: c.filings.filter((f) => f.status === "embedded").length,
+    hasIntro: c.company_intros.some((i) => i.status === "written"),
+  }));
 }
 
 export interface SecTickerRow {
@@ -52,10 +59,11 @@ export interface SecTickerRow {
 export async function findSecTicker(ticker: string): Promise<SecTickerRow | null> {
   const t = ticker.trim().toUpperCase();
   if (!/^[A-Z0-9.-]{1,10}$/.test(t)) return null;
-  return check(
+  const row = check(
     await db().from("sec_tickers").select("ticker, name, cik").eq("ticker", t).maybeSingle(),
     "SEC ticker",
   ) as unknown as SecTickerRow | null;
+  return row && { ...row, name: displayName(row.name, row.ticker) };
 }
 
 /** A ticker the SEC lists today for this CIK (the first, for companies with several share classes). */
@@ -185,7 +193,8 @@ export async function loadReport(ticker: string, textYearsParam: unknown, secCik
     "company",
   ) as unknown as CompanyRow | null;
   if (!found) return null;
-  const company = secCik ? { ...found, ticker: t } : found;
+  const shownTicker = secCik ? t : found.ticker;
+  const company = { ...found, ticker: shownTicker, name: displayName(found.name, shownTicker) };
 
   const filingRows = check(
     await client

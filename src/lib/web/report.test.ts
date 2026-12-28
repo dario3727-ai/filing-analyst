@@ -6,6 +6,7 @@ import {
   buildRatioTable,
   describeRedFlags,
   Footnotes,
+  groupRedFlags,
   profileTags,
   readNotes,
   type RatioRow,
@@ -64,6 +65,7 @@ describe("buildRatioTable", () => {
     const table = buildRatioTable(rows, retailProfile, [2023, 2024, 2025], notes);
     const gm = table.find((r) => r.id === "gross_margin")!;
     expect(gm.cells.map((c) => c.text)).toEqual(["—", "n/a", "24.5%"]);
+    expect(gm.cells.map((c) => c.value)).toEqual([null, null, 0.245]);
     expect(gm.cells[1]).toMatchObject({ notApplicable: true, footnotes: [1] });
     expect(gm.cells[2]).toMatchObject({ footnotes: [2] });
     expect(notes.list().map((n) => n.text)).toEqual(["Cost of sales not reported", "53-week year"]);
@@ -92,6 +94,21 @@ describe("describeRedFlags", () => {
     ]);
     expect(flags[0]!.label).toBe(retailProfile.redFlags.find((r) => r.id === "gross_margin_drop")!.label);
     expect(flags[1]!.threshold).toBe("Rule not in the current profile.");
+  });
+});
+
+describe("groupRedFlags", () => {
+  it("lists each rule once with its years, newest first", () => {
+    const flag = (fiscal_year: number, rule: string) => ({ fiscal_year, rule, detail: `${rule} ${fiscal_year}`, evidence: {} });
+    const groups = groupRedFlags(
+      describeRedFlags([flag(2023, "gross_margin_drop"), flag(2024, "negative_free_cash_flow"), flag(2025, "gross_margin_drop")], retailProfile),
+    );
+    expect(groups.map((g) => [g.rule, g.years.map((y) => y.fiscalYear)])).toEqual([
+      ["gross_margin_drop", [2025, 2023]],
+      ["negative_free_cash_flow", [2024]],
+    ]);
+    expect(groups[0]!.years[0]!.detail).toBe("gross_margin_drop 2025");
+    expect(groupRedFlags([])).toEqual([]);
   });
 });
 

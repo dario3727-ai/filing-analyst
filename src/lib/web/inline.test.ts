@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { splitBold } from "./inline.ts";
+import { splitBold, splitLastWord } from "./inline.ts";
 
 describe("splitBold", () => {
   it("turns **labels** into bold runs", () => {
@@ -12,5 +12,12 @@ describe("splitBold", () => {
     expect(splitBold("Plain text")).toEqual([{ text: "Plain text", bold: false }]);
     expect(splitBold("a ** b")).toEqual([{ text: "a ** b", bold: false }]);
     expect(splitBold("")).toEqual([]);
+  });
+});
+
+describe("splitLastWord", () => {
+  it("takes the last word off", () => {
+    expect(splitLastWord("It sells software.")).toEqual({ head: "It sells ", tail: "software." });
+    expect(splitLastWord("Software.")).toEqual({ head: "", tail: "Software." });
   });
 });

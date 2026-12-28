@@ -64,7 +64,7 @@ export function CompareRisks({ ticker, missing }: { ticker: string; missing: [nu
           type="button"
           disabled={state.running}
           onClick={() => void compare()}
-          className="rounded bg-gray-900 px-3 py-1.5 text-white disabled:opacity-40"
+          className="min-h-11 rounded-full bg-black px-5 font-medium text-white disabled:bg-gray-500"
         >
           Compare the risk factors
         </button>

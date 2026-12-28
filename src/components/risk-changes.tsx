@@ -34,13 +34,13 @@ function Materiality({ value }: { value: RiskItem["materiality"] }) {
 function Item({ item, filings }: { item: RiskItem; filings: RiskFilings }) {
   const filingId = item.source ? filings.idByYear[item.source.fiscalYear] : undefined;
   return (
-    <li className="border-b border-gray-200 py-2">
-      <p className="text-xs text-gray-500">
+    <li className="flex flex-col gap-1.5 border-t border-gray-200 py-4.5">
+      <p className="text-sm text-gray-500">
         {KIND_LABEL[item.kind]} · materiality <Materiality value={item.materiality} />
         {item.kind === "modified" && ` · +${item.wordsAdded} / −${item.wordsRemoved} words`}
         {item.category && ` · ${item.category}`}
       </p>
-      <p className="font-medium">
+      <h4 className="font-semibold">
         {item.source && filingId !== undefined && (
           <OpenPassageButton
             filingId={filingId}
@@ -50,14 +50,14 @@ function Item({ item, filings }: { item: RiskItem; filings: RiskFilings }) {
           />
         )}
         {item.title}
-      </p>
-      {item.oldTitle && <p className="text-xs text-gray-500">Was: {item.oldTitle}</p>}
-      <p className="text-sm">{item.summary ?? <span className="text-gray-400">No summary yet (run npm run risks again).</span>}</p>
+      </h4>
+      {item.oldTitle && <p className="text-sm text-gray-500">Was: {item.oldTitle}</p>}
+      <p>{item.summary ?? <span className="text-gray-400">No summary yet (run npm run risks again).</span>}</p>
       {item.changes > 0 && <WordingChanges changes={item.changes} redline={item.redline} />}
       {item.text && (
-        <details className="mt-1 text-xs">
-          <summary className="cursor-pointer text-gray-600">Show the full text</summary>
-          <p className="mt-1 whitespace-pre-wrap">{item.text}</p>
+        <details className="text-[15px]">
+          <summary className="cursor-pointer py-1.5 underline-offset-4 hover:underline">Show the full text</summary>
+          <p className="mt-1 leading-relaxed whitespace-pre-wrap">{item.text}</p>
         </details>
       )}
     </li>
@@ -104,16 +104,16 @@ export function RiskChanges({ rows, filings, costs, missing }: RiskChangesProps)
       {emptyNote}
       {pairs.map((p) => (
         <div key={`${p.fromYear}-${p.toYear}`}>
-          <h3 className="font-semibold">
+          <h3 className="text-lg font-semibold">
             FY{p.fromYear} → FY{p.toYear} {nameOf([p.fromYear, p.toYear])}
           </h3>
-          <p className="text-xs text-gray-600">
+          <p className="text-gray-600">
             {p.counts.added} new · {p.counts.removed} removed · {p.counts.modified} reworded ({p.counts.high} rated high) · {p.unchanged} unchanged
           </p>
           {costLine(costs.find((c) => c.from_year === p.fromYear && c.to_year === p.toYear)) && (
-            <p className="text-xs text-gray-500">{costLine(costs.find((c) => c.from_year === p.fromYear && c.to_year === p.toYear))}</p>
+            <p className="text-sm text-gray-500">{costLine(costs.find((c) => c.from_year === p.fromYear && c.to_year === p.toYear))}</p>
           )}
-          <ul>
+          <ul className="mt-3">
             {p.items.map((item, i) => (
               <Item key={i} item={item} filings={filings} />
             ))}

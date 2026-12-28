@@ -9,13 +9,14 @@
  */
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { displayName } from "@/lib/web/company-name";
 import type { SearchResult } from "@/lib/web/company-search";
 
 interface Props {
   /** Prefill (results page): the company currently shown. */
   initial?: { ticker: string; name: string };
-  /** Shown under the box (landing page): tickers already loaded. */
-  loadedTickers?: readonly string[];
+  /** "large" on the landing page. */
+  size?: "large" | "normal";
 }
 
 /** Wait after the last keystroke before asking the server. */
@@ -34,7 +35,7 @@ function exactResult(results: readonly SearchResult[], query: string): SearchRes
   return results.find((r) => r.ticker.toLowerCase() === q || r.name.toLowerCase() === q);
 }
 
-export function SearchForm({ initial, loadedTickers }: Props) {
+export function SearchForm({ initial, size = "normal" }: Props) {
   const router = useRouter();
   const [query, setQuery] = useState(initial ? `${initial.ticker} · ${initial.name}` : "");
   const [selected, setSelected] = useState(initial !== undefined);
@@ -69,7 +70,7 @@ export function SearchForm({ initial, loadedTickers }: Props) {
 
   function choose(company: SearchResult) {
     setSelected(true);
-    setQuery(`${company.ticker} · ${company.name}`);
+    setQuery(`${company.ticker} · ${displayName(company.name, company.ticker)}`);
     setOpen(false);
     setMessage(null);
     go(company);
@@ -96,7 +97,7 @@ export function SearchForm({ initial, loadedTickers }: Props) {
 
   return (
     <form
-      className="flex w-full max-w-xl flex-col gap-3"
+      className={`flex w-full min-w-0 flex-col gap-2 ${size === "large" ? "" : "max-w-[520px]"}`}
       onSubmit={(e) => {
         e.preventDefault();
         void submit();
@@ -108,7 +109,7 @@ export function SearchForm({ initial, loadedTickers }: Props) {
           aria-label="Search companies"
           placeholder="Search any company (e.g. Walmart or WMT)"
           autoComplete="off"
-          className="w-full rounded-full border border-gray-300 px-5 py-3 outline-none focus:border-gray-500"
+          className={`w-full appearance-none rounded-full border border-gray-400 px-6 text-ellipsis outline-none focus:border-black ${size === "large" ? "h-14 text-[17px]" : "h-12"}`}
           value={query}
           onChange={(e) => {
             const value = e.target.value;
@@ -136,13 +137,13 @@ export function SearchForm({ initial, loadedTickers }: Props) {
           }}
         />
         {open && suggestions.length > 0 && (
-          <ul className="absolute z-10 mt-1 w-full border border-gray-300 bg-white" role="listbox">
+          <ul className="absolute z-10 mt-2 w-full overflow-hidden rounded-2xl border border-gray-300 bg-white py-2" role="listbox">
             {suggestions.map((c, i) => (
               <li
                 key={c.ticker}
                 role="option"
                 aria-selected={i === highlight}
-                className={`flex cursor-pointer items-baseline justify-between gap-3 px-5 py-2 ${i === highlight ? "bg-gray-100" : ""}`}
+                className={`flex min-h-12 cursor-pointer items-center justify-between gap-3 px-6 py-1.5 ${i === highlight ? "bg-gray-100" : ""}`}
                 // mousedown fires before the input's blur closes the list
                 onMouseDown={(e) => {
                   e.preventDefault();
@@ -150,7 +151,8 @@ export function SearchForm({ initial, loadedTickers }: Props) {
                 }}
               >
                 <span>
-                  <span className="font-mono">{c.ticker}</span> · {c.name}
+                  <span className="mr-4 inline-block min-w-14 font-mono text-[15px]">{c.ticker}</span>
+                  {displayName(c.name, c.ticker)}
                 </span>
                 {!c.loaded && <span className="shrink-0 text-xs text-gray-500">not loaded yet</span>}
               </li>
@@ -159,12 +161,7 @@ export function SearchForm({ initial, loadedTickers }: Props) {
         )}
       </div>
 
-      {message && <p className="px-5 text-sm text-red-700">{message}</p>}
-      {loadedTickers && (
-        <p className="px-5 text-xs text-gray-500">
-          Any company that files with the SEC. Fully loaded: {loadedTickers.join(", ")}.
-        </p>
-      )}
+      {message && <p className="px-6 text-sm text-red-700">{message}</p>}
     </form>
   );
 }

@@ -29,7 +29,7 @@ export function ReportTabs({ initialTab, numbers, text }: Props) {
   }
 
   return (
-    <div className="flex flex-col gap-10">
+    <div className="flex flex-col gap-8">
       <div className="flex items-center justify-between gap-2 border-b border-gray-300">
         <div role="tablist" aria-label="Show numbers or text" className="flex gap-1">
           {REPORT_TABS.map((t) => (
@@ -41,7 +41,7 @@ export function ReportTabs({ initialTab, numbers, text }: Props) {
               aria-selected={tab === t.id}
               aria-controls={`panel-${t.id}`}
               onClick={() => choose(t.id)}
-              className={`-mb-px border-b-2 px-4 py-2 text-sm ${tab === t.id ? "border-black font-semibold" : "border-transparent text-gray-600 hover:text-black"}`}
+              className={`-mb-px border-b-2 min-h-11 px-4.5 ${tab === t.id ? "border-black font-semibold" : "border-transparent text-gray-600 hover:text-black"}`}
             >
               {t.label}
             </button>
@@ -50,7 +50,7 @@ export function ReportTabs({ initialTab, numbers, text }: Props) {
         {/* Right side reserved for "Add Company to Compare" (planned). */}
       </div>
       {REPORT_TABS.map((t) => (
-        <div key={t.id} role="tabpanel" id={`panel-${t.id}`} aria-labelledby={`tab-${t.id}`} hidden={tab !== t.id} className="flex flex-col gap-10">
+        <div key={t.id} role="tabpanel" id={`panel-${t.id}`} aria-labelledby={`tab-${t.id}`} hidden={tab !== t.id} className={`flex flex-col gap-11 ${t.id === "text" ? "max-w-3xl" : ""}`}>
           {t.id === "numbers" ? numbers : text}
         </div>
       ))}

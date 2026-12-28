@@ -20,3 +20,12 @@ export function splitBold(text: string): InlineRun[] {
   if (last < text.length) runs.push({ text: text.slice(last), bold: false });
   return runs;
 }
+
+/**
+ * A sentence and its last word apart, so the page can keep the book button
+ * that follows on the same line as that word.
+ */
+export function splitLastWord(text: string): { head: string; tail: string } {
+  const at = text.trimEnd().lastIndexOf(" ") + 1;
+  return { head: text.slice(0, at), tail: text.slice(at) };
+}

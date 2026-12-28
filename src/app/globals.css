@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Bare-bones on purpose (milestone 2.5): black on white, no theme yet. */
+/* Plain on purpose (decisions 2026-12-27): black on white, Geist, one accent (red) for flags. */
 @theme inline {
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
@@ -11,46 +11,8 @@ body {
   color: #000000;
 }
 
-/*
- * Two-handle year slider: two range inputs stacked on top of each other.
- * The tracks ignore the mouse so clicks reach whichever handle is under it.
- */
-.dual-range {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  appearance: none;
-  background: transparent;
-  pointer-events: none;
-}
-.dual-range::-webkit-slider-runnable-track {
-  height: 4px;
-  background: #d1d5db;
-}
-.dual-range::-moz-range-track {
-  height: 4px;
-  background: #d1d5db;
-}
-.dual-range::-webkit-slider-thumb {
-  appearance: none;
-  pointer-events: auto;
-  width: 16px;
-  height: 16px;
-  margin-top: -6px;
-  border-radius: 9999px;
-  background: #000000;
-  cursor: pointer;
-}
-.dual-range::-moz-range-thumb {
-  pointer-events: auto;
-  width: 16px;
-  height: 16px;
-  border: none;
-  border-radius: 9999px;
-  background: #000000;
-  cursor: pointer;
-}
-.dual-range:focus-visible::-webkit-slider-thumb {
-  outline: 2px solid #2563eb;
+/* Keyboard focus is always visible; boxes that darken their own border on focus opt out with outline-none. */
+:focus-visible {
+  outline: 2px solid #000000;
   outline-offset: 2px;
 }

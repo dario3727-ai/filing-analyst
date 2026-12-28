@@ -79,7 +79,7 @@ export function AskPanel({ ticker, companyName, report, fromYear, toYear, passag
   return (
     <div className="flex flex-col gap-3">
       <form
-        className="flex flex-col gap-2 sm:flex-row"
+        className="flex gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           void ask();
@@ -90,15 +90,15 @@ export function AskPanel({ ticker, companyName, report, fromYear, toYear, passag
           aria-label={`Ask a question about ${companyName}'s ${report}s`}
           placeholder={`Ask about ${companyName}'s ${report}s, e.g. "Why did gross margin change?"`}
           maxLength={1000}
-          className="flex-1 rounded border border-gray-300 px-3 py-2 outline-none focus:border-gray-500"
+          className="h-12 min-w-0 flex-1 rounded-full border border-gray-400 px-5.5 text-ellipsis outline-none focus:border-black"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
         />
-        <button type="submit" disabled={loading || question.trim() === ""} className="rounded border border-gray-400 px-4 py-2 disabled:opacity-50">
+        <button type="submit" disabled={loading || question.trim() === ""} className="h-12 rounded-full bg-black px-6.5 font-medium text-white disabled:bg-gray-500">
           {loading ? "Asking…" : "Ask"}
         </button>
       </form>
-      <p className="text-xs text-gray-500">
+      <p className="text-sm text-gray-500">
         Searches the {passageCount.toLocaleString("en-US")} passages from fiscal {fromYear === toYear ? fromYear : `${fromYear}–${toYear}`}. Answers
         use only the filings, cite each claim, and check every figure against XBRL.
       </p>
@@ -107,11 +107,11 @@ export function AskPanel({ ticker, companyName, report, fromYear, toYear, passag
       {error && <p className="text-sm text-red-700">{error}</p>}
 
       {result && (
-        <div className="flex flex-col gap-3 border-t border-gray-200 pt-3">
-          <p className="text-sm font-semibold">{asked}</p>
+        <div className="flex flex-col gap-3.5 pt-2">
+          <h3 className="font-semibold">{asked}</h3>
           {STATUS_NOTE[result.status] && <p className="text-sm text-amber-800">{STATUS_NOTE[result.status]}</p>}
 
-          <div className="text-sm leading-6 whitespace-pre-wrap">
+          <div className="leading-[1.7] whitespace-pre-wrap">
             {result.segments.map((seg, i) => (
               <span key={i}>
                 <Rich text={seg.text} />
@@ -139,7 +139,7 @@ export function AskPanel({ ticker, companyName, report, fromYear, toYear, passag
           </div>
 
           {result.sources.length > 0 && (
-            <div className="text-xs">
+            <div className="text-sm">
               <p className="font-semibold">Sources</p>
               <ol className="flex flex-col gap-1">
                 {result.sources.map((s) => {
@@ -163,7 +163,7 @@ export function AskPanel({ ticker, companyName, report, fromYear, toYear, passag
             </div>
           )}
 
-          <p className="text-xs text-gray-600">
+          <p className="text-sm text-gray-600">
             Numbers: {result.numbers.total} found · {result.numbers.xbrl} match XBRL · {result.numbers.passage} quoted from the filing ·{" "}
             <span className={result.numbers.unverified > 0 ? "font-semibold text-red-700" : undefined}>{result.numbers.unverified} unverified</span>
             {unverified.length > 0 && <> ({unverified.map((f) => f.raw).join(", ")})</>}

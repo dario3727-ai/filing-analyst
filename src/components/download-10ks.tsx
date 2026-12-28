@@ -161,7 +161,7 @@ export function DownloadTenKs({ ticker, companyName, report, available, download
           type="button"
           disabled={running || estimate.problem !== null}
           onClick={() => void download()}
-          className="rounded bg-gray-900 px-3 py-1.5 text-sm text-white disabled:opacity-40"
+          className="min-h-11 rounded-full bg-black px-5 font-medium text-white disabled:bg-gray-500"
         >
           Download {estimate.toDownload.length} {estimate.toDownload.length === 1 ? "year" : "years"}
         </button>

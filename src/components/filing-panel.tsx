@@ -39,6 +39,7 @@ import {
 } from "react";
 import type { AskSource } from "@/lib/qa/ask";
 import { isXbrl, sourceLabel } from "@/lib/web/citation";
+import { displayName } from "@/lib/web/company-name";
 import { filingLabel, parseTicker, type FilingChoices } from "@/lib/web/filing-choices";
 import { PANEL_MEMORY_KEY, parsePanelMemory, scrollFor, withOpen, withScroll, type PanelMemory } from "@/lib/web/panel-memory";
 import {
@@ -392,9 +393,9 @@ export function FilingPanelProvider({ children }: { children: ReactNode }) {
   const covered = xbrl || waitingForSource || note !== null || !doc;
   const openChoice = picker?.filings.find((f) => f.id === doc?.filingId);
   const title = citation
-    ? `Source ${citation.n}: ${xbrl ? sourceLabel(citation) : section ? `${section.company.name} FY${section.filing.fiscalYear} ${section.filing.form}` : sourceLabel(citation)}`
+    ? `Source ${citation.n}: ${xbrl ? sourceLabel(citation) : section ? `${displayName(section.company.name, section.company.ticker)} FY${section.filing.fiscalYear} ${section.filing.form}` : sourceLabel(citation)}`
     : picker && openChoice
-      ? filingLabel(picker.companyName, openChoice)
+      ? filingLabel(displayName(picker.companyName, picker.ticker), openChoice)
       : "Annual report";
   const frameTitle = picker && openChoice ? `${filingLabel(picker.companyName, openChoice)}, full filing` : "Full annual report";
   const panelStyle = { "--panel-w": `${panelWidth}px` } as CSSProperties;
@@ -416,7 +417,7 @@ export function FilingPanelProvider({ children }: { children: ReactNode }) {
           // see this browser's saved width, so a width-based style on first render wouldn't match.
           style={open ? { ...panelStyle, right: `calc(${PANEL_WIDTH_CSS} + 16px)` } : undefined}
           // Phones: the open panel is full width, so its × closes it and this button steps aside.
-          className={`fixed top-4 right-4 z-40 h-11 w-11 transition-[right] duration-200 ease-out motion-reduce:transition-none items-center justify-center rounded-full border border-gray-300 bg-white text-black shadow-md hover:border-gray-500 ${open ? "hidden sm:flex" : "flex"}`}
+          className={`fixed top-4 right-4 z-40 h-12 w-12 transition-[right] duration-200 ease-out motion-reduce:transition-none items-center justify-center rounded-full border border-gray-300 bg-white text-black shadow-md hover:border-gray-500 ${open ? "hidden sm:flex" : "flex"}`}
         >
           {open ? <OpenBookIcon /> : <ClosedBookIcon />}
         </button>

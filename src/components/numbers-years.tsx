@@ -3,7 +3,7 @@
 /**
  * How many fiscal years the Numbers tab shows (decisions 2026-12-01). The
  * server renders every available year (up to 10) once; this wrapper keeps
- * a count and the year cells below read it, so "Change Years − / +" is
+ * a count and the year cells below read it, so the − / + buttons is
  * instant, with no reload, and nothing else on the page (like an answer in
  * Ask the filings) is touched. The count is recorded in the URL (?years=5,
  * left out at the default 3) so a link opens with the same columns.
@@ -30,19 +30,18 @@ export function NumbersYears({ years, initialCount, children }: Props) {
     window.history.replaceState(window.history.state, "", urlWithCount(window.location.href, "years", clamped, DEFAULT_NUMBER_YEARS));
   }
 
-  const button = "h-7 w-7 rounded border border-gray-400 leading-none disabled:cursor-not-allowed disabled:opacity-40";
+  const button = "h-11 w-11 rounded border border-gray-300 text-lg leading-none hover:border-gray-500 disabled:cursor-default disabled:border-gray-200 disabled:text-gray-400";
   return (
     <CountContext.Provider value={count}>
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span>Change Years</span>
+      <div className="flex flex-wrap items-center gap-2">
         <button type="button" className={button} onClick={() => change(count - 1)} disabled={count <= 1} aria-label="Show one year fewer">
           −
         </button>
         <button type="button" className={button} onClick={() => change(count + 1)} disabled={count >= years.length} aria-label="Show one more year">
           +
         </button>
-        <span className="text-gray-600" aria-live="polite">
-          Showing {fiscalYearsLabel(shown)} ({count} of {years.length} available)
+        <span className="ml-2 text-gray-600" aria-live="polite">
+          {fiscalYearsLabel(shown)} <span className="text-sm text-gray-500">({count} of {years.length} years)</span>
         </span>
       </div>
       {children}
@@ -58,7 +57,7 @@ export function YearCell({ age, header, className, title, children }: { age: num
   const count = useContext(CountContext);
   if (!isShown(age, count)) return null;
   return header ? (
-    <th className={className} title={title}>
+    <th scope="col" className={className} title={title}>
       {children}
     </th>
   ) : (
