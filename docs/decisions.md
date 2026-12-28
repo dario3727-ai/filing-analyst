@@ -840,3 +840,11 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 - **Decision: an own "not found" page** with the search box, instead of the framework's bare 404 with a report button that had nothing to open.
 - **Fixed:** the hourly limit said "20-F downloads" though it counts every company's reports; it now says "annual reports".
 - **Alternatives:** testing limits by really reaching them (slow and paid); refusing refreshes too when full (visitors would see old numbers for no gain).
+
+## 2026-12-28: One loading animation: the site's own book icon
+- **Decision (the user's choice from four demos):** the book icon rolls over on the spot, everywhere something loads. This replaces the three-dimensional book of 2026-12-27, the small spinning circles and the plain "Loading…" texts.
+- **Sizes match the icons already there:** 22px above the progress bar (the book button), 14px beside a few words (the source books), same line thickness.
+- **The bar** is on the loading screen itself, black on light grey, without an outline and without a percentage; the strip on other pages shows its bar without a percentage too. The extra bar at the very top of the loading screen is gone. Screen readers still get the number.
+- **No bar in short waits** (asking, comparing, opening a report): Filer can't measure those, so a bar would be made up.
+- **How:** `components/loading-book.tsx`; the motion is worked out in `lib/web/book-tumble.ts` as CSS keyframes in % of the icon, so one animation fits both sizes. A test proves the book never sinks into or leaves the ground. Still for people who ask for less motion.
+- **Alternatives:** rolling along the bar, riding the progress, a smooth spin (demos 2 to 4); a 32px book.

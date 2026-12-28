@@ -9,6 +9,7 @@
  * the filings and the changes to the risk factors between two years
  * (?changes=2024; the newest two by default) (?tab=text; Numbers by default).
  */
+import { LoadingLine } from "@/components/loading-book";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AskPanel } from "@/components/ask-panel";
@@ -45,7 +46,7 @@ import { fiscalYearsLabel, initialNumberCount } from "@/lib/web/years";
 export default function CompanyPage({ params, searchParams }: PageProps<"/company/[ticker]">) {
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-10 px-4 pt-4 pb-20">
-      <Suspense fallback={<p className="text-sm text-gray-500">Loading…</p>}>
+      <Suspense fallback={<LoadingLine className="text-sm text-gray-500">Loading…</LoadingLine>}>
         <Report params={params} searchParams={searchParams} />
       </Suspense>
     </main>

@@ -7,8 +7,8 @@
  * never cause downloads or Claude calls. If a part can't be loaded, the page
  * opens with the rest and says what is missing.
  *
- * While it loads: the bar at the top (load-bar.tsx), a rolling book, what is
- * done so far, and companies that are ready to look at. The load goes on
+ * While it loads: a rolling book above a progress bar, what is done so far,
+ * and companies that are ready to look at. The load goes on
  * when the visitor opens one of those.
  */
 import Link from "next/link";
@@ -17,7 +17,7 @@ import { useEffect, useState, useSyncExternalStore, useTransition, type ReactNod
 import { currentLoads, markSeen, noLoads, startLoad, subscribeToLoads } from "@/lib/prepare/jobs";
 import { FIRST_STEPS, type PrepareResult, type Step } from "@/lib/prepare/prepare";
 import type { FeaturedCompany } from "@/lib/web/featured";
-import { RollingBook } from "./rolling-book";
+import { LoadingBook, ProgressBar } from "./loading-book";
 import { usePercent } from "./use-percent";
 
 interface Props {
@@ -87,31 +87,33 @@ export function PrepareCompany({ ticker, name, ready, others, children }: Props)
       {refused ? (
         <p className={refused.kind === "error" ? "text-red-700" : "text-gray-700"}>{refused.message}</p>
       ) : (
-        <Loading steps={load?.steps ?? FIRST_STEPS} running={load?.state === "running"} />
+        <Loading name={name} steps={load?.steps ?? FIRST_STEPS} running={load?.state === "running"} />
       )}
       {others.length > 0 && <Meanwhile others={others} loading={!refused} />}
     </section>
   );
 }
 
-const MARK: Record<Step["state"], string> = { waiting: "", running: "", done: "✓", skipped: "–" };
+const MARK: Record<Step["state"], string> = { waiting: "", running: "•", done: "✓", skipped: "–" };
 const SAYS: Record<Step["state"], string> = { waiting: "waiting", running: "loading", done: "ready", skipped: "not loaded" };
 
-function Loading({ steps, running }: { steps: Step[]; running: boolean }) {
+function Loading({ name, steps, running }: { name: string; steps: Step[]; running: boolean }) {
   const percent = usePercent(steps, running);
   return (
     <div className="flex flex-col gap-3.5">
       <p className="max-w-3xl text-gray-700">
-        Getting everything ready: <span className="tabular-nums">{percent}%</span>. This takes a minute or two the first time anyone opens a company; after
-        that it opens at once.
+        Getting everything ready. This takes a minute or two the first time anyone opens a company; after that it opens at once.
       </p>
-      <div className="flex flex-col gap-x-14 gap-y-2 sm:flex-row sm:items-center">
-        <RollingBook />
+      <div className="flex flex-col gap-x-14 gap-y-6 pt-3 sm:flex-row sm:items-center">
+        <div className="flex w-full flex-col items-center sm:w-65">
+          <LoadingBook size="large" />
+          <ProgressBar name={name} percent={percent} className="h-2 w-full rounded-full" />
+        </div>
         <ul className="flex flex-col gap-2">
           {steps.map((s) => (
             <li key={s.id} className={`flex items-center gap-2.5 ${s.state === "waiting" || s.state === "skipped" ? "text-gray-500" : ""}`}>
               <span className="flex w-4 justify-center" aria-hidden>
-                {s.state === "running" ? <span className="inline-block size-3 animate-spin rounded-full border-2 border-gray-300 border-t-gray-700" /> : MARK[s.state]}
+                {MARK[s.state]}
               </span>
               {s.label}
               <span className="sr-only">: {SAYS[s.state]}</span>

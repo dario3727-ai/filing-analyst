@@ -8,6 +8,7 @@
  * showing the book is open, and clicking it again closes the panel.
  * Talks only to our own route POST /api/ask; the panel does the rest.
  */
+import { LoadingLine } from "./loading-book";
 import { useState } from "react";
 import type { AskResponse } from "@/lib/qa/ask";
 import { sourceLabel } from "@/lib/web/citation";
@@ -103,7 +104,7 @@ export function AskPanel({ ticker, companyName, report, fromYear, toYear, passag
         use only the filings, cite each claim, and check every figure against XBRL.
       </p>
 
-      {loading && <p className="text-sm text-gray-600">Searching the filings and writing a cited answer (usually 5–15 seconds)…</p>}
+      {loading && <LoadingLine className="text-sm text-gray-600">Searching the filings and writing a cited answer (usually 5–15 seconds)…</LoadingLine>}
       {error && <p className="text-sm text-red-700">{error}</p>}
 
       {result && (

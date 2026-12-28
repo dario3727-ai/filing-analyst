@@ -9,6 +9,7 @@
  * The browser asks the server for one report at a time, newest first, so
  * whatever finishes joins the reports in use; then for the comparisons.
  */
+import { LoadingBook } from "./loading-book";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { defaultYears, estimateTextLoad, formatUsd, formatWait } from "@/lib/text-load/estimate";
@@ -151,8 +152,8 @@ export function ReportTiles({ ticker, report, tiles }: Props) {
       </ul>
 
       {busy ? (
-        <p role="status" className="flex items-center gap-2">
-          <span className="inline-block size-3 animate-spin rounded-full border-2 border-gray-300 border-t-gray-700" aria-hidden />
+        <p role="status" className="flex items-center gap-2.5">
+          <LoadingBook />
           {progress.state === "downloading"
             ? `Downloading the FY${progress.year} ${report} and preparing it for search (${progress.done.length + 1} of ${progress.years.length})…`
             : progress.state === "comparing"

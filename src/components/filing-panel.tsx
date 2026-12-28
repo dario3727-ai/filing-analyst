@@ -20,6 +20,7 @@
  *   reopening is instant and nothing moves.
  * - It lives in the root layout, so changing tabs or years keeps it as it is.
  */
+import { CLOSED_BOOK_PATH, LoadingLine } from "./loading-book";
 import { itemNumber } from "@/lib/filings/items";
 import { pagesLabel } from "@/lib/filings/pages";
 import { usePathname } from "next/navigation";
@@ -126,7 +127,7 @@ async function fetchChoices(ticker: string): Promise<FilingChoices | null> {
 function ClosedBookIcon() {
   return (
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
+      <path d={CLOSED_BOOK_PATH} />
     </svg>
   );
 }
@@ -299,7 +300,7 @@ export function FilingPanelProvider({ children }: { children: ReactNode }) {
       setDoc({ filingId: memory.filingId, ticker: memory.ticker, passageText: memory.passageText, initialScroll: scrollFor(memory, memory.filingId) });
       return;
     }
-    setNote("Loading the report…");
+    setNote(null);
     const c = await fetchChoices(currentTicker);
     if (tickerRef.current !== currentTicker) return;
     const latest = c?.filings[0];
@@ -569,7 +570,7 @@ export function FilingPanelProvider({ children }: { children: ReactNode }) {
                     </p>
                   </div>
                 ) : (
-                  <p className="text-gray-500">{note ?? "Loading the report…"}</p>
+                  <p className="text-gray-500">{note ?? <LoadingLine>Loading the report…</LoadingLine>}</p>
                 )}
               </div>
             )}

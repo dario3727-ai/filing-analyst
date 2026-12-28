@@ -20,6 +20,7 @@
  *   hidden frames, and laying out a long filing took over a second when it
  *   reappeared.
  */
+import { LoadingLine } from "./loading-book";
 import { useEffect, useRef, useState } from "react";
 import { filingViewUrl } from "@/lib/web/filing-html";
 import { locate, snippetFor } from "@/lib/web/find-in-text";
@@ -225,7 +226,7 @@ export function FilingViewer({ filingId, passageText, initialScroll, title, visi
   return (
     // While covered, `inert` keeps it out of reach of the keyboard and screen readers.
     <div className="flex min-h-0 flex-1 flex-col" inert={!visible}>
-      {message && <p className="border-b border-gray-200 px-3 py-1 text-xs text-gray-600">{message}</p>}
+      {message && <p className="border-b border-gray-200 px-3 py-1 text-xs text-gray-600">{status === "loading" ? <LoadingLine>{message}</LoadingLine> : message}</p>}
       <iframe
         ref={frame}
         title={title}

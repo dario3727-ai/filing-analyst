@@ -7,6 +7,7 @@
  * by the Compare button where a pair of shown years has no comparison yet
  * (a failed or stopped run, or years downloaded earlier).
  */
+import { LoadingBook } from "./loading-book";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { RiskLoadOutcome } from "@/lib/text-load/web-risk-load";
@@ -69,8 +70,8 @@ export function CompareRisks({ ticker, missing }: { ticker: string; missing: [nu
           Compare the risk factors
         </button>
         {state.running && (
-          <span className="flex items-center gap-2" role="status">
-            <span className="inline-block size-3 animate-spin rounded-full border-2 border-gray-300 border-t-gray-700" aria-hidden />
+          <span className="flex items-center gap-2.5" role="status">
+            <LoadingBook />
             Comparing ({state.done} of {missing.length} done)…
           </span>
         )}
