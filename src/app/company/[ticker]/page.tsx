@@ -14,7 +14,7 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AskPanel } from "@/components/ask-panel";
 import { CompanyIntro } from "@/components/company-intro";
-import { NumbersYears } from "@/components/numbers-years";
+import { NumbersYears, YearButtons } from "@/components/numbers-years";
 import { NumbersTable } from "@/components/numbers-table";
 import { PairPicker } from "@/components/pair-picker";
 import { PageHeader } from "@/components/page-header";
@@ -146,7 +146,7 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
         have no machine-readable figures at the SEC.
       </p>
     ) : (
-    <NumbersYears years={years} initialCount={initialCount}>
+    <NumbersYears total={years.length} initialCount={initialCount}>
       {!own && (
         <p className="text-sm">
           No sector profile for &quot;{report.company.sector_profile}&quot;: generic metrics are applied.
@@ -174,7 +174,7 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
 
       <RedFlags groups={flags} newestYear={latest!} rules={profile.redFlags.map((r) => r.label)} />
 
-      <Section title="Key financials">
+      <Section title="Key financials" beside={<YearButtons />}>
         <NumbersTable
           title="Key financials"
           years={years}

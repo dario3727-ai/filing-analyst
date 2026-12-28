@@ -852,3 +852,7 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 ## 2026-12-28: No search box while another company loads
 - **Decision (the user's):** on a company's page, the search box is put away while a different company loads, and comes back when that load is ready or fails. The "Filer" name still leads to the home page, whose search box stays.
 - **Alternatives:** hiding it on the home page too (that page would have nothing left but its links); disabling it (still there, but doesn't work).
+
+## 2026-12-28: Round + and − on the Key financials line
+- **Decision (the user's design):** the buttons that add or remove a year are a plus and a minus in a circle, right after the "Key financials" title. At the right end of that line the floating book button covered them while scrolling. They were square and sat above the red flags. The range (FY2023–FY2025) is gone, because the table's own headings say it; "3 of 10 years" stays. With one year available there is nothing to add or remove, so they aren't shown.
+- **They still change** the Ratios table and the red flags too, as before.
