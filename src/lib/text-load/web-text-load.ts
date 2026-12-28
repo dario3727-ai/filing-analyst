@@ -16,6 +16,7 @@
  * Counts come from ingestion_runs (mode "text"), so they hold across servers.
  * Every outside lookup is passed in, so this is tested with fakes.
  */
+import { isNearlyFull, type SpaceUsed } from "../space.ts";
 import type { Env } from "../env.ts";
 import { reportName } from "../filings/forms.ts";
 import { UnreadableReportError, unreadableMessage, unreadableReason } from "../ingest/unreadable.ts";
@@ -46,8 +47,6 @@ export const DEFAULT_TEXT_HOURLY_PER_VISITOR = 10;
 /** Supabase free plan: 500 MB database, 1 GB file storage. Raise the settings after an upgrade. */
 export const DEFAULT_DATABASE_LIMIT_MB = 500;
 export const DEFAULT_STORAGE_LIMIT_MB = 1024;
-/** New downloads stop at this share of either limit. */
-export const FULL_AT = 0.9;
 
 const MB = 1024 * 1024;
 
@@ -87,7 +86,7 @@ export interface WebTextLoadDeps {
   runningSince(companyId: number): Promise<string | null>;
   /** Website 10-K downloads started since `since` (ISO), all or only this visitor's. */
   countSince(since: string, visitor?: string): Promise<number>;
-  spaceUsed(): Promise<{ databaseBytes: number; storageBytes: number }>;
+  spaceUsed(): Promise<SpaceUsed>;
   run(company: TextLoadCompany, year: number, visitor: string): Promise<{ seconds: number }>;
   nowMs(): number;
 }
@@ -133,7 +132,7 @@ export async function loadTenK(ticker: string, request: TextLoadRequest, deps: W
   if (mine >= deps.config.hourlyPerVisitor) {
     return {
       status: "limited",
-      message: `You've reached the limit of ${deps.config.hourlyPerVisitor} ${name} downloads per hour. Try again later; downloaded years still work.`,
+      message: `You've reached the limit of ${deps.config.hourlyPerVisitor} annual reports per hour. Try again later; downloaded years still work.`,
     };
   }
   const today = await deps.countSince(startOfUtcDay(now));
@@ -141,7 +140,7 @@ export async function loadTenK(ticker: string, request: TextLoadRequest, deps: W
     return { status: "limited", message: "The site has downloaded as many annual reports as it can today. Try again tomorrow (UTC); downloaded years still work." };
   }
   const space = await deps.spaceUsed();
-  if (space.databaseBytes >= FULL_AT * deps.config.databaseLimitBytes || space.storageBytes >= FULL_AT * deps.config.storageLimitBytes) {
+  if (isNearlyFull(space, deps.config)) {
     return { status: "full", message: "Filer's storage is nearly full, so new downloads are paused. Companies already downloaded still work." };
   }
 

@@ -832,3 +832,11 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 - **"Ready" now includes the comparisons** on the home page and here. NVIDIA was offered as ready while its two reports had never been compared, so opening it led to a second wait.
 - **Fixed:** the report panel read the page address in a way Next.js doesn't allow in a production build (the "1 Issue" notice). It now does so in its own small component. `next build` passes.
 - **Alternatives:** a 3D library such as three.js (about 150 KB for one small book); a video or GIF (blurry, and can't stop for less motion); a server that reports real progress (each part is one request with no halfway point to report); a list of all loads on its own page (rarely more than one).
+
+## 2026-12-27: Full check before going public (portfolio-ready, step 6)
+- **How:** the production build ran next to the development site with every limit set to 1, with storage counted as full, and with loading switched off, so each refusal was a real one and cost nothing.
+- **Checked:** all 48 stored companies open without errors; Ulta Beauty (new, US) loaded in 54 seconds while another company was on screen; Novartis (new, foreign) in 78 seconds; Shell (unreadable reports), Royal Bank of Canada (40-F), SPY (a fund) and an unknown ticker each explain themselves; every limit gives its message; ten pages at phone width don't scroll sideways.
+- **Decision: "storage nearly full" now also stops new companies.** It only stopped annual reports and introductions, so a full database would still have taken in new companies' numbers. Old numbers are still refreshed, because that replaces rows. One shared check: `lib/space.ts`.
+- **Decision: an own "not found" page** with the search box, instead of the framework's bare 404 with a report button that had nothing to open.
+- **Fixed:** the hourly limit said "20-F downloads" though it counts every company's reports; it now says "annual reports".
+- **Alternatives:** testing limits by really reaching them (slow and paid); refusing refreshes too when full (visitors would see old numbers for no gain).

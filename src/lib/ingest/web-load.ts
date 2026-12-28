@@ -16,6 +16,8 @@
  *    "loading", and the page asks again shortly;
  *  - this visitor started too many loads in the last hour, or the site too
  *    many today (UTC) → limited;
+ *  - Filer's storage is nearly full (space.ts) → full; refreshes go on, since
+ *    they replace numbers rather than add them;
  *  - otherwise run it. Requests to this server for the same ticker while it
  *    runs share that one run.
  * Counts come from ingestion_runs, so they hold across servers. Checking and
@@ -36,6 +38,7 @@ export type LoadOutcome =
   | { status: "not_found" }
   | { status: "disabled"; message: string }
   | { status: "limited"; message: string }
+  | { status: "full"; message: string }
   | { status: "no_data"; message: string }
   | { status: "failed"; message: string };
 
@@ -80,6 +83,8 @@ export interface WebLoadDeps {
   runningSince(ticker: string): Promise<string | null>;
   /** Website loads started since `since` (ISO), all or only this visitor's. */
   countLoadsSince(since: string, visitor?: string): Promise<number>;
+  /** Whether the database or file storage is nearly full (space.ts). */
+  nearlyFull(): Promise<boolean>;
   run(ticker: string, visitor: string, reason: LoadReason): Promise<void>;
   nowMs(): number;
 }
@@ -121,6 +126,9 @@ export async function loadCompanyNumbers(ticker: string, deps: WebLoadDeps): Pro
   if (await isRunning(ticker, deps)) return { status: "loading" };
   const refusal = await capRefusal(deps);
   if (refusal) return refusal;
+  if (await deps.nearlyFull()) {
+    return { status: "full", message: "Filer's storage is nearly full, so new companies are paused. Companies already loaded still work." };
+  }
   return start(ticker, deps, "first_load");
 }
 

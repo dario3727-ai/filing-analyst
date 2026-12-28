@@ -12,6 +12,8 @@ import { NO_ANNUAL_REPORT, noAnnualReportFromRunError } from "@/lib/ingest/no-an
 import { runNumbersIngest } from "@/lib/ingest/numbers-run";
 import { loadCompanyNumbers, webLoadConfig, type LoadOutcome } from "@/lib/ingest/web-load";
 import { createSecClientFromEnv } from "@/lib/sec/client";
+import { isNearlyFull, readSpaceUsed } from "@/lib/space";
+import { textLoadConfig } from "@/lib/text-load/web-text-load";
 import { parseTicker } from "@/lib/web/filing-choices";
 import { visitorKey } from "@/lib/web/visitor";
 
@@ -22,6 +24,7 @@ const HTTP_STATUS: Record<LoadOutcome["status"], number> = {
   not_found: 404,
   disabled: 503,
   limited: 429,
+  full: 507,
   no_data: 422,
   failed: 502,
 };
@@ -107,6 +110,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tic
         if (error) throw new Error(`Counting website loads failed: ${error.message}`);
         return count ?? 0;
       },
+      nearlyFull: async () => isNearlyFull(await readSpaceUsed(db), textLoadConfig(process.env)),
       async run(t, v, reason) {
         // Hard cap: ticker list, submissions and up to 3 older pages, company facts and at most one filing's XBRL file, plus retries.
         const sec = createSecClientFromEnv(process.env, { maxRequests: 10 });

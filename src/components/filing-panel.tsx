@@ -67,6 +67,8 @@ interface FilingPanelApi {
   openPassage(filingId: number, ticker: string, passageText: string): void;
   /** The passage highlighted when the panel was opened with `openPassage`, else null. */
   activePassage: string | null;
+  /** The address names no company Filer knows: no report button (NoCompany, on the "not found" page). */
+  noCompany(): void;
   /** Slides the panel away; what it shows stays loaded. */
   close(): void;
 }
@@ -77,6 +79,14 @@ export function useFilingPanel(): FilingPanelApi {
   const api = useContext(PanelContext);
   if (!api) throw new Error("useFilingPanel must be used inside FilingPanelProvider");
   return api;
+}
+
+/** On the "not found" page: hides the report button. After ViewedCompany's layout effect, which goes by the address alone. */
+export function NoCompany() {
+  const { noCompany } = useFilingPanel();
+  const latest = useRef(noCompany);
+  useEffect(() => latest.current(), []);
+  return null;
 }
 
 /** The 10-K in the frame. `initialScroll` is used once, when that 10-K first loads. */
@@ -387,9 +397,10 @@ export function FilingPanelProvider({ children }: { children: ReactNode }) {
       openFiling,
       openPassage,
       activePassage: citation ? null : (doc?.passageText ?? null),
+      noCompany: () => viewCompany(null),
       close: () => setOpen(false),
     }),
-    [open, citation, showCitation, openFiling, openPassage, doc?.passageText],
+    [open, citation, showCitation, openFiling, openPassage, viewCompany, doc?.passageText],
   );
 
   const xbrl = citation !== null && isXbrl(citation);

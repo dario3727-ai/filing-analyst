@@ -109,7 +109,7 @@ describe("loadTenK", () => {
   it("limits a visitor per rolling hour and the site per UTC day", async () => {
     const asked: [string, string | undefined][] = [];
     const visitor = deps({ countSince: async (since, v) => (asked.push([since, v]), v ? 10 : 0) });
-    expect(await loadTenK("IMO", pick(2025), visitor)).toMatchObject({ status: "limited", message: expect.stringMatching(/10 10-K downloads per hour/) });
+    expect(await loadTenK("IMO", pick(2025), visitor)).toMatchObject({ status: "limited", message: expect.stringMatching(/10 annual reports per hour/) });
     expect(asked[0]).toEqual(["2026-12-20T11:00:00.000Z", "v1"]);
 
     const site = deps({ countSince: async (since, v) => (asked.push([since, v]), v ? 0 : 20) });

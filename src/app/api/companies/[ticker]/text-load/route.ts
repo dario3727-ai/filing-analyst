@@ -13,6 +13,7 @@ import { runTextLoad } from "@/lib/ingest/text-run";
 import { createSecClientFromEnv } from "@/lib/sec/client";
 import { loadTenK, textLoadConfig, type TextLoadCompany, type TextLoadOutcome } from "@/lib/text-load/web-text-load";
 import { createVoyageClientFromEnv } from "@/lib/voyage/client";
+import { readSpaceUsed } from "@/lib/space";
 import { parseTicker } from "@/lib/web/filing-choices";
 import { visitorKey } from "@/lib/web/visitor";
 
@@ -101,13 +102,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tic
         if (error) throw new Error(`Counting downloads failed: ${error.message}`);
         return count ?? 0;
       },
-      async spaceUsed() {
-        const { data, error } = await db.rpc("space_used");
-        if (error) throw new Error(`Reading space used failed: ${error.message}`);
-        const row = (data as { database_bytes: number | string; storage_bytes: number | string }[] | null)?.[0];
-        if (!row) throw new Error("Reading space used returned nothing");
-        return { databaseBytes: Number(row.database_bytes), storageBytes: Number(row.storage_bytes) };
-      },
+      spaceUsed: () => readSpaceUsed(db),
       async run(company, year, v) {
         // Hard caps: one document from the SEC (plus retries), a few Voyage requests.
         const sec = createSecClientFromEnv(process.env, { maxRequests: 5 });

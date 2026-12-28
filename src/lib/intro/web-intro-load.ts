@@ -10,7 +10,8 @@
  */
 import type { Env } from "../env.ts";
 import { startOfUtcDay } from "../ingest/web-load.ts";
-import { FULL_AT, textLoadConfig, type TextLoadConfig } from "../text-load/web-text-load.ts";
+import { isNearlyFull, type SpaceUsed } from "../space.ts";
+import { textLoadConfig, type TextLoadConfig } from "../text-load/web-text-load.ts";
 import { introState, type IntroFiling, type IntroRow } from "./state.ts";
 
 export type IntroOutcome =
@@ -53,7 +54,7 @@ export interface WebIntroDeps {
   runningSince(companyId: number): Promise<string | null>;
   /** Website intros started since `since` (ISO), all or only this visitor's. */
   countSince(since: string, visitor?: string): Promise<number>;
-  spaceUsed(): Promise<{ databaseBytes: number; storageBytes: number }>;
+  spaceUsed(): Promise<SpaceUsed>;
   run(company: IntroCompanyRow, filingId: number, visitor: string): Promise<unknown>;
   nowMs(): number;
 }
@@ -86,7 +87,7 @@ export async function loadIntro(ticker: string, deps: WebIntroDeps): Promise<Int
     return { status: "limited", message: `${later} the site has written as many as it can today. Try again tomorrow (UTC).` };
   }
   const space = await deps.spaceUsed();
-  if (space.databaseBytes >= FULL_AT * config.databaseLimitBytes || space.storageBytes >= FULL_AT * config.storageLimitBytes) {
+  if (isNearlyFull(space, config)) {
     return { status: "full", message: `${later} Filer's storage is nearly full, so new ones are paused.` };
   }
 

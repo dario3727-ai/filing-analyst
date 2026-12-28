@@ -11,6 +11,7 @@ import { createSecretClientFromEnv, createSupabaseStore } from "@/lib/ingest/sup
 import { runIntro } from "@/lib/intro/run";
 import { introConfig, loadIntro, type IntroCompanyRow, type IntroOutcome } from "@/lib/intro/web-intro-load";
 import { createSecClientFromEnv } from "@/lib/sec/client";
+import { readSpaceUsed } from "@/lib/space";
 import { parseTicker } from "@/lib/web/filing-choices";
 import { visitorKey } from "@/lib/web/visitor";
 
@@ -85,13 +86,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tic
         if (error) throw new Error(`Counting introductions failed: ${error.message}`);
         return count ?? 0;
       },
-      async spaceUsed() {
-        const { data, error } = await db.rpc("space_used");
-        if (error) throw new Error(`Reading space used failed: ${error.message}`);
-        const row = (data as { database_bytes: number | string; storage_bytes: number | string }[] | null)?.[0];
-        if (!row) throw new Error("Reading space used returned nothing");
-        return { databaseBytes: Number(row.database_bytes), storageBytes: Number(row.storage_bytes) };
-      },
+      spaceUsed: () => readSpaceUsed(db),
       async run(company, filingId, v) {
         if (!process.env.ANTHROPIC_API_KEY) throw new Error("ANTHROPIC_API_KEY is not set");
         const anthropic = new Anthropic({ maxRetries: 1, timeout: 25_000 });

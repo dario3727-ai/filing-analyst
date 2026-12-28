@@ -26,6 +26,7 @@ function deps(over: Partial<WebLoadDeps> = {}): WebLoadDeps & { run: ReturnType<
     knownNoAnnualReport: async () => null,
     runningSince: async () => null,
     countLoadsSince: async () => 0,
+    nearlyFull: async () => false,
     nowMs: () => NOW,
     ...over,
     run: vi.fn(over.run ?? (async () => undefined)),
@@ -46,6 +47,14 @@ describe("loadCompanyNumbers", () => {
     expect(await loadCompanyNumbers("ZZZZQ", unknown)).toEqual({ status: "not_found" });
     expect(loaded.run).not.toHaveBeenCalled();
     expect(unknown.run).not.toHaveBeenCalled();
+  });
+
+  it("refuses new companies when storage is nearly full, but still refreshes old numbers", async () => {
+    const first = deps({ nearlyFull: async () => true });
+    expect(await loadCompanyNumbers("AAPL", first)).toMatchObject({ status: "full", message: expect.stringMatching(/nearly full/) });
+    expect(first.run).not.toHaveBeenCalled();
+    const old = deps({ nearlyFull: async () => true, numbersUpdatedAt: async () => OLD });
+    expect(await loadCompanyNumbers("TGT", old)).toEqual({ status: "refreshed" });
   });
 
   it("answers 'loading' while another load of the company is recent, but not for a stale one", async () => {
