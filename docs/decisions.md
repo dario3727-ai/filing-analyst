@@ -862,3 +862,7 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 - **The rules checked** moved to a drop-down at the top right, which opens over the page instead of pushing it down.
 - **When none fired** it names the years ("No red flags in FY2023–FY2025"), so it stays true while flags from earlier years are folded.
 - **Alternatives:** a box that scrolls inside (hides flags without saying so); only a count, never the flags of the latest years (the most important ones would need a click).
+
+## 2026-12-28: Changes from the Claude Design copy
+- **Decision (the user's, from comments on the design copy):** the round + and − are at the right end of the "Key financials" line, centered under "3 of 10 years". This replaces their place beside the title, chosen earlier the same day. The floating book button stays put and can pass over them while scrolling; the user prefers that to moving it.
+- **Removed:** the gray lines under the intro ("Written by AI (Claude)…" and "10-Ks in use… Fiscal year ends… Numbers updated…"). The weekly check for newer numbers still runs, without its "checking" text.

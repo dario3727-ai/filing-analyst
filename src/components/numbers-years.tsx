@@ -60,16 +60,19 @@ export function YearButtons() {
   // Buttons big enough for a thumb around smaller circles.
   const button = "flex h-11 w-10 items-center justify-center text-black hover:text-gray-600 disabled:cursor-default disabled:text-gray-300";
   return (
-    <div className="-my-2 flex items-center">
-      <button type="button" className={button} onClick={() => change(count + 1)} disabled={count >= total} aria-label="Show one more year">
-        <RoundIcon path="M7 12h10M12 7v10" />
-      </button>
-      <button type="button" className={button} onClick={() => change(count - 1)} disabled={count <= 1} aria-label="Show one year fewer">
-        <RoundIcon path="M7 12h10" />
-      </button>
-      <span className="ml-1.5 text-sm whitespace-nowrap text-gray-500" aria-live="polite">
+    // Rises into the space above the title, so the table below doesn't move.
+    <div className="-mt-6 -mb-2 flex flex-col items-end">
+      <span className="-mb-1 text-sm whitespace-nowrap text-gray-500" aria-live="polite">
         {count} of {total} years
       </span>
+      <div className="mr-0.5 flex">
+        <button type="button" className={button} onClick={() => change(count + 1)} disabled={count >= total} aria-label="Show one more year">
+          <RoundIcon path="M7 12h10M12 7v10" />
+        </button>
+        <button type="button" className={button} onClick={() => change(count - 1)} disabled={count <= 1} aria-label="Show one year fewer">
+          <RoundIcon path="M7 12h10" />
+        </button>
+      </div>
     </div>
   );
 }

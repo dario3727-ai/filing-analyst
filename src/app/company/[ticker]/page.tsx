@@ -33,7 +33,7 @@ import { genericProfile } from "@/metrics/profiles/generic";
 import { sectorCaveat } from "@/lib/ingest/sector";
 import { reportingCurrency } from "@/metrics/currency";
 import { standardNote, standardsByYear } from "@/metrics/standard";
-import { formatDate, formatMoney, formatMonthDay } from "@/lib/web/format";
+import { formatDate, formatMoney } from "@/lib/web/format";
 import { featuredCompanies, WAITING_COUNT } from "@/lib/web/featured";
 import { findSecTicker, listFeaturedCandidates, loadReport, secTickerForCik, toFact, type ReportData } from "@/lib/web/queries";
 import { buildInputTable, buildRatioTable, describeRedFlags, Footnotes, groupRedFlags, profileTags } from "@/lib/web/report";
@@ -88,24 +88,13 @@ async function Report({ params, searchParams }: Pick<PageProps<"/company/[ticker
 }
 
 function CompanySection({ report }: { report: ReportData }) {
-  const { company, filings, textYears } = report;
-  const inUse = reportName(filings.filter((f) => textYears.includes(f.fiscal_year)).map((f) => f.form));
+  const { company, filings } = report;
   return (
     <section className="flex max-w-3xl flex-col gap-3.5">
       <h1 className="text-[32px] leading-[1.15] font-semibold tracking-tight">{company.name}</h1>
       <CompanyIntro ticker={company.ticker} filings={filings} intros={report.intros} />
-      <SmallPrint>
-        {textYears.length > 0 && (
-          <>
-            {inUse}
-            {textYears.length > 1 && "s"} in use: {fiscalYearsLabel(textYears)}.{" "}
-          </>
-        )}
-        {company.fiscal_year_end && <>Fiscal year ends {formatMonthDay(company.fiscal_year_end)}. </>}
-        {report.numbersUpdatedAt && <>Numbers updated from the SEC {formatDate(report.numbersUpdatedAt)}.</>}
-        {/* A week or older: check the SEC for newer numbers in the background (decisions 2026-12-19). */}
-        {report.numbersStale && <RefreshNumbers ticker={company.ticker} />}
-      </SmallPrint>
+      {/* A week or older: check the SEC for newer numbers in the background (decisions 2026-12-19). */}
+      {report.numbersStale && <RefreshNumbers ticker={company.ticker} />}
     </section>
   );
 }

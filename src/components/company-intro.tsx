@@ -38,7 +38,6 @@ export function CompanyIntro({ ticker, filings, intros }: { ticker: string; fili
               </span>
             ))}
           </p>
-          <p className="text-sm text-gray-500">Written by AI (Claude) from the {from}. Each book opens the passage a sentence came from.</p>
         </>
       )}
       {shown && write && <WriteIntro key={write.id} ticker={ticker} />}
