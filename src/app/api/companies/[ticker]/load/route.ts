@@ -1,6 +1,6 @@
 /**
  * POST /api/companies/AAPL/load
- * Loads a company's numbers from the SEC (numbers-only run: about 3 SEC
+ * Loads a company's numbers from the SEC (numbers-only run: 3 to 7 SEC
  * requests, no AI) when its page is first visited (decisions 2026-12-18).
  * Server only: it writes with the SECRET key, which never reaches the browser.
  * Answers { status: "loaded" | "loading" | ... }; see web-load.ts. Switched
@@ -108,7 +108,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tic
         return count ?? 0;
       },
       async run(t, v, reason) {
-        // Hard cap: ticker list, submissions, company facts and at most one filing's XBRL file, plus retries.
+        // Hard cap: ticker list, submissions and up to 3 older pages, company facts and at most one filing's XBRL file, plus retries.
         const sec = createSecClientFromEnv(process.env, { maxRequests: 10 });
         await runNumbersIngest(t, new Date().getFullYear(), { sec, store: createSupabaseStore(db), source: "web", visitor: v, reason });
       },

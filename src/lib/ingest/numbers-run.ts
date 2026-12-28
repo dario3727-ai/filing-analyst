@@ -4,7 +4,7 @@
  * (records the company's recent 10-Ks without downloading them) → company
  * facts (only the concepts its profile reads) → ratios → red flags.
  * Works for 10-K, 20-F and 40-F filers (decisions 2026-12-21).
- * No 10-K downloads, no parsing, no embeddings, no AI: about 3 SEC requests
+ * No 10-K downloads, no parsing, no embeddings, no AI: 3 to 7 SEC requests
  * and a few seconds. Logged in ingestion_runs like a full run.
  */
 import { NO_ANNUAL_REPORT, NoAnnualReportError } from "./no-annual-report.ts";
@@ -19,8 +19,8 @@ import { ingestSubmissions } from "./submissions-step.ts";
 
 /**
  * 10-Ks recorded (not downloaded) for a website load: those of the latest 10
- * fiscal years that are on the SEC's first page of filings (no extra
- * requests; numbers don't need them, and text loading comes later).
+ * fiscal years on the SEC's first page of filings and up to 3 older pages.
+ * The numbers don't need them; the year tiles offer them (decisions 2026-12-27).
  */
 export const WEB_LOAD_YEARS = 10;
 
@@ -56,7 +56,7 @@ export async function runNumbersIngest(
   const counts: Record<string, number> = {};
 
   try {
-    const submissions = await ingestSubmissions(sec, store, { ticker, fromYear, toYear: currentYear }, 0, true);
+    const submissions = await ingestSubmissions(sec, store, { ticker, fromYear, toYear: currentYear }, true);
     counts.filings = submissions.tenKs.length;
     await store.updateRun(runId, { company_id: submissions.companyId, step: "submissions", counts });
 

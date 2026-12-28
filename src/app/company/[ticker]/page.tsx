@@ -2,31 +2,29 @@
  * Results page: /company/WMT. Lists everything the pipeline has stored for
  * one company (look: decisions 2026-12-27). Numbers and text pick their years apart
  * (decisions 2026-12-01): numbers show the latest 3 fiscal years, widened
- * or narrowed in place (?years=5); text covers the latest 2 downloaded
- * 10-Ks, with the next prior one addable (?textYears=3).
+ * or narrowed in place (?years=5); text covers every downloaded report
+ * (decisions 2026-12-27), shown as year tiles.
  * Below the company details, Numbers / Text tabs split the sections:
- * red flags, financials, ratios, filings and XBRL facts vs Ask the filings
- * and What changed (?tab=text; Numbers by default).
+ * red flags, financials, ratios and XBRL facts vs the reports in use, Ask
+ * the filings and What changed (?tab=text; Numbers by default).
  */
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AskPanel } from "@/components/ask-panel";
 import { CompanyIntro } from "@/components/company-intro";
-import { DownloadTenKs } from "@/components/download-10ks";
-import { OpenFilingButton } from "@/components/filing-panel";
 import { LoadCompany, RefreshNumbers } from "@/components/load-company";
 import { NumbersYears } from "@/components/numbers-years";
 import { NumbersTable } from "@/components/numbers-table";
 import { PageHeader } from "@/components/page-header";
 import { Section, SmallPrint } from "@/components/page-section";
 import { RedFlags } from "@/components/red-flags";
+import { ReportContents } from "@/components/report-contents";
 import { ReportTabs } from "@/components/report-tabs";
+import { ReportTiles } from "@/components/report-tiles";
 import { RiskChanges } from "@/components/risk-changes";
 import { readsText, reportName } from "@/lib/filings/forms";
-import { itemNumber } from "@/lib/filings/items";
 import { unreadableMessage, unreadableReason } from "@/lib/ingest/unreadable";
 import { consecutivePairs } from "@/lib/risks/pipeline";
-import { TextYears } from "@/components/text-years";
 import { getProfile } from "@/metrics/profiles";
 import { genericProfile } from "@/metrics/profiles/generic";
 import { sectorCaveat } from "@/lib/ingest/sector";
@@ -35,8 +33,9 @@ import { standardNote, standardsByYear } from "@/metrics/standard";
 import { formatDate, formatMoney, formatMonthDay } from "@/lib/web/format";
 import { findSecTicker, loadReport, secTickerForCik, toFact, type ReportData } from "@/lib/web/queries";
 import { buildInputTable, buildRatioTable, describeRedFlags, Footnotes, groupRedFlags, profileTags } from "@/lib/web/report";
+import { reportTiles } from "@/lib/web/report-tiles";
 import { parseTab, type ReportTab } from "@/lib/web/tabs";
-import { describeYears, fiscalYearsLabel, initialNumberCount, nextPriorYear } from "@/lib/web/years";
+import { fiscalYearsLabel, initialNumberCount } from "@/lib/web/years";
 
 export default function CompanyPage({ params, searchParams }: PageProps<"/company/[ticker]">) {
   return (
@@ -52,7 +51,7 @@ async function Report({ params, searchParams }: Pick<PageProps<"/company/[ticker
   const { ticker } = await params;
   const query = await searchParams;
   const known = await findSecTicker(ticker);
-  const report = await loadReport(ticker, query.textYears, known?.cik);
+  const report = await loadReport(ticker, known?.cik);
   if (!report) {
     // Not loaded: a real SEC company gets a page saying so; anything else is a 404.
     if (!known) notFound();
@@ -87,12 +86,19 @@ function NotLoaded({ company }: { company: { ticker: string; name: string; cik: 
 }
 
 function CompanySection({ report }: { report: ReportData }) {
-  const { company, filings } = report;
+  const { company, filings, textYears } = report;
+  const inUse = reportName(filings.filter((f) => textYears.includes(f.fiscal_year)).map((f) => f.form));
   return (
     <section className="flex max-w-3xl flex-col gap-3.5">
       <h1 className="text-[32px] leading-[1.15] font-semibold tracking-tight">{company.name}</h1>
       <CompanyIntro ticker={company.ticker} filings={filings} intros={report.intros} />
       <SmallPrint>
+        {textYears.length > 0 && (
+          <>
+            {inUse}
+            {textYears.length > 1 && "s"} in use: {fiscalYearsLabel(textYears)}.{" "}
+          </>
+        )}
         {company.fiscal_year_end && <>Fiscal year ends {formatMonthDay(company.fiscal_year_end)}. </>}
         {report.numbersUpdatedAt && <>Numbers updated from the SEC {formatDate(report.numbersUpdatedAt)}.</>}
         {/* A week or older: check the SEC for newer numbers in the background (decisions 2026-12-19). */}
@@ -206,54 +212,6 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
         </SmallPrint>
       </Section>
 
-      <Section title="Annual reports">
-        <div className="overflow-x-auto">
-          {/* Minimum width: on phones the table scrolls sideways instead of squeezing section titles into a sliver. */}
-          <table className="w-full min-w-[44rem] border-collapse text-sm">
-            <thead>
-              <tr>
-                <th className={th}>FY</th>
-                <th className={th}>Filed</th>
-                <th className={th}>Status</th>
-                <th className={th}>Sections (pages · words)</th>
-                <th className={th}>Passages</th>
-              </tr>
-            </thead>
-            <tbody>
-              {downloaded.map((f) => (
-                <tr key={f.id}>
-                  <td className={td}>
-                    {/* Opens this 10-K in the side panel (decisions 2026-12-02). */}
-                    <OpenFilingButton filingId={Number(f.id)} ticker={report.company.ticker}>
-                      FY{f.fiscal_year} {f.form}
-                    </OpenFilingButton>
-                    <div className="text-xs text-gray-500">period ends {f.period_end}</div>
-                  </td>
-                  <td className={td}>{f.filed_at}</td>
-                  <td className={td}>{f.status === "failed" ? "Can't be searched" : f.status === "embedded" ? "Searchable" : "Saved, not searchable yet"}</td>
-                  <td className={td}>
-                    {f.sections.length === 0 ? (
-                      "none"
-                    ) : (
-                      <ul>
-                        {[...f.sections]
-                          .sort((a, b) => a.page_start - b.page_start)
-                          .map((s) => (
-                            <li key={s.item}>
-                              Item {itemNumber(s.item, f.form)}: {s.title} ({s.page_end > 1 && `p. ${s.page_start}–${s.page_end} · `}{s.word_count.toLocaleString("en-US")})
-                            </li>
-                          ))}
-                      </ul>
-                    )}
-                  </td>
-                  <td className={`${td} text-right tabular-nums`}>{f.passages ?? "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Section>
-
       <Section
         title={`All XBRL facts for FY${latest} (${latestFacts.length})`}
       >
@@ -287,59 +245,42 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
     </NumbersYears>
     );
 
-  // Years ready to search; the rest (including a download that stopped halfway) can still be downloaded.
-  const ready = report.filings.filter((f) => f.status === "embedded").map((f) => f.fiscal_year);
   // Text is read from 10-Ks and 20-Fs; a 40-F's is in attached documents Filer doesn't read yet (decisions 2026-12-21).
   const withText = report.filings.filter((f) => readsText(f.form));
   const otherForm = report.filings.find((f) => !readsText(f.form))?.form;
-  // Tried, but the text can't be searched: said once, and not offered again.
-  const unreadable = withText.filter((f) => f.status === "failed");
-  const offered = withText.filter((f) => f.status !== "failed").map((f) => f.fiscal_year);
   const name = reportName(withText.map((f) => f.form));
   const shownName = reportName(withText.filter((f) => textYears.includes(f.fiscal_year)).map((f) => f.form));
-  const unreadableNotes = unreadable.map((f) => (
-    <p key={f.id} className="text-sm text-gray-600">
-      {unreadableMessage([f.fiscal_year], f.form, unreadableReason(f))}
-    </p>
-  ));
-  const moreYears = offered.filter((y) => !ready.includes(y)).sort((a, b) => a - b);
+  // Tried, but the text can't be searched: the tile says so, and why is said here.
+  const unreadable = withText.filter((f) => f.status === "failed");
+  const reports = (
+    <Section title={`${name}s Filer reads`}>
+      <p className="text-gray-700">
+        {textYears.length === 0
+          ? `None yet. Add ${name}s to ask questions about them and see what changed from year to year.`
+          : `Ask the filings searches the ${textYears.length === 1 ? "report" : `${textYears.length} reports`} in use${
+              textYears.length === 1 ? ". Add a second year to see what changed." : ", and What changed compares each one with the year before."
+            }`}
+        {years.length > 0 && ` The Numbers tab doesn't need them: it already has ${fiscalYearsLabel(years)} from the SEC's data.`}
+      </p>
+      <ReportTiles ticker={report.company.ticker} report={name} tiles={reportTiles(withText, textYears)} />
+      {unreadable.map((f) => (
+        <SmallPrint key={f.id}>{unreadableMessage([f.fiscal_year], f.form, unreadableReason(f))}</SmallPrint>
+      ))}
+      <ReportContents ticker={report.company.ticker} filings={downloaded} />
+    </Section>
+  );
   const text =
-    textYears.length === 0 && withText.length === 0 && otherForm ? (
+    withText.length === 0 ? (
       <p>
-        {report.company.name} files its annual report on Form {otherForm}. Filer reads the numbers in those, but not the text yet (it
-        is in separate attached documents), so Ask the filings and What changed aren&apos;t available for this company.
+        {otherForm
+          ? `${report.company.name} files its annual report on Form ${otherForm}. Filer reads the numbers in those, but not the text yet (it is in separate attached documents), so Ask the filings and What changed aren't available for this company.`
+          : `The SEC lists no annual report for ${report.company.name} in the last 10 years, so there is no text to search.`}
       </p>
     ) : textYears.length === 0 ? (
-      <>
-        {unreadableNotes}
-        {(offered.length > 0 || unreadable.length === 0) && (
-          <DownloadTenKs
-            ticker={report.company.ticker}
-            companyName={report.company.name}
-            report={name}
-            // Every report listed for the company (the numbers load lists the last 10 years).
-            available={offered}
-          />
-        )}
-      </>
+      reports
     ) : (
     <>
-      {unreadableNotes}
-      <TextYears years={textYears} addable={nextPriorYear(report.selectable, textYears)} />
-      {moreYears.length > 0 && (
-        <details className="text-sm">
-          <summary className="cursor-pointer text-gray-700 underline">Download more {name}s ({describeYears(moreYears)} available)</summary>
-          <div className="mt-3">
-            <DownloadTenKs
-              ticker={report.company.ticker}
-              companyName={report.company.name}
-              report={name}
-              available={offered}
-              downloaded={ready}
-            />
-          </div>
-        </details>
-      )}
+      {reports}
 
       <Section title="Ask the filings">
         <AskPanel

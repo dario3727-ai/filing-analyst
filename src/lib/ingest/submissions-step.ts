@@ -5,7 +5,7 @@
  */
 import type { SecClient } from "../sec/client.ts";
 import { formatFiscalYearEnd } from "../fiscal-year.ts";
-import { olderPagesNeeded, parseFilingColumns, parseSubmissions, selectTenKs, type TenK } from "../sec/submissions.ts";
+import { likelyAnnualReportPages, parseFilingColumns, parseSubmissions, selectTenKs, type TenK } from "../sec/submissions.ts";
 import { findCompany, parseCompanyTickers } from "../sec/tickers.ts";
 import { COMPANY_TICKERS_URL, submissionsPageUrl, submissionsUrl } from "../sec/urls.ts";
 import type { IngestArgs } from "./args.ts";
@@ -13,7 +13,7 @@ import { classifyNoAnnualReport, NoAnnualReportError } from "./no-annual-report.
 import { sectorProfileForSic } from "./sector.ts";
 import type { IngestStore } from "./store.ts";
 
-/** Hard cap on older submissions pages fetched per company. */
+/** Hard cap on older submissions pages fetched per company, on the command line and on the website. */
 export const MAX_OLDER_PAGES = 3;
 
 export interface SubmissionsStepResult {
@@ -36,8 +36,6 @@ export async function ingestSubmissions(
   sec: SecClient,
   store: IngestStore,
   args: IngestArgs,
-  /** Older filing pages to fetch at most; website loads use 0 (decisions 2026-12-18). */
-  maxOlderPages = MAX_OLDER_PAGES,
   /** Throw NoAnnualReportError, before storing anything, when the window has no annual report (website loads). */
   requireTenKs = false,
 ): Promise<SubmissionsStepResult> {
@@ -46,13 +44,18 @@ export async function ingestSubmissions(
   const company = findCompany(parseCompanyTickers(await sec.getJson(COMPANY_TICKERS_URL)), args.ticker);
   const submissions = parseSubmissions(await sec.getJson(submissionsUrl(company.cik)));
 
-  const pages = olderPagesNeeded(submissions, args.fromYear);
-  if (pages.length > maxOlderPages) {
-    warnings.push(`Window needs ${pages.length} older filing pages; fetched only the newest ${maxOlderPages}`);
+  const pages = likelyAnnualReportPages(submissions, args.fromYear);
+  if (pages.length > MAX_OLDER_PAGES) {
+    warnings.push(`Window needs ${pages.length} older filing pages; fetched only ${MAX_OLDER_PAGES}`);
   }
   const filings = [...submissions.recent];
-  for (const page of pages.slice(0, maxOlderPages)) {
-    filings.push(...parseFilingColumns(await sec.getJson(submissionsPageUrl(page)), `SEC submissions page ${page}`));
+  for (const page of pages.slice(0, MAX_OLDER_PAGES)) {
+    // These only add older reports, so a page that can't be read costs those years, not the whole load.
+    try {
+      filings.push(...parseFilingColumns(await sec.getJson(submissionsPageUrl(page)), `SEC submissions page ${page}`));
+    } catch (error) {
+      warnings.push(`Older filing page ${page} skipped: ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
 
   const tenKs = selectTenKs(filings, args.fromYear, args.toYear);
@@ -93,7 +96,7 @@ export async function ingestSubmissions(
     name: submissions.name,
     sectorProfile,
     tenKs,
-    olderPagesFetched: Math.min(pages.length, maxOlderPages),
+    olderPagesFetched: Math.min(pages.length, MAX_OLDER_PAGES),
     warnings,
   };
 }

@@ -63,6 +63,28 @@ describe("runNumbersIngest", () => {
     });
   });
 
+  it("lists older reports from the SEC's next page, for the year tiles", async () => {
+    const older = JSON.stringify({
+      accessionNumber: ["0000104169-22-000012"],
+      filingDate: ["2022-03-18"],
+      reportDate: ["2022-01-31"],
+      form: ["10-K"],
+      primaryDocument: ["wmt-20220131.htm"],
+      isInlineXBRL: [1],
+    });
+    const { sec } = fakeSec({ ...ROUTES, "https://data.sec.gov/submissions/CIK0000104169-submissions-001.json": older });
+    const store = createFakeStore();
+    await runNumbersIngest("WMT", 2025, { sec, store, now: () => "T", source: "web" });
+    expect([...store.filings.values()].map((f) => f.fiscal_year)).toContain(2021);
+  });
+
+  it("still loads the numbers when that older page can't be read, and logs it", async () => {
+    const store = createFakeStore();
+    const result = await runNumbersIngest("WMT", 2025, { sec: fakeSec(ROUTES).sec, store, now: () => "T", source: "web" });
+    expect(result.facts).toBeGreaterThan(0);
+    expect(store.runs.get(1)).toMatchObject({ status: "success", error: expect.stringMatching(/submissions-001\.json skipped/) });
+  });
+
   it("computes the same ratios as a full run from fewer stored facts", async () => {
     // The trimmed fixture only has concepts the profile reads; add one it doesn't.
     const companyFacts = JSON.parse(ROUTES["https://data.sec.gov/api/xbrl/companyfacts/CIK0000104169.json"]!) as {

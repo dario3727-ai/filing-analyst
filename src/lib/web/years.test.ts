@@ -4,11 +4,9 @@ import {
   fiscalYearsLabel,
   initialNumberCount,
   isShown,
-  nextPriorYear,
   numberYears,
   parseCount,
   selectableYears,
-  textYears,
   urlWithCount,
   yearsInRange,
 } from "./years.ts";
@@ -54,27 +52,6 @@ describe("parseCount and initialNumberCount", () => {
     expect(initialNumberCount(undefined, 2)).toBe(2);
     expect(initialNumberCount("8", 10)).toBe(8);
     expect(initialNumberCount("8", 0)).toBe(0);
-  });
-});
-
-describe("textYears and nextPriorYear", () => {
-  const run = [2023, 2024, 2025];
-  it("defaults to the latest two downloaded years", () => {
-    expect(textYears(run, undefined)).toEqual([2024, 2025]);
-  });
-  it("adds prior years on request, up to the whole run", () => {
-    expect(textYears(run, "3")).toEqual(run);
-    expect(textYears(run, "9")).toEqual(run);
-  });
-  it("never shows fewer than two, or all there is", () => {
-    expect(textYears(run, "1")).toEqual([2024, 2025]);
-    expect(textYears([2025], undefined)).toEqual([2025]);
-    expect(textYears([], undefined)).toEqual([]);
-  });
-  it("offers the year before the oldest shown only when it's downloaded", () => {
-    expect(nextPriorYear(run, [2024, 2025])).toBe(2023);
-    expect(nextPriorYear(run, run)).toBeNull();
-    expect(nextPriorYear([], [])).toBeNull();
   });
 });
 

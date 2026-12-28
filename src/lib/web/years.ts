@@ -4,10 +4,9 @@
  * Numbers and text are separate:
  *  - Numbers (XBRL) show the latest 3 fiscal years by default; the reader
  *    can widen to 10 or narrow to 1. All XBRL years are stored already.
- *  - Text (Ask the filings, What changed) covers the latest 2 downloaded
- *    10-Ks by default; the reader can add the next prior year, but only
- *    one that's downloaded and keeps the years unbroken (a gap would mean
- *    a comparison across a missing year).
+ *  - Text (Ask the filings, What changed) covers every downloaded report in
+ *    the latest unbroken run of years (decisions 2026-12-27): a gap would
+ *    mean a comparison across a missing year.
  */
 
 export interface YearRange {
@@ -17,7 +16,6 @@ export interface YearRange {
 
 export const DEFAULT_NUMBER_YEARS = 3;
 export const MAX_NUMBER_YEARS = 10;
-export const DEFAULT_TEXT_YEARS = 2;
 
 /** The latest unbroken run of years: [2020, 2021, 2023, 2024] → [2023, 2024]. */
 export function selectableYears(downloaded: readonly number[]): number[] {
@@ -53,24 +51,6 @@ export function parseCount(value: unknown, fallback: number, min: number, max: n
 export function initialNumberCount(value: unknown, available: number): number {
   if (available === 0) return 0;
   return parseCount(value, DEFAULT_NUMBER_YEARS, 1, Math.min(MAX_NUMBER_YEARS, available));
-}
-
-/**
- * The text years, oldest first: the latest N of the downloaded unbroken run,
- * N from ?textYears= (default 2), never fewer than 2 (or all there is).
- */
-export function textYears(selectable: readonly number[], requested: unknown): number[] {
-  if (selectable.length === 0) return [];
-  const min = Math.min(DEFAULT_TEXT_YEARS, selectable.length);
-  const n = parseCount(requested, DEFAULT_TEXT_YEARS, min, selectable.length);
-  return selectable.slice(-n);
-}
-
-/** The year the "add" button offers: the one just before the oldest text year, if downloaded in the run. */
-export function nextPriorYear(selectable: readonly number[], shown: readonly number[]): number | null {
-  const oldest = shown[0];
-  if (oldest === undefined) return null;
-  return selectable.includes(oldest - 1) ? oldest - 1 : null;
 }
 
 /** { from: 2023, to: 2025 } → [2023, 2024, 2025] */

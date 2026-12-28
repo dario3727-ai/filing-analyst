@@ -16,7 +16,7 @@ import type { RatioRow, RedFlagRow } from "./report.ts";
 import type { RiskChangeRecord } from "./risk-view.ts";
 import { displayName } from "./company-name.ts";
 import type { FeaturedCandidate } from "./featured.ts";
-import { numberYears, selectableYears, textYears, type YearRange } from "./years.ts";
+import { numberYears, selectableYears, type YearRange } from "./years.ts";
 
 /** Hard cap on paged fact reads: 10 pages × 1,000 rows. */
 const FACT_PAGE_SIZE = 1000;
@@ -112,11 +112,9 @@ export interface FactRow {
 
 export interface ReportData {
   company: CompanyRow;
-  /** The latest unbroken run of downloaded 10-K years: what the text years can draw on. */
-  selectable: number[];
   /** Up to 10 fiscal years the numbers tables can show, oldest first (the page shows the latest 3 by default). */
   numberYears: number[];
-  /** Fiscal years Ask the filings and What changed cover, oldest first; empty without a downloaded 10-K. */
+  /** Fiscal years Ask the filings and What changed cover, oldest first: the latest unbroken run of downloaded reports. */
   textYears: number[];
   filings: FilingWithSections[];
   /** Facts for the number years. */
@@ -170,18 +168,15 @@ async function factsInRange(client: SupabaseClient, companyId: number, range: Ye
 }
 
 /**
- * Everything the results page shows for one company; null if the ticker
- * isn't loaded. `textYearsParam` is ?textYears= (how many downloaded years
- * the text covers; default 2).
- */
-/**
+ * Everything the results page shows for one company; null if the ticker isn't loaded.
+ *
  * A company is found by its CIK when the SEC lists the ticker (`secCik`), so
  * a company loaded under an old ticker is found under its new one, and a
  * reused ticker never shows the previous owner (decisions 2026-12-19). The
  * ticker is then shown as the SEC lists it today. Without an SEC listing
  * (delisted), the stored ticker is used.
  */
-export async function loadReport(ticker: string, textYearsParam: unknown, secCik?: string): Promise<ReportData | null> {
+export async function loadReport(ticker: string, secCik?: string): Promise<ReportData | null> {
   const client = db();
   const t = ticker.toUpperCase();
   const found = check(
@@ -208,8 +203,7 @@ export async function loadReport(ticker: string, textYearsParam: unknown, secCik
   ) as unknown as Omit<FilingWithSections, "passages">[];
 
   // Searchable only once embedded: a report can be stored just for the intro (intro/run.ts), or be unreadable ("failed").
-  const selectable = selectableYears(filingRows.filter((f) => f.status === "embedded").map((f) => f.fiscal_year));
-  const text = textYears(selectable, textYearsParam);
+  const text = selectableYears(filingRows.filter((f) => f.status === "embedded").map((f) => f.fiscal_year));
   const textRange: YearRange | null = text.length > 0 ? { from: text[0]!, to: text.at(-1)! } : null;
 
   const countFacts = client.from("financial_facts").select("id", { count: "exact", head: true }).eq("company_id", company.id);
@@ -288,7 +282,6 @@ export async function loadReport(ticker: string, textYearsParam: unknown, secCik
   const updatedAt = newestRatio[0]?.computed_at ?? null;
   return {
     company,
-    selectable,
     numberYears: numbers,
     textYears: text,
     filings: filingRows.map((f, i) => ({ ...f, passages: passages[i] ?? null })),

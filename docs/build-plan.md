@@ -125,7 +125,7 @@ Scope: numbers for 20-F and 40-F filers, text for 20-F filers. 40-F text comes a
 
 ## Portfolio-ready (planned 2026-12-27)
 - [x] Step 1 (2026-12-27): the new look on every page (header, landing page, tables with trend lines, red flags by rule, Ask and What changed restyled); checked at desktop and phone width on US and foreign companies
-- [ ] Step 2: annual reports as year tiles: in use, available to add, or unreadable, and what adding one gives, with its wait and cost
+- [x] Step 2 (2026-12-27): annual reports as year tiles: in use, available to add, or unreadable, and what adding one gives, with its wait and cost; every downloaded report is now in use
 - [ ] Step 3: What changed: titled "Changes made to Item 1A, Risk Factors", a picker for back-to-back years, New / Removed / Reworded as separate colored groups with counts
 - [ ] Step 4: opening a company uses every downloaded report, or downloads the two newest when there are none; loading ends only when everything is ready, the intro included
 - [ ] Step 5: loading screen: progress bar at the top, a rolling book cube, five ready companies to open meanwhile; loading goes on while the visitor looks at another company

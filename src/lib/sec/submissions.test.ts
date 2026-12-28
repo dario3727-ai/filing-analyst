@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  likelyAnnualReportPages,
   olderPagesNeeded,
   parseFilingColumns,
   parseSubmissions,
@@ -144,5 +145,28 @@ describe("parse errors (bad data never reaches the database)", () => {
       isInlineXBRL: [1, 0],
     };
     expect(() => parseFilingColumns(columns, "test")).toThrow(/"filingDate" has 1 entries, expected 2/);
+  });
+});
+
+describe("likelyAnnualReportPages", () => {
+  const filing = (form: string, filingDate: string) => ({ ...walmart.recent[0]!, form, filingDate, reportDate: `${Number(filingDate.slice(0, 4)) - 1}-12-31` });
+  // A bank-like list: the recent page reaches back a few months, and each older page covers four.
+  const pages = [
+    ["p1", "2025-07-01", "2025-10-31"],
+    ["p2", "2025-03-01", "2025-06-30"],
+    ["p3", "2024-11-01", "2025-02-28"],
+    ["p4", "2024-07-01", "2024-10-31"],
+    ["p5", "2024-03-01", "2024-06-30"],
+    ["p6", "2023-11-01", "2024-02-29"],
+  ].map(([name, filingFrom, filingTo]) => ({ name: name!, filingFrom: filingFrom!, filingTo: filingTo! }));
+  const bank = { ...walmart, recent: [filing("10-K", "2026-02-13"), filing("424B2", "2025-11-01")], olderPages: pages };
+
+  it("starts with the pages covering last year's filing date, and the year before's", () => {
+    expect(likelyAnnualReportPages(bank, 2020)).toEqual(["p3", "p6", "p1", "p2", "p4", "p5"]);
+  });
+
+  it("keeps the usual order without an annual report to go by, and asks for nothing when nothing is needed", () => {
+    expect(likelyAnnualReportPages({ ...bank, recent: [filing("424B2", "2025-11-01")] }, 2020)).toEqual(pages.map((p) => p.name));
+    expect(likelyAnnualReportPages(walmart, 2024)).toEqual([]);
   });
 });

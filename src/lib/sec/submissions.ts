@@ -159,6 +159,29 @@ export function olderPagesNeeded(sub: Submissions, fromYear: number): string[] {
 }
 
 /**
+ * The same pages, most useful first, for when only a few may be fetched. A
+ * bank can have dozens (JPMorgan: 58), but an annual report is filed around
+ * the same date every year, so the pages covering that date one year back,
+ * two years back and so on come first. The rest follow in their usual order.
+ */
+export function likelyAnnualReportPages(sub: Submissions, fromYear: number): string[] {
+  const needed = olderPagesNeeded(sub, fromYear);
+  const newest = sub.recent
+    .filter((f) => ANNUAL_REPORT_FORMS.includes(f.form))
+    .map((f) => f.filingDate)
+    .sort()
+    .at(-1);
+  if (newest === undefined) return needed;
+  const likely: string[] = [];
+  for (let year = Number(newest.slice(0, 4)) - 1; year >= fromYear; year--) {
+    const date = `${year}${newest.slice(4)}`;
+    const page = sub.olderPages.find((p) => p.filingFrom <= date && date <= p.filingTo);
+    if (page && needed.includes(page.name)) likely.push(page.name);
+  }
+  return [...new Set([...likely, ...needed])];
+}
+
+/**
  * The original annual reports (not amendments such as 10-K/A) whose fiscal year falls in
  * [fromYear, toYear], one per fiscal year (the latest filed if there are
  * several), sorted oldest first.
