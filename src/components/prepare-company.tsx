@@ -105,7 +105,7 @@ function Loading({ name, steps, running }: { name: string; steps: Step[]; runnin
         Getting everything ready. This takes a minute or two the first time anyone opens a company; after that it opens at once.
       </p>
       <div className="flex flex-col gap-x-14 gap-y-6 pt-3 sm:flex-row sm:items-center">
-        <div className="flex w-full flex-col items-center sm:w-65">
+        <div className="flex w-full flex-col items-center gap-2.5 sm:w-65">
           <LoadingBook size="large" />
           <ProgressBar name={name} percent={percent} className="h-2 w-full rounded-full" />
         </div>
