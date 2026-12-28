@@ -9,6 +9,7 @@
  * left out at the default 3) so a link opens with the same columns.
  */
 import { createContext, useContext, useState, type ReactNode } from "react";
+import { unfoldedAfter } from "@/lib/web/flag-fold";
 import { DEFAULT_NUMBER_YEARS, isShown, urlWithCount } from "@/lib/web/years";
 
 interface Shown {
@@ -16,9 +17,20 @@ interface Shown {
   /** How many years there are to show. */
   total: number;
   change: (next: number) => void;
+  /** The red flags box is unfolded for this many of the newest years (flag-fold.ts). */
+  unfolded: number;
+  setUnfolded: (years: number) => void;
 }
 
-const ShownContext = createContext<Shown>({ count: DEFAULT_NUMBER_YEARS, total: DEFAULT_NUMBER_YEARS, change: () => {} });
+const ShownContext = createContext<Shown>({
+  count: DEFAULT_NUMBER_YEARS,
+  total: DEFAULT_NUMBER_YEARS,
+  change: () => {},
+  unfolded: DEFAULT_NUMBER_YEARS,
+  setUnfolded: () => {},
+});
+
+export const useShownYears = () => useContext(ShownContext);
 
 interface Props {
   /** How many years the tables were rendered for. */
@@ -29,14 +41,16 @@ interface Props {
 
 export function NumbersYears({ total, initialCount, children }: Props) {
   const [count, setCount] = useState(initialCount);
+  const [unfolded, setUnfolded] = useState(DEFAULT_NUMBER_YEARS);
 
   function change(next: number) {
     const clamped = Math.min(total, Math.max(1, next));
     setCount(clamped);
+    setUnfolded((u) => unfoldedAfter(u, clamped));
     window.history.replaceState(window.history.state, "", urlWithCount(window.location.href, "years", clamped, DEFAULT_NUMBER_YEARS));
   }
 
-  return <ShownContext.Provider value={{ count, total, change }}>{children}</ShownContext.Provider>;
+  return <ShownContext.Provider value={{ count, total, change, unfolded, setUnfolded }}>{children}</ShownContext.Provider>;
 }
 
 /** The + and − above the first table: one more, or one fewer, year in both tables. */
@@ -86,15 +100,4 @@ export function YearCell({ age, header, className, title, children }: { age: num
       {children}
     </td>
   );
-}
-
-/** Anything tied to one year (a red flag), shown only while that year is. */
-export function ShownForAge({ age, children }: { age: number; children: ReactNode }) {
-  return isShown(age, useContext(ShownContext).count) ? <>{children}</> : null;
-}
-
-/** Shown only when none of these years is visible (e.g. "no red flags in the years shown"). */
-export function NoneShown({ ages, children }: { ages: number[]; children: ReactNode }) {
-  const { count } = useContext(ShownContext);
-  return ages.some((a) => isShown(a, count)) ? null : <>{children}</>;
 }

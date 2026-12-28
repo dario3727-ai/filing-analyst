@@ -856,3 +856,9 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 ## 2026-12-28: Round + and − on the Key financials line
 - **Decision (the user's design):** the buttons that add or remove a year are a plus and a minus in a circle, right after the "Key financials" title. At the right end of that line the floating book button covered them while scrolling. They were square and sat above the red flags. The range (FY2023–FY2025) is gone, because the table's own headings say it; "3 of 10 years" stays. With one year available there is nothing to add or remove, so they aren't shown.
 - **They still change** the Ratios table and the red flags too, as before.
+
+## 2026-12-28: The red flags box keeps its size
+- **Decision (the user's):** adding years to the tables no longer makes the red flags box grow. It shows the flags of the latest 3 years; flags from added years wait behind "+ Two more red flags in earlier years" at the bottom. The line keeps its place while empty, so nothing below moves. Unfolded flags stay, and years added after that fold again (`lib/web/flag-fold.ts`).
+- **The rules checked** moved to a drop-down at the top right, which opens over the page instead of pushing it down.
+- **When none fired** it names the years ("No red flags in FY2023–FY2025"), so it stays true while flags from earlier years are folded.
+- **Alternatives:** a box that scrolls inside (hides flags without saying so); only a count, never the flags of the latest years (the most important ones would need a click).
