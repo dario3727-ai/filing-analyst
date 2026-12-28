@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { startLoad, stepsOf, subscribeToLoads } from "./jobs.ts";
+import { currentLoads, markSeen, startLoad, subscribeToLoads } from "./jobs.ts";
 import type { PrepareIo } from "./prepare.ts";
 
 function io(plan: PrepareIo["plan"]): PrepareIo {
   const unexpected = () => Promise.reject(new Error("not expected"));
-  return { plan, numbers: unexpected, report: unexpected, compare: unexpected, intro: unexpected, sleep: async () => {} };
+  return { plan, numbers: unexpected, report: unexpected, compare: unexpected, intro: unexpected, sleep: async () => {}, now: () => 0 };
 }
 const nothingMissing = { numbers: false, inUse: [], reports: [], pairs: 0, intro: false };
+const load = (ticker: string) => currentLoads().find((l) => l.ticker === ticker);
 
 describe("startLoad", () => {
   it("runs one load per company, however often it is asked", async () => {
@@ -14,20 +15,32 @@ describe("startLoad", () => {
     const fake = io(async () => (plans++, nothingMissing));
     let changes = 0;
     const stop = subscribeToLoads(() => changes++);
-    const first = startLoad("AAA", fake);
-    expect(startLoad("AAA", fake)).toBe(first);
-    expect(stepsOf("AAA").length).toBeGreaterThan(0);
+    const first = startLoad("AAA", "Triple A", fake);
+    expect(startLoad("AAA", "Triple A", fake)).toBe(first);
+    expect(load("AAA")).toMatchObject({ name: "Triple A", state: "running", seen: false });
     expect(await first).toEqual({ opened: true, problems: [] });
     expect(plans).toBe(2);
     expect(changes).toBeGreaterThan(0);
-    // The finished list stays up until the page opens; a later load starts afresh.
-    expect(stepsOf("AAA")[0]).toMatchObject({ state: "done" });
     stop();
-    expect(startLoad("AAA", fake)).not.toBe(first);
+  });
+
+  it("keeps a load that finished on another page until it is seen, then starts afresh", async () => {
+    const fake = io(async () => nothingMissing);
+    const first = startLoad("CCC", "Triple C", fake);
+    markSeen("CCC"); // still running: nothing to have seen yet
+    await first;
+    expect(load("CCC")).toMatchObject({ state: "ready", seen: false });
+    expect(startLoad("CCC", "Triple C", fake)).toBe(first);
+    markSeen("CCC");
+    expect(load("CCC")).toMatchObject({ seen: true });
+    // The finished list stays up until the page opens.
+    expect(load("CCC")!.steps[0]).toMatchObject({ state: "done" });
+    expect(startLoad("CCC", "Triple C", fake)).not.toBe(first);
   });
 
   it("answers with an error, and can be started again, when the server can't be reached", async () => {
-    expect(await startLoad("BBB", io(() => Promise.reject(new Error("offline"))))).toMatchObject({ opened: false, kind: "error" });
-    expect(await startLoad("BBB", io(async () => nothingMissing))).toMatchObject({ opened: true });
+    expect(await startLoad("BBB", "Triple B", io(() => Promise.reject(new Error("offline"))))).toMatchObject({ opened: false, kind: "error" });
+    expect(load("BBB")).toMatchObject({ state: "failed" });
+    expect(await startLoad("BBB", "Triple B", io(async () => nothingMissing))).toMatchObject({ opened: true });
   });
 });

@@ -128,7 +128,7 @@ Scope: numbers for 20-F and 40-F filers, text for 20-F filers. 40-F text comes a
 - [x] Step 2 (2026-12-27): annual reports as year tiles: in use, available to add, or unreadable, and what adding one gives, with its wait and cost; every downloaded report is now in use
 - [x] Step 3 (2026-12-27): What changed: titled "Changes made to Item 1A, Risk Factors", a picker for back-to-back years, New / Removed / Reworded as separate colored groups with counts
 - [x] Step 4 (2026-12-27): opening a company uses every downloaded report, or downloads the two newest when there are none; loading ends only when everything is ready, the intro included
-- [ ] Step 5: loading screen: progress bar at the top, a rolling three-dimensional book (not a cube), five ready companies to open meanwhile; loading goes on while the visitor looks at another company
+- [x] Step 5 (2026-12-27): loading screen: progress bar at the top, a rolling three-dimensional book (not a cube), five ready companies to open meanwhile; loading goes on while the visitor looks at another company
 - [ ] Step 6: full check: new, foreign and unreadable companies, limits reached, phone size
 - **Done when:** a first-time visitor can open any company, understand what is loaded and why they are waiting, and reach every feature.
 

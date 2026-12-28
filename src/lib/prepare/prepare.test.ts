@@ -36,6 +36,7 @@ function site(start: Partial<LoadPlan>, overrides: Partial<PrepareIo> = {}, afte
       return { status: "done" };
     },
     sleep: async () => {},
+    now: () => 0,
     ...overrides,
   };
   const seen: Step[][] = [];

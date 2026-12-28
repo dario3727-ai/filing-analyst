@@ -33,7 +33,8 @@ import { sectorCaveat } from "@/lib/ingest/sector";
 import { reportingCurrency } from "@/metrics/currency";
 import { standardNote, standardsByYear } from "@/metrics/standard";
 import { formatDate, formatMoney, formatMonthDay } from "@/lib/web/format";
-import { findSecTicker, loadReport, secTickerForCik, toFact, type ReportData } from "@/lib/web/queries";
+import { featuredCompanies, WAITING_COUNT } from "@/lib/web/featured";
+import { findSecTicker, listFeaturedCandidates, loadReport, secTickerForCik, toFact, type ReportData } from "@/lib/web/queries";
 import { buildInputTable, buildRatioTable, describeRedFlags, Footnotes, groupRedFlags, profileTags } from "@/lib/web/report";
 import { reportTiles } from "@/lib/web/report-tiles";
 import { changesTitle, yearPairs } from "@/lib/web/risk-pairs";
@@ -65,12 +66,15 @@ async function Report({ params, searchParams }: Pick<PageProps<"/company/[ticker
     if (current) redirect(`/company/${current}`);
   }
   const company = report?.company ?? known!;
+  const ready = report !== null && isReady(report.plan);
+  // Something to look at while this one loads.
+  const others = ready ? [] : featuredCompanies((await listFeaturedCandidates()).filter((c) => c.ticker !== company.ticker), WAITING_COUNT);
 
   return (
     <>
       <PageHeader company={{ ticker: company.ticker, name: company.name }} />
       {/* Opens when everything is ready (decisions 2026-12-27). The key: another company starts afresh. */}
-      <PrepareCompany key={company.ticker} ticker={company.ticker} name={company.name} ready={report !== null && isReady(report.plan)}>
+      <PrepareCompany key={company.ticker} ticker={company.ticker} name={company.name} ready={ready} others={others}>
         {report && (
           <>
             <CompanySection report={report} />

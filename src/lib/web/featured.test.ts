@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { featuredCompanies, type FeaturedCandidate } from "./featured.ts";
 
-const company = (ticker: string, searchable = 2, hasIntro = true): FeaturedCandidate => ({ ticker, name: `${ticker} INC`, searchable, hasIntro });
+const company = (ticker: string, searchable = 2, hasIntro = true): FeaturedCandidate => ({ ticker, name: `${ticker} INC`, searchable, uncompared: 0, hasIntro });
 
 describe("featuredCompanies", () => {
   it("offers only companies where everything is ready", () => {
-    const shown = featuredCompanies([company("AAPL", 0), company("GAP", 3, false), company("WAL", 1), company("WMT")]);
+    const shown = featuredCompanies([company("AAPL", 0), company("GAP", 3, false), company("WAL", 1), { ...company("NVDA"), uncompared: 1 }, company("WMT")]);
     expect(shown.map((c) => c.ticker)).toEqual(["WMT"]);
   });
 

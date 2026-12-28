@@ -27,6 +27,7 @@ export interface PrepareIo {
   compare(): Promise<RiskLoadOutcome>;
   intro(): Promise<IntroOutcome>;
   sleep(ms: number): Promise<void>;
+  now(): number;
 }
 
 export type StepState = "waiting" | "running" | "done" | "skipped";
@@ -36,6 +37,8 @@ export interface Step {
   kind: "numbers" | "report" | "compare" | "intro";
   label: string;
   state: StepState;
+  /** When it began (ms); none for a part that never had to run. */
+  startedAt?: number;
 }
 
 export type PrepareResult =
@@ -63,7 +66,7 @@ export const FIRST_STEPS: Step[] = [
 export async function prepareCompany(io: PrepareIo, onSteps: (steps: Step[]) => void): Promise<PrepareResult> {
   let steps = FIRST_STEPS;
   const set = (id: string, change: Partial<Step>) => {
-    steps = steps.map((s) => (s.id === id ? { ...s, ...change } : s));
+    steps = steps.map((s) => (s.id === id ? { ...s, ...(change.state === "running" ? { startedAt: io.now() } : {}), ...change } : s));
     onSteps(steps);
   };
   const problems: string[] = [];
@@ -83,6 +86,7 @@ export async function prepareCompany(io: PrepareIo, onSteps: (steps: Step[]) => 
   // are refreshed first, which can list reports Filer didn't know about.
   let plan = await io.plan();
   if (plan.numbers || plan.reports.length > 0) {
+    set("numbers", { state: "running" });
     const first = plan.numbers;
     const outcome = await untilFree(() => io.numbers(), "loading");
     if (first && outcome.status !== "loaded" && outcome.status !== "refreshed") {

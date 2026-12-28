@@ -60,3 +60,8 @@ export async function loadFilingChoices(db: SupabaseClient, ticker: string): Pro
   // Untyped supabase-js rows; the select above names exactly these columns.
   return toFilingChoices(c, (rows ?? []) as unknown as Parameters<typeof toFilingChoices>[1]);
 }
+
+/** The company whose page an address is: "/company/tgt" → "TGT"; null anywhere else. */
+export function companyInPath(pathname: string): string | null {
+  return parseTicker(/^\/company\/([^/]+)/.exec(pathname)?.[1] ?? null) ?? null;
+}

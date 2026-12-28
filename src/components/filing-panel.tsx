@@ -31,7 +31,9 @@ import {
   type ReactNode,
   useCallback,
   useContext,
+  Suspense,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -40,7 +42,7 @@ import {
 import type { AskSource } from "@/lib/qa/ask";
 import { isXbrl, sourceLabel } from "@/lib/web/citation";
 import { displayName } from "@/lib/web/company-name";
-import { filingLabel, parseTicker, type FilingChoices } from "@/lib/web/filing-choices";
+import { companyInPath, filingLabel, type FilingChoices } from "@/lib/web/filing-choices";
 import { PANEL_MEMORY_KEY, parsePanelMemory, scrollFor, withOpen, withScroll, type PanelMemory } from "@/lib/web/panel-memory";
 import {
   clampPanelWidth,
@@ -132,6 +134,14 @@ const subscribeToNothing = () => () => {};
 /** The panel's width on wider screens: the dragged width, kept between 320px and leaving the page 360px. */
 const PANEL_WIDTH_CSS = "max(320px,min(var(--panel-w),calc(100vw - 360px)))";
 
+/** Reports which company's page is open, whenever that changes. */
+function ViewedCompany({ onChange }: { onChange: (ticker: string | null) => void }) {
+  const ticker = companyInPath(usePathname());
+  // Before the browser paints, so the panel of the company just left is never seen on the next page.
+  useLayoutEffect(() => onChange(ticker), [ticker, onChange]);
+  return null;
+}
+
 export function FilingPanelProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [citation, setCitation] = useState<AskSource | null>(null);
@@ -143,22 +153,20 @@ export function FilingPanelProvider({ children }: { children: ReactNode }) {
   const hydrated = useSyncExternalStore(subscribeToNothing, () => true, () => false);
   // The company page being viewed, read from the address (/company/TGT) so it's known at once, even
   // before the page's data loads; used for "open its latest 10-K".
-  const pathname = usePathname();
-  const currentTicker = parseTicker(/^\/company\/([^/]+)/.exec(pathname)?.[1] ?? null) ?? null;
+  const [currentTicker, setCurrentTicker] = useState<string | null>(null);
   // The passage asked for last: a slower answer for an earlier click is ignored.
   const requestedRef = useRef<number | null>(null);
   const asideRef = useRef<HTMLElement | null>(null);
 
   // Another company, or none: put the panel away, so it never shows a report from a different company's page.
-  const [panelTicker, setPanelTicker] = useState(currentTicker);
-  if (panelTicker !== currentTicker) {
-    setPanelTicker(currentTicker);
+  const viewCompany = useCallback((ticker: string | null) => {
+    setCurrentTicker(ticker);
     setOpen(false);
     setDoc(null);
     setCitation(null);
     setSection(null);
     setNote(null);
-  }
+  }, []);
   // An answer still on its way for the company just left is ignored.
   const tickerRef = useRef(currentTicker);
   useEffect(() => {
@@ -402,6 +410,10 @@ export function FilingPanelProvider({ children }: { children: ReactNode }) {
 
   return (
     <PanelContext.Provider value={api}>
+      {/* Alone in its Suspense, so the page around it doesn't wait for the address (Next's build requires it). */}
+      <Suspense fallback={null}>
+        <ViewedCompany onChange={viewCompany} />
+      </Suspense>
       {children}
 
       {/* Only on a company's page. Not on the server: it doesn't always know the address yet. */}

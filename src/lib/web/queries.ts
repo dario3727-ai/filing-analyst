@@ -42,15 +42,31 @@ function check<T>(result: { data: T; error: { message: string } | null }, what: 
 export async function listFeaturedCandidates(): Promise<FeaturedCandidate[]> {
   // Not companies whose ticker was given to another (stored as CIK…, supabase-store.ts).
   const rows = check(
-    await db().from("companies").select("ticker, name, filings(status), company_intros(status)").not("ticker", "like", "CIK%"),
+    await db()
+      .from("companies")
+      .select("ticker, name, filings(fiscal_year, status), company_intros(status), risk_changes(from_year)")
+      .not("ticker", "like", "CIK%")
+      // The first change of each stored comparison: one small row per pair of years.
+      .eq("risk_changes.position", 0),
     "companies",
-  ) as unknown as { ticker: string; name: string; filings: { status: string }[]; company_intros: { status: string }[] }[];
-  return rows.map((c) => ({
-    ticker: c.ticker,
-    name: c.name,
-    searchable: c.filings.filter((f) => f.status === "embedded").length,
-    hasIntro: c.company_intros.some((i) => i.status === "written"),
-  }));
+  ) as unknown as {
+    ticker: string;
+    name: string;
+    filings: { fiscal_year: number; status: string }[];
+    company_intros: { status: string }[];
+    risk_changes: { from_year: number }[];
+  }[];
+  return rows.map((c) => {
+    const inUse = selectableYears(c.filings.filter((f) => f.status === "embedded").map((f) => f.fiscal_year));
+    const compared = new Set(c.risk_changes.map((r) => r.from_year));
+    return {
+      ticker: c.ticker,
+      name: c.name,
+      searchable: inUse.length,
+      uncompared: yearPairs(inUse).filter((p) => !compared.has(p.from)).length,
+      hasIntro: c.company_intros.some((i) => i.status === "written"),
+    };
+  });
 }
 
 export interface SecTickerRow {

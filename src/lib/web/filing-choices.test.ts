@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filingLabel, parseTicker, toFilingChoices } from "./filing-choices.ts";
+import { companyInPath, filingLabel, parseTicker, toFilingChoices } from "./filing-choices.ts";
 
 describe("toFilingChoices", () => {
   it("keeps downloaded 10-Ks only, newest first", () => {
@@ -31,5 +31,14 @@ describe("parseTicker", () => {
       undefined,
       undefined,
     ]);
+  });
+});
+
+describe("companyInPath", () => {
+  it("reads the company from a company page address, and nothing from others", () => {
+    expect(companyInPath("/company/tgt")).toBe("TGT");
+    expect(companyInPath("/company/BRK-B")).toBe("BRK-B");
+    expect(companyInPath("/")).toBeNull();
+    expect(companyInPath("/company")).toBeNull();
   });
 });
