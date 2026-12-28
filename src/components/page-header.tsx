@@ -4,7 +4,7 @@
  * while scrolling (filing-panel.tsx).
  */
 import Link from "next/link";
-import { SearchForm } from "./search-form";
+import { HeaderSearch } from "./header-search";
 
 export function PageHeader({ company }: { company: { ticker: string; name: string } }) {
   return (
@@ -12,7 +12,7 @@ export function PageHeader({ company }: { company: { ticker: string; name: strin
       <Link href="/" className="py-1.5 text-2xl font-semibold tracking-tight">
         Filer
       </Link>
-      <SearchForm key={company.ticker} initial={company} />
+      <HeaderSearch key={company.ticker} company={company} />
     </header>
   );
 }

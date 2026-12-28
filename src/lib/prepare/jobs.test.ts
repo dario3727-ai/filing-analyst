@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currentLoads, markSeen, startLoad, subscribeToLoads } from "./jobs.ts";
+import { currentLoads, markSeen, startLoad, subscribeToLoads, isLoadingElsewhere, type Load } from "./jobs.ts";
 import type { PrepareIo } from "./prepare.ts";
 
 function io(plan: PrepareIo["plan"]): PrepareIo {
@@ -42,5 +42,16 @@ describe("startLoad", () => {
     expect(await startLoad("BBB", "Triple B", io(() => Promise.reject(new Error("offline"))))).toMatchObject({ opened: false, kind: "error" });
     expect(load("BBB")).toMatchObject({ state: "failed" });
     expect(await startLoad("BBB", "Triple B", io(async () => nothingMissing))).toMatchObject({ opened: true });
+  });
+});
+
+describe("isLoadingElsewhere", () => {
+  const load = (ticker: string, state: Load["state"]): Load => ({ ticker, name: ticker, steps: [], state, seen: false });
+
+  it("counts only other companies that are still loading", () => {
+    expect(isLoadingElsewhere([load("DB", "running")], "WMT")).toBe(true);
+    expect(isLoadingElsewhere([load("DB", "running")], "DB")).toBe(false);
+    expect(isLoadingElsewhere([load("DB", "ready"), load("SHEL", "failed")], "WMT")).toBe(false);
+    expect(isLoadingElsewhere([], "WMT")).toBe(false);
   });
 });

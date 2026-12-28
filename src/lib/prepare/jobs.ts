@@ -37,6 +37,11 @@ const NONE: readonly Load[] = [];
 /** On the server there are no loads. */
 export const noLoads = (): readonly Load[] => NONE;
 
+/** Whether a company other than the one being viewed is still loading. */
+export function isLoadingElsewhere(all: readonly Load[], viewed: string): boolean {
+  return all.some((l) => l.state === "running" && l.ticker !== viewed);
+}
+
 /**
  * Starts loading a company, or joins the load already running. One that
  * finished while the visitor was on another page answers at once.

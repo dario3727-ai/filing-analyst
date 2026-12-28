@@ -848,3 +848,7 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 - **No bar in short waits** (asking, comparing, opening a report): Filer can't measure those, so a bar would be made up.
 - **How:** `components/loading-book.tsx`; the motion is worked out in `lib/web/book-tumble.ts` as CSS keyframes in % of the icon, so one animation fits both sizes. A test proves the book never sinks into or leaves the ground. Still for people who ask for less motion.
 - **Alternatives:** rolling along the bar, riding the progress, a smooth spin (demos 2 to 4); a 32px book.
+
+## 2026-12-28: No search box while another company loads
+- **Decision (the user's):** on a company's page, the search box is put away while a different company loads, and comes back when that load is ready or fails. The "Filer" name still leads to the home page, whose search box stays.
+- **Alternatives:** hiding it on the home page too (that page would have nothing left but its links); disabling it (still there, but doesn't work).
