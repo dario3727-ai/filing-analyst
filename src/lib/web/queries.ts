@@ -11,7 +11,10 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Fact } from "../../metrics/resolve.ts";
 import { isStale } from "../ingest/web-load.ts";
-import type { IntroRow } from "../intro/state.ts";
+import type { IntroFiling, IntroRow } from "../intro/state.ts";
+import { introConfig } from "../intro/web-intro-load.ts";
+import { loadPlan, type LoadPlan } from "../prepare/plan.ts";
+import { textLoadConfig } from "../text-load/web-text-load.ts";
 import type { RatioRow, RedFlagRow } from "./report.ts";
 import { choosePair, yearPairs, type YearPair } from "./risk-pairs.ts";
 import type { RiskChangeRecord } from "./risk-view.ts";
@@ -139,6 +142,8 @@ export interface ReportData {
   numbersUpdatedAt: string | null;
   /** Numbers a week old or more, which the page asks the server to refresh. */
   numbersStale: boolean;
+  /** What has to be loaded before the page opens. */
+  plan: LoadPlan;
 }
 
 export interface ComparisonCost {
@@ -230,7 +235,7 @@ export async function loadReport(ticker: string, secCik?: string, changesParam?:
   const numbers = numberYears(factYears);
   const range: YearRange | null = numbers.length > 0 ? { from: numbers[0]!, to: numbers.at(-1)! } : null;
 
-  const [facts, ratios, redFlags, passages, riskChanges, newestRatio, comparisonCosts, intros, storedChanges] = await Promise.all([
+  const [facts, ratios, redFlags, passages, riskChanges, newestRatio, comparisonCosts, intros, stored] = await Promise.all([
     range ? factsInRange(client, company.id, range) : Promise.resolve([]),
     range
       ? client
@@ -286,23 +291,11 @@ export async function loadReport(ticker: string, secCik?: string, changesParam?:
       .select("filing_id, status, sentences")
       .eq("company_id", company.id)
       .then((r) => check(r, "introductions") as unknown as IntroRow[]),
-    Promise.all(
-      pairs.map((p) =>
-        client
-          .from("risk_changes")
-          .select("id", { count: "exact", head: true })
-          .eq("company_id", company.id)
-          .eq("from_year", p.from)
-          .eq("to_year", p.to)
-          .then((r) => {
-            if (r.error) throw new Error(`Counting risk changes failed: ${r.error.message}`);
-            return r.count ?? 0;
-          }),
-      ),
-    ),
+    storedChanges(client, company.id, pairs),
   ]);
 
   const updatedAt = newestRatio[0]?.computed_at ?? null;
+  const uncompared = uncomparedPairs(pairs, stored, comparisonCosts);
   return {
     company,
     numberYears: numbers,
@@ -314,14 +307,71 @@ export async function loadReport(ticker: string, secCik?: string, changesParam?:
     factYears,
     totalFacts: total.count ?? 0,
     changesPair,
-    // A comparison that found no risks has a recorded run but no rows.
-    uncompared: pairs.filter((p, i) => storedChanges[i] === 0 && !comparisonCosts.some((c) => c.from_year === p.from && c.to_year === p.to)),
+    uncompared,
     riskChanges,
     comparisonCosts,
     intros,
     numbersUpdatedAt: updatedAt,
     numbersStale: updatedAt !== null && isStale(updatedAt, Date.now()),
+    plan: loadPlan({ filings: filingRows, intros, textYears: text, uncompared: uncompared.length }, switches()),
   };
+}
+
+const switches = () => ({ text: textLoadConfig(process.env).enabled, intros: introConfig(process.env).enabled });
+
+/** How many changes are stored for each pair. */
+function storedChanges(client: SupabaseClient, companyId: number, pairs: readonly YearPair[]): Promise<number[]> {
+  return Promise.all(
+    pairs.map((p) =>
+      client
+        .from("risk_changes")
+        .select("id", { count: "exact", head: true })
+        .eq("company_id", companyId)
+        .eq("from_year", p.from)
+        .eq("to_year", p.to)
+        .then((r) => {
+          if (r.error) throw new Error(`Counting risk changes failed: ${r.error.message}`);
+          return r.count ?? 0;
+        }),
+    ),
+  );
+}
+
+/** Pairs never compared. A comparison that found no risks has a recorded run but no rows. */
+function uncomparedPairs(pairs: readonly YearPair[], stored: readonly number[], runs: readonly { from_year: number; to_year: number }[]): YearPair[] {
+  return pairs.filter((p, i) => stored[i] === 0 && !runs.some((c) => c.from_year === p.from && c.to_year === p.to));
+}
+
+/** What a company still needs before its page opens, without reading the page's data; null when it isn't loaded. */
+export async function readLoadPlan(ticker: string): Promise<LoadPlan | null> {
+  const client = db();
+  const cik = (await findSecTicker(ticker))?.cik;
+  // By CIK when the SEC lists the ticker, as loadReport does.
+  const row = check(
+    await client
+      .from("companies")
+      .select("id, filings(id, fiscal_year, form, status), company_intros(filing_id, status, sentences)")
+      .eq(cik ? "cik" : "ticker", cik ?? ticker.toUpperCase())
+      .maybeSingle(),
+    "company",
+  ) as unknown as { id: number; filings: IntroFiling[]; company_intros: IntroRow[] } | null;
+  if (!row) return null;
+  const text = selectableYears(row.filings.filter((f) => f.status === "embedded").map((f) => f.fiscal_year));
+  const pairs = yearPairs(text);
+  const [stored, runs] = await Promise.all([
+    storedChanges(client, row.id, pairs),
+    pairs.length > 0
+      ? client
+          .from("comparison_costs")
+          .select("from_year, to_year")
+          .eq("company_id", row.id)
+          .then((r) => check(r, "comparisons") as unknown as { from_year: number; to_year: number }[])
+      : Promise.resolve([]),
+  ]);
+  return loadPlan(
+    { filings: row.filings, intros: row.company_intros, textYears: text, uncompared: uncomparedPairs(pairs, stored, runs).length },
+    switches(),
+  );
 }
 
 /** FactRow (database column names) → Fact (what the ratio engine's resolver reads). */

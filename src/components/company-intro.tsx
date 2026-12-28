@@ -11,7 +11,7 @@ import { WriteIntro } from "./write-intro";
 
 export function CompanyIntro({ ticker, filings, intros }: { ticker: string; filings: FilingWithSections[]; intros: IntroRow[] }) {
   const { shown, write, note } = introState(filings, intros);
-  if (!shown && !write && !note) return null;
+  if (!shown && !note) return null;
   const from = shown && `FY${shown.filing.fiscal_year} ${shown.filing.form}`;
   return (
     <div className="flex max-w-3xl flex-col gap-3.5">
@@ -41,7 +41,7 @@ export function CompanyIntro({ ticker, filings, intros }: { ticker: string; fili
           <p className="text-sm text-gray-500">Written by AI (Claude) from the {from}. Each book opens the passage a sentence came from.</p>
         </>
       )}
-      {write && <WriteIntro key={write.id} ticker={ticker} report={`FY${write.fiscal_year} ${write.form}`} quiet={shown !== null} />}
+      {shown && write && <WriteIntro key={write.id} ticker={ticker} />}
       {note && <p className="text-sm text-gray-500">{note}</p>}
     </div>
   );

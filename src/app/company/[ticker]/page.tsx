@@ -13,13 +13,14 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AskPanel } from "@/components/ask-panel";
 import { CompanyIntro } from "@/components/company-intro";
-import { LoadCompany, RefreshNumbers } from "@/components/load-company";
 import { NumbersYears } from "@/components/numbers-years";
 import { NumbersTable } from "@/components/numbers-table";
 import { PairPicker } from "@/components/pair-picker";
 import { PageHeader } from "@/components/page-header";
 import { Section, SmallPrint } from "@/components/page-section";
+import { PrepareCompany } from "@/components/prepare-company";
 import { RedFlags } from "@/components/red-flags";
+import { RefreshNumbers } from "@/components/refresh-numbers";
 import { ReportContents } from "@/components/report-contents";
 import { ReportTabs } from "@/components/report-tabs";
 import { ReportTiles } from "@/components/report-tiles";
@@ -37,6 +38,7 @@ import { buildInputTable, buildRatioTable, describeRedFlags, Footnotes, groupRed
 import { reportTiles } from "@/lib/web/report-tiles";
 import { changesTitle, yearPairs } from "@/lib/web/risk-pairs";
 import { parseTab, type ReportTab } from "@/lib/web/tabs";
+import { isReady } from "@/lib/prepare/plan";
 import { fiscalYearsLabel, initialNumberCount } from "@/lib/web/years";
 
 export default function CompanyPage({ params, searchParams }: PageProps<"/company/[ticker]">) {
@@ -55,34 +57,27 @@ async function Report({ params, searchParams }: Pick<PageProps<"/company/[ticker
   const known = await findSecTicker(ticker);
   const report = await loadReport(ticker, known?.cik, query.changes);
   if (!report) {
-    // Not loaded: a real SEC company gets a page saying so; anything else is a 404.
+    // Not loaded: a real SEC company loads from here; anything else is a 404.
     if (!known) notFound();
-    return <NotLoaded company={known} />;
-  }
-  if (!known) {
+  } else if (!known) {
     // An old ticker of a company the SEC now lists under another: go there.
     const current = await secTickerForCik(report.company.cik);
     if (current) redirect(`/company/${current}`);
   }
+  const company = report?.company ?? known!;
 
   return (
     <>
-      <PageHeader company={{ ticker: report.company.ticker, name: report.company.name }} />
-      <CompanySection report={report} />
-      <YearSections report={report} initialTab={parseTab(query.tab)} initialCount={initialNumberCount(query.years, report.numberYears.length)} />
-    </>
-  );
-}
-
-/** A company the SEC lists but Filer hasn't loaded: its numbers load from here (decisions 2026-12-18). */
-function NotLoaded({ company }: { company: { ticker: string; name: string; cik: string } }) {
-  return (
-    <>
-      <PageHeader company={company} />
-      <section className="flex flex-col gap-2">
-        <h1 className="text-[32px] leading-[1.15] font-semibold tracking-tight">{company.name}</h1>
-        <LoadCompany ticker={company.ticker} name={company.name} />
-      </section>
+      <PageHeader company={{ ticker: company.ticker, name: company.name }} />
+      {/* Opens when everything is ready (decisions 2026-12-27). The key: another company starts afresh. */}
+      <PrepareCompany key={company.ticker} ticker={company.ticker} name={company.name} ready={report !== null && isReady(report.plan)}>
+        {report && (
+          <>
+            <CompanySection report={report} />
+            <YearSections report={report} initialTab={parseTab(query.tab)} initialCount={initialNumberCount(query.years, report.numberYears.length)} />
+          </>
+        )}
+      </PrepareCompany>
     </>
   );
 }

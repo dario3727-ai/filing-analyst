@@ -810,3 +810,16 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 - **Color is never the only signal:** the sign and the word are always there, for color-blind readers and for printing.
 - **With one report in use** there is no section; the year tiles say to add a second year.
 - **Alternatives:** two free year menus (would allow pairs with no comparison); switching in the browser with every pair already loaded (instant, but a heavier page for everyone); showing only the groups with something in them (a 0 is information: nothing new was added).
+
+## 2026-12-27: A company opens when everything is ready (portfolio-ready, step 4)
+- **Decision:** opening a company uses every downloaded annual report. With none, Filer downloads the two newest, compares them and writes the intro, and the page opens only when all of it is ready. This replaces "numbers first, the rest on request" (2026-12-18, 2026-12-20) and the intro that appeared later (2026-12-23).
+- **One rule for what is missing** (`lib/prepare/plan.ts`): the page uses it to decide whether to wait, and the browser's loader reads it from `GET /api/companies/[ticker]/plan`.
+- **Order** (`lib/prepare/prepare.ts`): numbers, then the newest report, then the intro beside the second report and the comparison. The intro reads the saved report, so nothing is downloaded twice, and running side by side saves about 15 seconds.
+- **One small request per part**, sent by the browser, not one long request: hosting limits how long a request may run, each part keeps its own limit, and a finished part is stored. Closing the tab loses at most the part in progress.
+- **When a part fails** (a limit reached, full storage, Claude unavailable) the page opens with the rest and says what is missing. Only the numbers are required.
+- **Reports that can't be read:** Filer tries the one before, and gives up on a company after two unreadable reports, since they share a layout.
+- **A load that stopped after the newest report** is finished on the next visit. An older single report (Western Alliance's FY2020) is used as it is.
+- **Not waited for:** a weekly numbers refresh, and a new intro while an older one is up. Both still happen in the background.
+- **Cost:** a visit to a company without reports now costs 6 to 9 cents instead of only the intro. The limits are unchanged: 20 downloads a day for the site (10 new companies) and 10 an hour per visitor (5 new companies).
+- **Checked live:** Lululemon, never loaded: 60 seconds, $0.065. Nike, numbers only: reloaded halfway, it continued with only the comparison left.
+- **Alternatives:** a job queue on a server (the load would survive a closed tab, but it needs a worker service to run and pay for); one request that does everything (over the hosting limit); opening with the numbers and filling in the rest (what it was: the page kept changing while being read).
