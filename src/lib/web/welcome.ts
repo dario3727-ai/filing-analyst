@@ -1,6 +1,6 @@
 /**
- * Whether to show the welcome bubble: only the first time this browser opens
- * the home page (decisions 2026-12-29). Showing it is what counts as seen, so
+ * Whether the welcome bubble is open: by itself only the first time this
+ * browser opens the home page, later when asked for (decisions 2026-12-29). Showing it is what counts as seen, so
  * a reload doesn't bring it back. The browser's storage is passed in.
  */
 export const WELCOME_KEY = "filer:welcomed";
@@ -13,6 +13,8 @@ export interface Welcome {
   /** The bubble is on screen: remember it for the next visits. */
   shown(): void;
   close(): void;
+  /** The "i" icon: opens the bubble again, or closes it. */
+  toggle(): void;
   subscribe(listener: () => void): () => void;
 }
 
@@ -20,6 +22,11 @@ export function createWelcome(storage: () => Storage): Welcome {
   const listeners = new Set<() => void>();
   // Read once: marking it as seen must not close the bubble that is open now.
   let open: boolean | undefined;
+  const set = (next: boolean) => {
+    if (open === next) return;
+    open = next;
+    for (const listener of listeners) listener();
+  };
   return {
     isOpen() {
       if (open === undefined) {
@@ -38,11 +45,8 @@ export function createWelcome(storage: () => Storage): Welcome {
         // Not remembered; the bubble still works for this visit.
       }
     },
-    close() {
-      if (open === false) return;
-      open = false;
-      for (const listener of listeners) listener();
-    },
+    close: () => set(false),
+    toggle: () => set(!open),
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createWelcome } from "./welcome.ts";
+import { createWelcome, WELCOME_KEY } from "./welcome.ts";
 
 function fakeStorage() {
   const items = new Map<string, string>();
@@ -24,6 +24,17 @@ describe("createWelcome", () => {
     welcome.close();
     expect(welcome.isOpen()).toBe(false);
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens again when asked, also on a later visit", () => {
+    const storage = fakeStorage();
+    storage.setItem(WELCOME_KEY, "1");
+    const welcome = createWelcome(() => storage);
+    expect(welcome.isOpen()).toBe(false);
+    welcome.toggle();
+    expect(welcome.isOpen()).toBe(true);
+    welcome.toggle();
+    expect(welcome.isOpen()).toBe(false);
   });
 
   it("stays away when the browser blocks storage", () => {
