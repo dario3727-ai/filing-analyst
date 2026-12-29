@@ -287,7 +287,10 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
     <>
       {reports}
 
-      <Section title="Ask the filings">
+      <Section
+        title="Ask the filings"
+        info="Ask a question in your own words, such as why margins fell. AI writes the answer from the reports marked “In use” above. Click the book after a sentence to see the passage it came from."
+      >
         <AskPanel
           // A new set of years starts a fresh Ask: an answer belongs to the years it searched.
           key={fiscalYearsLabel(textYears)}
@@ -300,7 +303,10 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
       </Section>
 
       {report.changesPair && (
-        <Section title={changesTitle([report.changesPair.from, report.changesPair.to].map((y) => formByYear[y] ?? "10-K"))}>
+        <Section
+          title={changesTitle([report.changesPair.from, report.changesPair.to].map((y) => formByYear[y] ?? "10-K"))}
+          info="Companies have to list what could hurt their business. This compares that list from one year’s report to the next: green risks are new, red ones were removed and blue ones were reworded. In each group, the ones that matter most come first."
+        >
           {pairs.length > 1 && <PairPicker pairs={pairs} chosen={report.changesPair} />}
           <RiskChanges
             pair={report.changesPair}

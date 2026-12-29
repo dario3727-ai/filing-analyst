@@ -9,6 +9,7 @@
  */
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { createWelcome } from "@/lib/web/welcome";
+import { BUBBLE_LOOK, ICON_LOOK, InfoIcon, LineDot, useCloseOnAnything } from "./info-bubble";
 
 const welcome = createWelcome(() => window.localStorage);
 
@@ -20,19 +21,9 @@ export function WelcomeBubble() {
   const icon = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (!open) return;
-    welcome.shown();
-    const onKey = (e: KeyboardEvent) => {
-      // Enter in the search box or on a link leaves the page; on the "i" it is a click, which already closes.
-      if (e.key === "Escape" || (e.key === "Enter" && e.target !== icon.current)) welcome.close();
-    };
-    document.addEventListener("pointerdown", welcome.close, true);
-    document.addEventListener("keydown", onKey, true);
-    return () => {
-      document.removeEventListener("pointerdown", welcome.close, true);
-      document.removeEventListener("keydown", onKey, true);
-    };
+    if (open) welcome.shown();
   }, [open]);
+  useCloseOnAnything(open === true, welcome.close, icon);
 
   if (open === null) return null;
   return (
@@ -45,18 +36,15 @@ export function WelcomeBubble() {
         aria-expanded={open}
         aria-controls="welcome-bubble"
         onClick={welcome.toggle}
-        className={`absolute bottom-full left-[33px] flex h-10 w-10 -translate-x-1/2 cursor-pointer items-center justify-center text-gray-500 transition-[opacity,color] duration-300 hover:text-black starting:opacity-0 ${open ? HIDDEN : "delay-150"}`}
+        className={`${ICON_LOOK} absolute bottom-full left-[33px] -translate-x-1/2 text-gray-500 transition-[opacity,color] duration-300 starting:opacity-0 ${open ? HIDDEN : "delay-150"}`}
       >
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="10" />
-          <path d="M12 11v6M12 7.2v.1" />
-        </svg>
+        <InfoIcon />
       </button>
       {/* Above the name, its line running down past it to the search bar; in a window too short for that, right below the bar. */}
       <div
         id="welcome-bubble"
         role="note"
-        className={`absolute bottom-full left-0 z-20 mb-27 w-80 rounded-2xl bg-black px-4.5 py-3.5 text-sm leading-relaxed text-pretty text-white transition-[opacity,visibility] duration-300 starting:opacity-0 [@media(max-height:760px)]:top-full [@media(max-height:760px)]:bottom-auto [@media(max-height:760px)]:mt-5 [@media(max-height:760px)]:mb-0 ${open ? "" : `invisible ${HIDDEN}`}`}
+        className={`${BUBBLE_LOOK} bottom-full left-0 mb-27 transition-[opacity,visibility] duration-300 [@media(max-height:760px)]:top-full [@media(max-height:760px)]:bottom-auto [@media(max-height:760px)]:mt-5 [@media(max-height:760px)]:mb-0 ${open ? "" : `invisible ${HIDDEN}`}`}
       >
         Search any company that files a <span className="whitespace-nowrap">10-K</span> or <span className="whitespace-nowrap">20-F</span> with
         the SEC. You can check the financials, see which risk factors changed and ask questions about the report. Try one that isn&apos;t loaded
@@ -66,7 +54,7 @@ export function WelcomeBubble() {
           aria-hidden
           className="absolute top-full left-8 flex h-27 w-0.5 flex-col items-center justify-end bg-black [@media(max-height:760px)]:top-auto [@media(max-height:760px)]:bottom-full [@media(max-height:760px)]:h-5 [@media(max-height:760px)]:justify-start"
         >
-          <span className="-my-1 h-2 w-2 shrink-0 rounded-full bg-black" />
+          <LineDot />
         </span>
       </div>
     </>
