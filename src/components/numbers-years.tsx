@@ -58,14 +58,14 @@ export function YearButtons() {
   const { count, total, change } = useContext(ShownContext);
   if (total < 2) return null;
   // Buttons big enough for a thumb around smaller circles.
-  const button = "flex h-11 w-10 items-center justify-center text-black hover:text-gray-600 disabled:cursor-default disabled:text-gray-300";
+  const button = "flex h-11 w-7.5 items-center justify-center text-black hover:text-gray-600 disabled:cursor-default disabled:text-gray-300";
   return (
     // Rises into the space above the title, so the table below doesn't move.
-    <div className="-mt-6 -mb-2 flex flex-col items-end">
-      <span className="-mb-1 text-sm whitespace-nowrap text-gray-500" aria-live="polite">
+    <div className="-mt-5 -mb-2 flex flex-col items-end">
+      <span className="-mb-2 text-sm whitespace-nowrap text-gray-500" aria-live="polite">
         {count} of {total} years
       </span>
-      <div className="mr-0.5 flex">
+      <div className="mr-2.75 flex">
         <button type="button" className={button} onClick={() => change(count + 1)} disabled={count >= total} aria-label="Show one more year">
           <RoundIcon path="M7 12h10M12 7v10" />
         </button>
@@ -77,10 +77,9 @@ export function YearButtons() {
   );
 }
 
-/** Lines as thick as the book button's. */
 function RoundIcon({ path }: { path: string }) {
   return (
-    <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+    <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
       <circle cx="12" cy="12" r="10.5" />
       <path d={path} />
     </svg>
