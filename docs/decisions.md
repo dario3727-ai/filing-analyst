@@ -883,7 +883,7 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 - **Decision (the user's):** one small gray line under the intro shows the icon and says that clicking a book opens the source in the report. It is left out for companies with no report to open (funds, 40-F filers).
 - **Alternatives:** the hover text alone, already there (not seen on a phone, or by someone who never points at a book); a note beside every section with books (repeats itself).
 
-- **Changed the same day (the user's):** the note now reads "Try clicking" with the icon, and sits in the risk changes, between the three counts and the first group, instead of under the intro.
+- **Changed the same day (the user's):** the note now reads "Try clicking" with the icon, and sits at the top of the risk changes, beside the books it is about, instead of under the intro.
 
 ## 2026-12-29: Yearly change between the years in Key financials
 - **Decision (the user's):** between two years, each key financial shows its percent change with a green up arrow or a red down arrow. The color means direction only, not good or bad (rising costs are green too).

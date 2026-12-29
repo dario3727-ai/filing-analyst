@@ -25,8 +25,7 @@ export interface ChangeGroup {
   list: ReactNode;
 }
 
-/** `note`: a small line between the counts and the first group. */
-export function ChangeGroups({ groups, note }: { groups: ChangeGroup[]; note?: ReactNode }) {
+export function ChangeGroups({ groups }: { groups: ChangeGroup[] }) {
   const [only, setOnly] = useState<ChangeKind | null>(null);
   return (
     <div className="flex flex-col gap-9">
@@ -50,7 +49,6 @@ export function ChangeGroups({ groups, note }: { groups: ChangeGroup[]; note?: R
           );
         })}
       </div>
-      {note && <div className="-my-4">{note}</div>}
       {groups
         .filter((g) => g.count > 0)
         .map((g) => {
