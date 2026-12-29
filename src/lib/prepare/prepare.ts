@@ -83,13 +83,13 @@ export async function prepareCompany(io: PrepareIo, onSteps: (steps: Step[]) => 
   }
 
   // 1. The numbers. Also asked when reports are missing: numbers over a week old
-  // are refreshed first, which can list reports Filer didn't know about.
+  // are refreshed first, which can list reports Filer didn't know about. The server
+  // refuses only when there are no numbers to show; stored ones always answer "loaded".
   let plan = await io.plan();
   if (plan.numbers || plan.reports.length > 0) {
     set("numbers", { state: "running" });
-    const first = plan.numbers;
     const outcome = await untilFree(() => io.numbers(), "loading");
-    if (first && outcome.status !== "loaded" && outcome.status !== "refreshed") {
+    if (outcome.status !== "loaded" && outcome.status !== "refreshed") {
       if (outcome.status === "no_data") return { opened: false, kind: "info", message: outcome.message };
       if (outcome.status === "not_found") return { opened: false, kind: "error", message: "The SEC doesn't list this ticker." };
       if (outcome.status === "loading") return { opened: false, kind: "error", message: "This is taking longer than usual. Reload the page to check again." };

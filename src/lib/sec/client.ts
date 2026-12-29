@@ -7,6 +7,7 @@
  *  4. sends the User-Agent the SEC requires.
  * On 429 (too many requests), 5xx (server error) or a network failure it
  * retries with growing waits (1 s, 2 s, 4 s...), honoring Retry-After.
+ * A request that stays silent is given up after a minute, as a network failure.
  * Other errors, such as 404 Not Found, fail immediately.
  */
 import { checkEnv, type Env } from "../env.ts";
@@ -31,6 +32,8 @@ export interface SecClientOptions {
   baseDelayMs?: number;
   /** Longest single wait, including Retry-After. Default 30 000 ms. */
   maxDelayMs?: number;
+  /** Longest wait for one answer, its download included. Default 60 000 ms. */
+  timeoutMs?: number;
   /** Hard cap on requests (including retries) for this client. Default 1000. */
   maxRequests?: number;
 }
@@ -97,6 +100,7 @@ export function createSecClient(options: SecClientOptions): SecClient {
   const maxRetries = options.maxRetries ?? 3;
   const baseDelayMs = options.baseDelayMs ?? 1000;
   const maxDelayMs = options.maxDelayMs ?? 30_000;
+  const timeoutMs = options.timeoutMs ?? 60_000;
   const maxRequests = options.maxRequests ?? 1000;
   const waitTurn = createRateLimiter(maxPerSecond, clock);
   let requestCount = 0;
@@ -114,9 +118,9 @@ export function createSecClient(options: SecClientOptions): SecClient {
       let response: Response | undefined;
       let networkError: unknown;
       try {
-        response = await fetchFn(url, { headers: { "User-Agent": userAgent } });
+        response = await fetchFn(url, { headers: { "User-Agent": userAgent }, signal: AbortSignal.timeout(timeoutMs) });
       } catch (error) {
-        networkError = error; // DNS failure, connection reset, etc.
+        networkError = error; // DNS failure, connection reset, no answer in time, etc.
       }
 
       if (response?.ok) return response;

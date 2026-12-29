@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { SecHttpError } from "@/lib/sec/client";
-import { NoAnnualReportError } from "@/lib/ingest/no-annual-report";
+import { NO_ANNUAL_REPORT, NoAnnualReportError } from "@/lib/ingest/no-annual-report";
 import {
   DEFAULT_DAILY_LOADS,
   DEFAULT_HOURLY_LOADS_PER_VISITOR,
@@ -22,6 +22,7 @@ function deps(over: Partial<WebLoadDeps> = {}): WebLoadDeps & { run: ReturnType<
     config: ON,
     visitor: "v1",
     numbersUpdatedAt: async () => undefined,
+    lastRun: async () => null,
     inSecList: async () => true,
     knownNoAnnualReport: async () => null,
     runningSince: async () => null,
@@ -65,6 +66,33 @@ describe("loadCompanyNumbers", () => {
     const stale = deps({ runningSince: async () => new Date(NOW - STALE_RUN_MS - 1).toISOString() });
     expect(await loadCompanyNumbers("AAPL", stale)).toEqual({ status: "loaded" });
     expect(stale.run).toHaveBeenCalledOnce();
+  });
+
+  it("loads a company again when its load was cut off before the numbers were saved", async () => {
+    const saved = { numbersUpdatedAt: async () => null };
+    const failed = deps({ ...saved, lastRun: async () => ({ status: "failed", error: "Supabase upsert facts failed: TypeError: fetch failed" }) });
+    expect(await loadCompanyNumbers("TSLA", failed)).toEqual({ status: "loaded" });
+    expect(failed.run).toHaveBeenCalledWith("TSLA", "v1", "first_load");
+
+    const died = deps({ ...saved, lastRun: async () => ({ status: "running", error: null }), runningSince: async () => new Date(NOW - STALE_RUN_MS).toISOString() });
+    expect(await loadCompanyNumbers("TSLA", died)).toEqual({ status: "loaded" });
+    expect(died.run).toHaveBeenCalledOnce();
+
+    const going = deps({ ...saved, lastRun: async () => ({ status: "running", error: null }), runningSince: async () => FRESH });
+    expect(await loadCompanyNumbers("TSLA", going)).toEqual({ status: "loading" });
+    expect(going.run).not.toHaveBeenCalled();
+  });
+
+  it("doesn't load again when the SEC has no numbers to give", async () => {
+    for (const run of [
+      { status: "success", error: null },
+      { status: "failed", error: "SEC returned HTTP 404 for https://data.sec.gov/x" },
+      { status: "failed", error: `${NO_ANNUAL_REPORT}: It is a fund.` },
+    ]) {
+      const d = deps({ numbersUpdatedAt: async () => null, lastRun: async () => run });
+      expect(await loadCompanyNumbers("SPY", d)).toEqual({ status: "loaded" });
+      expect(d.run).not.toHaveBeenCalled();
+    }
   });
 
   it("shares one run between requests that arrive while it's running", async () => {

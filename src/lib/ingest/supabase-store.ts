@@ -4,6 +4,7 @@
  * browser code.
  */
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createDbFetch } from "../db-fetch.ts";
 import { checkEnv, type Env } from "../env.ts";
 import type {
   ChunkToEmbed,
@@ -310,7 +311,7 @@ export function createSecretClientFromEnv(env: Env = process.env): SupabaseClien
   }
   const url = env.NEXT_PUBLIC_SUPABASE_URL ?? "";
   const secretKey = env.SUPABASE_SECRET_KEY ?? "";
-  return createClient(url, secretKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  return createClient(url, secretKey, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: createDbFetch() } });
 }
 
 /** Builds the store from .env.local. */

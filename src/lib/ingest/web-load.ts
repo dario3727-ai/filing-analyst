@@ -8,6 +8,8 @@
  *    on, nothing is running and the caps allow; otherwise keep the stored
  *    numbers. A refresh counts toward the caps like a first load, and a
  *    failed one never shows the reader an error;
+ *  - saved without any numbers because its load was cut off → load it again,
+ *    like a new company (decisions 2026-12-29);
  *  - loading switched off (WEB_LOADS_ENABLED isn't "true") → disabled;
  *  - not in the SEC's ticker list → not found;
  *  - a recent load found no 10-K (a fund or a foreign filer) → that
@@ -28,7 +30,7 @@
  */
 import type { Env } from "../env.ts";
 import { SecHttpError } from "../sec/client.ts";
-import { NoAnnualReportError } from "./no-annual-report.ts";
+import { NO_ANNUAL_REPORT, NoAnnualReportError } from "./no-annual-report.ts";
 
 export type LoadOutcome =
   | { status: "loaded" }
@@ -76,6 +78,8 @@ export interface WebLoadDeps {
    * (e.g. a fund the SEC has no financial data for; nothing to refresh).
    */
   numbersUpdatedAt(ticker: string): Promise<string | null | undefined>;
+  /** The newest numbers run for this ticker, if any; asked only for a company without numbers. */
+  lastRun(ticker: string): Promise<LastRun | null>;
   inSecList(ticker: string): Promise<boolean>;
   /** The explanation from a load in the last 30 days that found no 10-K, if any (no-annual-report.ts). */
   knownNoAnnualReport(ticker: string): Promise<string | null>;
@@ -87,6 +91,23 @@ export interface WebLoadDeps {
   nearlyFull(): Promise<boolean>;
   run(ticker: string, visitor: string, reason: LoadReason): Promise<void>;
   nowMs(): number;
+}
+
+export interface LastRun {
+  status: string;
+  error: string | null;
+}
+
+/**
+ * Whether a company has no numbers because its load never finished: the server
+ * stopped, or the database or the SEC couldn't be reached. Not when the SEC has
+ * none to give (a finished run, a fund, or no data file: HTTP 404).
+ */
+export function wasCutOff(run: LastRun | null): boolean {
+  if (run === null) return false;
+  if (run.status === "running") return true;
+  const error = run.error ?? "";
+  return run.status === "failed" && !error.startsWith(NO_ANNUAL_REPORT) && !error.includes("HTTP 404");
 }
 
 export type LoadReason = "first_load" | "refresh";
@@ -115,7 +136,8 @@ export async function loadCompanyNumbers(ticker: string, deps: WebLoadDeps): Pro
   if (shared) return shared;
 
   const updatedAt = await deps.numbersUpdatedAt(ticker);
-  if (updatedAt !== undefined) return refreshIfStale(ticker, updatedAt, deps);
+  const cutOff = updatedAt === null && wasCutOff(await deps.lastRun(ticker));
+  if (updatedAt !== undefined && !cutOff) return refreshIfStale(ticker, updatedAt, deps);
 
   if (!deps.config.enabled) {
     return { status: "disabled", message: "Loading new companies is switched off right now. Companies already loaded still work." };

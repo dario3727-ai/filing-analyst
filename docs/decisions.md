@@ -909,3 +909,8 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 - **What it lists (the user's):** loaded and not yet loaded companies mixed, not the loaded ones first, in a list that scrolls. The 40 well-known names and their order are fixed in `src/lib/web/starters.ts` (first tried: six ready companies only). Those not loaded say so, as in the typed results; opening one starts a paid load, within the daily limits.
 - **How:** the page asks for the list once when it opens (`/api/companies/starters`). If that fails, the bar works as before.
 - **Alternatives:** all 10,000 SEC tickers (mostly unknown names, and far to scroll); a new random order each visit (a company is never where it was last time).
+
+## 2026-12-29: A load that goes silent is retried, and a cut-off one starts again
+- **What happened:** Tesla's first load saved its name and list of reports, then the request that saves its numbers to Supabase got no answer. It failed after five minutes. The space was fine (database about 39% full, files about 37%). Afterwards the company counted as loaded, so its numbers would never have been fetched.
+- **Decision:** requests to the database give up after 30 seconds (files: 2 minutes) and are sent again up to twice, but only when a second copy does no harm; a plain insert is never repeated (`src/lib/db-fetch.ts`). Requests to the SEC give up after a minute and use the retries they already had. A company without numbers whose last load didn't finish is loaded again like a new one, within the same limits.
+- **Alternatives:** saving the company's row last (the reports and numbers point to it, so it has to come first); clearing half-loaded companies by hand.

@@ -136,8 +136,10 @@ describe("prepareCompany", () => {
     expect(states(s.seen.at(-1)!)).toMatchObject({ "report-1": "done", "report-2": "skipped", compare: "skipped" });
   });
 
-  it("goes on with stored numbers when refreshing them is refused", async () => {
+  it("stops when a load that was cut off can't get the numbers this time either", async () => {
+    // The company is saved, so its plan doesn't ask for numbers; the server knows there are none.
     const s = site({ inUse: [], reports: [report(2025), report(2024)] }, { numbers: async () => ({ status: "limited", message: "No." }) });
-    expect(await s.run()).toEqual({ opened: true, problems: [] });
+    expect(await s.run()).toEqual({ opened: false, kind: "error", message: "No." });
+    expect(s.calls).toEqual([]);
   });
 });

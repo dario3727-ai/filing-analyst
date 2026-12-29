@@ -129,6 +129,17 @@ describe("createSecClient: retries", () => {
     expect(calls).toHaveLength(2);
   });
 
+  it("gives up on a request that stays silent, and tries again", async () => {
+    let sent = 0;
+    const fetchFn: typeof fetch = async (_input, init) => {
+      if (++sent > 1) return json({ ok: true });
+      return new Promise((_resolve, reject) => init!.signal!.addEventListener("abort", () => reject(init!.signal!.reason as Error)));
+    };
+    const { client } = setup([], { fetchFn, timeoutMs: 5 });
+    await expect(client.getJson(URL_A)).resolves.toEqual({ ok: true });
+    expect(sent).toBe(2);
+  });
+
   it("reports a network error after the last retry, keeping the cause", async () => {
     const cause = new TypeError("fetch failed");
     const { client } = setup([cause, cause, cause, cause]);

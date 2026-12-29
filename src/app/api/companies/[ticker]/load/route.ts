@@ -10,7 +10,7 @@
 import { createSupabaseStore, createSecretClientFromEnv } from "@/lib/ingest/supabase-store";
 import { NO_ANNUAL_REPORT, noAnnualReportFromRunError } from "@/lib/ingest/no-annual-report";
 import { runNumbersIngest } from "@/lib/ingest/numbers-run";
-import { loadCompanyNumbers, webLoadConfig, type LoadOutcome } from "@/lib/ingest/web-load";
+import { loadCompanyNumbers, webLoadConfig, type LastRun, type LoadOutcome } from "@/lib/ingest/web-load";
 import { createSecClientFromEnv } from "@/lib/sec/client";
 import { isNearlyFull, readSpaceUsed } from "@/lib/space";
 import { textLoadConfig } from "@/lib/text-load/web-text-load";
@@ -71,6 +71,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ tic
         const newest = await db.from("ratios").select("computed_at").eq("company_id", id).order("computed_at", { ascending: false }).limit(1);
         if (newest.error) throw new Error(`Reading ratios failed: ${newest.error.message}`);
         return (newest.data?.[0] as { computed_at: string } | undefined)?.computed_at ?? null;
+      },
+      async lastRun(t) {
+        const { data, error } = await db
+          .from("ingestion_runs")
+          .select("status, error")
+          .eq("ticker", t)
+          .eq("params->>mode", "numbers")
+          .order("started_at", { ascending: false })
+          .limit(1);
+        if (error) throw new Error(`Reading ingestion runs failed: ${error.message}`);
+        return (data?.[0] as LastRun | undefined) ?? null;
       },
       inSecList: () => exists("sec_tickers"),
       async knownNoAnnualReport(t) {
