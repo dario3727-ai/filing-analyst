@@ -899,9 +899,7 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 - **Not covered:** a sentence that moves to another place in the same risk still shows as removed there and added here. This happens in 33 of the 787, mostly with one or two sentences.
 - **Alternatives:** only raising the limit (more memory, and a longer risk would fail the same way).
 
-## 2026-12-29: A welcome bubble on the first visit
-- **Decision (the user's):** the first time someone opens the home page, a bubble says what the site does, with a line down to the search bar (first tried pointing at the name "Filer"). Any click or tap closes it, and it doesn't come back by itself.
-- **The "i" (the user's, same day):** as the bubble fades out, a small "i" fades in above the search bar, where the line ended. Clicking it opens the bubble again. Later visits start with the "i".
-- **Also on the company page (the user's, same day):** the same "i" follows the titles "Ask the filings" and "Changes made to Item 1A", and its bubble explains the section. These never open by themselves: only a first visit to the home page does that.
-- **How:** the browser remembers it (localStorage), so there is no account, cookie or server data. A visitor using another browser, or a private window, sees it again. The click that closes it still does its normal job. Where storage is blocked it never shows.
-- **Alternatives:** a window that dims the page (one more thing to dismiss before searching); a permanent sentence under the name (always there, also for people who know the site).
+## 2026-12-29: An "i" that explains a section
+- **Decision (the user's):** a small "i" follows the titles "Ask the filings" and "Changes made to Item 1A". Clicking it opens a black bubble that explains the section, joined to the "i" by a line. Any click closes it, and it never opens by itself.
+- **Tried and removed the same day:** a bubble on the home page that opened on the first visit and then faded into an "i". The user prefers the home page without explaining text: only the name, the search bar and the loaded companies.
+- **Alternatives:** a permanent sentence under each title (always there, also for people who know the site).

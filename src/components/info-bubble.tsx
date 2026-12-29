@@ -2,18 +2,17 @@
 
 /**
  * The small "i" that explains a part of the page in a black bubble, joined to
- * it by a line (decisions 2026-12-29). `InfoBubble` goes after a section's
- * title; the home page's bubble (welcome-bubble.tsx) shares its look and the
- * way it closes: on any click or tap, or Escape.
+ * it by a line (decisions 2026-12-29). It goes after a section's title, and
+ * closes on any click or tap, or Escape.
  */
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { placeBubble, type BubblePlace } from "@/lib/web/bubble-place";
 
-export const BUBBLE_LOOK =
+const BUBBLE_LOOK =
   "absolute z-20 w-80 rounded-2xl bg-black px-4.5 py-3.5 text-sm leading-relaxed font-normal tracking-normal text-pretty whitespace-normal text-white starting:opacity-0";
-export const ICON_LOOK = "flex h-10 w-10 cursor-pointer items-center justify-center hover:text-black";
+const ICON_LOOK = "flex h-10 w-10 cursor-pointer items-center justify-center hover:text-black";
 
-export function InfoIcon() {
+function InfoIcon() {
   return (
     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
       <circle cx="12" cy="12" r="10" />
@@ -22,17 +21,12 @@ export function InfoIcon() {
   );
 }
 
-/** The dot at the end of a bubble's line. */
-export function LineDot() {
-  return <span className="-my-1 h-2 w-2 shrink-0 rounded-full bg-black" />;
-}
-
 /**
  * Closes an open bubble on any click, tap, Escape or Enter. The click still
  * does what it would have done. The "i" must ignore the pointer while open, or
  * the click that closes would open it again; Enter on it is a click already.
  */
-export function useCloseOnAnything(open: boolean, close: () => void, icon: RefObject<HTMLButtonElement | null>) {
+function useCloseOnAnything(open: boolean, close: () => void, icon: RefObject<HTMLButtonElement | null>) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -88,7 +82,7 @@ export function InfoBubble({ label, children }: { label: string; children: React
           style={{ left: place.line - 1 }}
           className={`absolute flex h-5 w-0.5 flex-col items-center bg-black ${place.below ? "bottom-full justify-start" : "top-full justify-end"}`}
         >
-          <LineDot />
+          <span className="-my-1 h-2 w-2 shrink-0 rounded-full bg-black" />
         </span>
       </span>
     </span>
