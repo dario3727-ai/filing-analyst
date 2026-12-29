@@ -6,7 +6,6 @@
  * A book button before each risk opens it, highlighted, in the report panel
  * (decisions 2026-12-02).
  */
-import { formatUsd } from "@/lib/text-load/estimate";
 import type { ComparisonCost } from "@/lib/web/queries";
 import type { YearPair } from "@/lib/web/risk-pairs";
 import { buildRiskView, type RiskChangeRecord, type RiskItem } from "@/lib/web/risk-view";
@@ -63,12 +62,10 @@ function Item({ item, filings }: { item: RiskItem; filings: RiskFilings }) {
 
 const MODEL_NAMES: Record<string, string> = { "claude-haiku-5-5": "Claude Haiku 5.5", "claude-sonnet-5-5": "Claude Sonnet 5.5" };
 
-/** "Summarized by Claude Haiku 5.5: 18 summaries for $0.0043.", from what the run recorded. */
-function costLine(cost: ComparisonCost | undefined): string {
-  // Older comparisons, made before the website could run them, have no recorded cost.
-  if (!cost || cost.cost_usd === null || cost.summaries === 0) return "Summaries and materiality ratings are by AI (Claude); the changes themselves are found by comparing the two texts.";
-  const model = cost.model ? (MODEL_NAMES[cost.model] ?? cost.model) : "Claude";
-  return `Summaries and materiality ratings are by AI (${model}: ${cost.summaries} for ${formatUsd(cost.cost_usd)}); the changes themselves are found by comparing the two texts.`;
+/** Says which parts are AI, naming the model when the run recorded it (older comparisons didn't). */
+function aiNote(model: string | null | undefined): string {
+  const name = model ? (MODEL_NAMES[model] ?? model) : "Claude";
+  return `Summaries and materiality ratings are by AI (${name}); the changes themselves are found by comparing the two texts.`;
 }
 
 interface RiskChangesProps {
@@ -118,7 +115,7 @@ export function RiskChanges({ pair, rows, filings, costs, uncompared }: RiskChan
         </p>
       )}
       <ChangeGroups key={pair.to} groups={groups} />
-      <SmallPrint>{costLine(costs.find((c) => c.from_year === pair.from && c.to_year === pair.to))}</SmallPrint>
+      <SmallPrint>{aiNote(costs.find((c) => c.from_year === pair.from && c.to_year === pair.to)?.model)}</SmallPrint>
     </>
   );
 }
