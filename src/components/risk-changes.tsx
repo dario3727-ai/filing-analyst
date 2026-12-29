@@ -116,10 +116,11 @@ export function RiskChanges({ pair, rows, filings, costs, uncompared }: RiskChan
       )}
       {view.items.length > 0 && (
         <SmallPrint>
-          Try clicking{" "}
-          <span role="img" aria-label="the book icon" className="ml-0.5 inline-flex rounded border border-gray-300 px-1 py-0.5 align-middle text-gray-700">
+          Click{" "}
+          <span role="img" aria-label="the book icon" className="mx-0.5 inline-flex rounded border border-gray-300 px-1 py-0.5 align-middle text-gray-700">
             <SmallBookIcon />
-          </span>
+          </span>{" "}
+          to see text
         </SmallPrint>
       )}
       <ChangeGroups key={pair.to} groups={groups} />
