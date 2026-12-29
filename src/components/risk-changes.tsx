@@ -11,7 +11,7 @@ import type { YearPair } from "@/lib/web/risk-pairs";
 import { buildRiskView, type RiskChangeRecord, type RiskItem } from "@/lib/web/risk-view";
 import { ChangeGroups, type ChangeGroup } from "./change-groups";
 import { CompareRisks } from "./compare-risks";
-import { OpenPassageButton } from "./filing-panel";
+import { OpenPassageButton, SmallBookIcon } from "./filing-panel";
 import { SmallPrint } from "./page-section";
 import { WordingChanges } from "./wording-changes";
 
@@ -113,6 +113,14 @@ export function RiskChanges({ pair, rows, filings, costs, uncompared }: RiskChan
         <p className="text-gray-700">
           No risk factor changed between the {report(pair.from)} and the {report(pair.to)}.
         </p>
+      )}
+      {view.items.length > 0 && (
+        <SmallPrint>
+          Try clicking{" "}
+          <span role="img" aria-label="the book icon" className="ml-0.5 inline-flex rounded border border-gray-300 px-1 py-0.5 align-middle text-gray-700">
+            <SmallBookIcon />
+          </span>
+        </SmallPrint>
       )}
       <ChangeGroups key={pair.to} groups={groups} />
       <SmallPrint>{aiNote(costs.find((c) => c.from_year === pair.from && c.to_year === pair.to)?.model)}</SmallPrint>
