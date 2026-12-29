@@ -906,6 +906,6 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 
 ## 2026-12-29: Clicking the home page's search bar lists companies
 - **Decision (the user's):** a click on the empty search bar on the home page opens the list, before anything is typed.
-- **What it lists (mine):** up to six companies with everything ready that don't have a button under the bar already, so each one opens at once and none starts a paid load.
+- **What it lists (the user's):** loaded and not yet loaded companies mixed, not the loaded ones first, in a list that scrolls. The 40 well-known names and their order are fixed in `src/lib/web/starters.ts` (first tried: six ready companies only). Those not loaded say so, as in the typed results; opening one starts a paid load, within the daily limits.
 - **How:** the page asks for the list once when it opens (`/api/companies/starters`). If that fails, the bar works as before.
-- **Alternatives:** the same six as the buttons (says everything twice); well-known companies that aren't loaded (each click costs money and counts toward the daily limit).
+- **Alternatives:** all 10,000 SEC tickers (mostly unknown names, and far to scroll); a new random order each visit (a company is never where it was last time).

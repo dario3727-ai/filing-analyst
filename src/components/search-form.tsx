@@ -6,7 +6,8 @@
  * (after a short pause, ignoring answers that arrive out of order).
  * Enter (or a click on a suggestion) opens /company/TICKER; companies not
  * loaded yet are marked, and their page says so. On the landing page a click
- * on the empty box already lists a few ready companies (`starters`).
+ * on the empty box already lists well-known companies, to scroll through
+ * (`starters`).
  */
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -18,7 +19,7 @@ interface Props {
   initial?: { ticker: string; name: string };
   /** "large" on the landing page. */
   size?: "large" | "normal";
-  /** List a few ready companies while nothing is typed. */
+  /** List well-known companies while nothing is typed. */
   starters?: boolean;
 }
 
@@ -51,6 +52,7 @@ export function SearchForm({ initial, size = "normal", starters = false }: Props
   const [message, setMessage] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const latestRequest = useRef(0);
+  const list = useRef<HTMLUListElement>(null);
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -58,6 +60,11 @@ export function SearchForm({ initial, size = "normal", starters = false }: Props
   useEffect(() => {
     if (starters) fetchCompanies("starters").then(setStarting, () => {});
   }, [starters]);
+
+  // The arrow keys can move past the part of the list in view.
+  useEffect(() => {
+    list.current?.children[highlight]?.scrollIntoView({ block: "nearest" });
+  }, [highlight]);
 
   const typed = query.trim();
   const suggestions = selected ? [] : typed === "" ? starting : results.query === typed ? results.items : [];
@@ -152,7 +159,15 @@ export function SearchForm({ initial, size = "normal", starters = false }: Props
           }}
         />
         {open && suggestions.length > 0 && (
-          <ul className="absolute z-10 mt-2 w-full overflow-hidden rounded-2xl border border-gray-300 bg-white py-2" role="listbox">
+          <ul
+            ref={list}
+            role="listbox"
+            tabIndex={-1}
+            // The starting list ends mid-row, which shows there is more below.
+            className={`absolute z-10 mt-2 w-full rounded-2xl border border-gray-300 bg-white py-2 ${typed === "" ? "max-h-80 overflow-y-auto overscroll-contain [scrollbar-width:thin]" : "overflow-hidden"}`}
+            // Dragging the scroll bar must not take the focus from the box, which would close the list.
+            onMouseDown={(e) => e.preventDefault()}
+          >
             {suggestions.map((c, i) => (
               <li
                 key={c.ticker}
