@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { diffStats, diffWords, edits, onlyNumbersChanged, redline } from "./diff.ts";
+import { diffStats, diffWords, edits, MAX_DIFF_CELLS, onlyNumbersChanged, redline, tokenize } from "./diff.ts";
 
 describe("diffWords", () => {
   it("finds a word-level rewording exactly (the 'could require' → 'has required' case)", () => {
@@ -23,6 +23,30 @@ describe("diffWords", () => {
     const removed = diffWords("COVID-19 disrupted stores. Tariffs raise costs.", "Tariffs raise costs.");
     expect(edits(removed)).toEqual([{ before: "COVID-19 disrupted stores.", after: "" }]);
     expect(diffWords("Same text.", "Same text.")).toEqual([{ op: "equal", text: "Same text." }]);
+  });
+
+  it("still finds the small changes in a very long risk (NVIDIA's 4,000-word regulation risk)", () => {
+    const sentence = (i: number) => `Rule ${i} may limit what we sell in market ${i} and raise costs.`;
+    const old = Array.from({ length: 400 }, (_, i) => sentence(i));
+    const next = old.map((s, i) => (i === 200 ? s.replace("may limit", "has limited") : s));
+    next.splice(100, 1); // one sentence gone
+    next.splice(300, 0, "A new export rule took effect."); // one added
+    // Different first and last sentences, so the shared start and end can't shrink the comparison.
+    const [a, b] = [["Old start.", ...old, "Old end."].join(" "), ["New start.", ...next, "New end."].join(" ")];
+    expect(tokenize(a).length * tokenize(b).length).toBeGreaterThan(MAX_DIFF_CELLS);
+
+    const ops = diffWords(a, b);
+    expect(edits(ops)).toEqual([
+      { before: "Old", after: "New" },
+      { before: sentence(100), after: "" },
+      { before: "may limit", after: "has limited" },
+      { before: "", after: "A new export rule took effect." },
+      { before: "Old", after: "New" },
+    ]);
+    // Both versions can be rebuilt word for word.
+    const without = (op: string) => ops.filter((o) => o.op !== op).map((o) => o.text).join(" ");
+    expect(without("insert")).toBe(a);
+    expect(without("delete")).toBe(b);
   });
 
   it("treats huge rewrites as a full replacement instead of building a giant table", () => {

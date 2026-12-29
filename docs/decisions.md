@@ -889,3 +889,10 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 - **Same rules as the ratios** (`src/lib/web/year-change.ts`): per-share figures are adjusted for stock splits, and nothing is shown across a change of accounting standard, between IFRS tags that may not be comparable, or when the year before was missing, zero or negative.
 - **On a phone** the change sits under the figure, because a column between the years doesn't fit.
 - **Alternatives:** dividing the two figures on screen (wrong across a split: NVIDIA's FY2020 earnings per share would read -83% instead of -32%); changes in the Ratios table too (a percent change of a percentage is easy to misread).
+
+## 2026-12-29: Very long risks are compared by sentence first
+- **Problem (found by the user):** a risk whose two versions make more than 6 million word pairs counted as fully rewritten (2026-11-25). NVIDIA's regulation risk, about 4,000 words a year, showed all of its text struck out and written again, although some 2,900 words had not changed.
+- **Decision:** above that limit, sentences found in both years are matched first and only the text between them is compared word by word. Memory stays bounded, and text both years share is found at any length.
+- **Checked on all 787 stored rewordings:** 786 come out exactly as before. NVIDIA's was the only one over the limit; its stored comparison and word counts were corrected (+1131 / −1063 words, was +3654 / −3586). Its AI summary was kept.
+- **Not covered:** a sentence that moves to another place in the same risk still shows as removed there and added here. This happens in 33 of the 787, mostly with one or two sentences.
+- **Alternatives:** only raising the limit (more memory, and a longer risk would fail the same way).

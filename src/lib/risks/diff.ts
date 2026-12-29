@@ -7,7 +7,11 @@
 
 export type DiffOp = { op: "equal" | "delete" | "insert"; text: string };
 
-/** Above this many word pairs, the risk is treated as fully rewritten (keeps memory bounded). */
+/**
+ * Above this many word pairs (about 2,400 words against 2,400) the texts are matched by whole sentences
+ * first and by words only between those, which keeps memory bounded. NVIDIA's regulation risk is 4,000
+ * words long (decisions 2026-12-29).
+ */
 export const MAX_DIFF_CELLS = 6_000_000;
 
 export function tokenize(text: string): string[] {
@@ -16,15 +20,22 @@ export function tokenize(text: string): string[] {
 
 /** Word diff of `a` (old) → `b` (new), with consecutive same-type words merged into one op. */
 export function diffWords(a: string, b: string): DiffOp[] {
+  const ops: DiffOp[] = [];
+  const add: Add = (op, text) => {
+    const last = ops.at(-1);
+    if (last && last.op === op) last.text += ` ${text}`;
+    else ops.push({ op, text });
+  };
   const x = tokenize(a);
   const y = tokenize(b);
-  const ops: DiffOp[] = [];
-  const add = (op: DiffOp["op"], word: string) => {
-    const last = ops.at(-1);
-    if (last && last.op === op) last.text += ` ${word}`;
-    else ops.push({ op, text: word });
-  };
+  if (!align(x, y, add)) alignBySentence(x, y, add);
+  return ops;
+}
 
+type Add = (op: DiffOp["op"], text: string) => void;
+
+/** Reports the longest common subsequence of `x` and `y` and what lies between, in order; false (and nothing reported) when they are too long. */
+function align(x: readonly string[], y: readonly string[], add: Add): boolean {
   // Common start and end are cheap to strip and shrink the table a lot.
   let start = 0;
   while (start < x.length && start < y.length && x[start] === y[start]) start++;
@@ -34,43 +45,86 @@ export function diffWords(a: string, b: string): DiffOp[] {
     endX--;
     endY--;
   }
-  for (let i = 0; i < start; i++) add("equal", x[i]!);
-
   const n = endX - start;
   const m = endY - start;
-  if (n * m > MAX_DIFF_CELLS) {
-    for (let i = start; i < endX; i++) add("delete", x[i]!);
-    for (let j = start; j < endY; j++) add("insert", y[j]!);
-  } else {
-    // lcs[i][j] = length of the LCS of x[start+i..endX) and y[start+j..endY), stored flat.
-    const width = m + 1;
-    const lcs = new Uint32Array((n + 1) * width);
-    for (let i = n - 1; i >= 0; i--) {
-      for (let j = m - 1; j >= 0; j--) {
-        lcs[i * width + j] =
-          x[start + i] === y[start + j] ? lcs[(i + 1) * width + j + 1]! + 1 : Math.max(lcs[(i + 1) * width + j]!, lcs[i * width + j + 1]!);
-      }
+  if (n * m > MAX_DIFF_CELLS) return false;
+
+  for (let i = 0; i < start; i++) add("equal", x[i]!);
+  // lcs[i][j] = length of the LCS of x[start+i..endX) and y[start+j..endY), stored flat.
+  const width = m + 1;
+  const lcs = new Uint32Array((n + 1) * width);
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      lcs[i * width + j] =
+        x[start + i] === y[start + j] ? lcs[(i + 1) * width + j + 1]! + 1 : Math.max(lcs[(i + 1) * width + j]!, lcs[i * width + j + 1]!);
     }
-    let i = 0;
-    let j = 0;
-    while (i < n && j < m) {
-      if (x[start + i] === y[start + j]) {
-        add("equal", x[start + i]!);
-        i++;
-        j++;
-      } else if (lcs[(i + 1) * width + j]! >= lcs[i * width + j + 1]!) {
-        add("delete", x[start + i]!);
-        i++;
-      } else {
-        add("insert", y[start + j]!);
-        j++;
-      }
-    }
-    for (; i < n; i++) add("delete", x[start + i]!);
-    for (; j < m; j++) add("insert", y[start + j]!);
   }
-  for (let i = endX; i < x.length; i++) add("equal", x[i]!);
-  return ops;
+  let i = 0;
+  let j = 0;
+  while (i < n && j < m) {
+    if (x[start + i] === y[start + j]) {
+      add("equal", x[start + i]!);
+      i++;
+      j++;
+    } else if (lcs[(i + 1) * width + j]! >= lcs[i * width + j + 1]!) {
+      add("delete", x[start + i]!);
+      i++;
+    } else {
+      add("insert", y[start + j]!);
+      j++;
+    }
+  }
+  for (; i < n; i++) add("delete", x[start + i]!);
+  for (; j < m; j++) add("insert", y[start + j]!);
+  for (let k = endX; k < x.length; k++) add("equal", x[k]!);
+  return true;
+}
+
+/** For long texts: sentences found in both hold the two texts together, and the words between them are compared as usual. */
+function alignBySentence(x: readonly string[], y: readonly string[], add: Add): void {
+  let before: string[] = [];
+  let after: string[] = [];
+  const replace = () => {
+    if (before.length > 0) add("delete", before.join(" "));
+    if (after.length > 0) add("insert", after.join(" "));
+  };
+  const compareGap = () => {
+    const [gapX, gapY] = [before.flatMap(tokenize), after.flatMap(tokenize)];
+    // Still too long: this stretch shares no sentence at all, so it is shown as replaced.
+    if (!align(gapX, gapY, add)) replace();
+    before = [];
+    after = [];
+  };
+  const found = align(sentences(x), sentences(y), (op, sentence) => {
+    if (op === "delete") before.push(sentence);
+    else if (op === "insert") after.push(sentence);
+    else {
+      compareGap();
+      add("equal", sentence);
+    }
+  });
+  if (!found) {
+    before = [...x];
+    after = [...y];
+    replace();
+    return;
+  }
+  compareGap();
+}
+
+/** Words joined back into sentences; one ends at a word with closing punctuation. */
+function sentences(words: readonly string[]): string[] {
+  const out: string[] = [];
+  let current: string[] = [];
+  for (const word of words) {
+    current.push(word);
+    if (/[.;:!?]["”’)]*$/.test(word)) {
+      out.push(current.join(" "));
+      current = [];
+    }
+  }
+  if (current.length > 0) out.push(current.join(" "));
+  return out;
 }
 
 export interface DiffStats {
