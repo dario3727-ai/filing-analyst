@@ -14,6 +14,7 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AskPanel } from "@/components/ask-panel";
 import { CompanyIntro } from "@/components/company-intro";
+import { SmallBookIcon } from "@/components/filing-panel";
 import { NumbersYears, YearButtons } from "@/components/numbers-years";
 import { NumbersTable } from "@/components/numbers-table";
 import { PairPicker } from "@/components/pair-picker";
@@ -88,10 +89,21 @@ async function Report({ params, searchParams }: Pick<PageProps<"/company/[ticker
 
 function CompanySection({ report }: { report: ReportData }) {
   const { company, filings } = report;
+  // Reports the books can open; without any, the page has no books to explain.
+  const openable = filings.filter((f) => f.storage_path !== null && readsText(f.form));
   return (
     <section className="flex max-w-3xl flex-col gap-3.5">
       <h1 className="text-[32px] leading-[1.15] font-semibold tracking-tight">{company.name}</h1>
       <CompanyIntro ticker={company.ticker} filings={filings} intros={report.intros} />
+      {openable.length > 0 && (
+        <SmallPrint>
+          Click a book{" "}
+          <span role="img" aria-label="icon" className="mx-0.5 inline-flex rounded border border-gray-300 px-1 py-0.5 align-middle text-gray-700">
+            <SmallBookIcon />
+          </span>{" "}
+          to see where the text comes from in the {reportName(openable.map((f) => f.form))}.
+        </SmallPrint>
+      )}
       {/* A week or older: check the SEC for newer numbers in the background (decisions 2026-12-19). */}
       {report.numbersStale && <RefreshNumbers ticker={company.ticker} />}
     </section>

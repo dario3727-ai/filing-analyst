@@ -878,3 +878,7 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 - **Removed:** the "Claude cost" row when adding a year, "What Filer found in each report", the line under the question box, the "22 risks changed…" sentence, the word "Compare", and the line under each group's heading. When nothing changed at all, one sentence still says so, because three zeros could look like an error.
 - **Cost shown to visitors:** this replaces most of the choice of 2026-12-20. The line under the risk changes names the AI model but no longer what it cost (the user's choice, later the same day). Costs are still recorded in the database, and the estimate stays where a comparison is missing.
 - **Less to load:** the page no longer counts every report's passages or reads its list of sections, since nothing shows them.
+
+## 2026-12-29: A note explaining the book icon
+- **Decision (the user's):** one small gray line under the intro shows the icon and says that clicking a book opens the source in the report. It is left out for companies with no report to open (funds, 40-F filers).
+- **Alternatives:** the hover text alone, already there (not seen on a phone, or by someone who never points at a book); a note beside every section with books (repeats itself).
