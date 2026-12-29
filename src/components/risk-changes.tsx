@@ -106,6 +106,14 @@ export function RiskChanges({ pair, rows, filings, costs, uncompared }: RiskChan
       ),
     };
   });
+  const bookNote = (
+    <SmallPrint>
+      Try clicking{" "}
+      <span role="img" aria-label="the book icon" className="ml-0.5 inline-flex rounded border border-gray-300 px-1 py-0.5 align-middle text-gray-700">
+        <SmallBookIcon />
+      </span>
+    </SmallPrint>
+  );
   return (
     <>
       {/* Three zeros alone would look like something is missing. */}
@@ -114,15 +122,7 @@ export function RiskChanges({ pair, rows, filings, costs, uncompared }: RiskChan
           No risk factor changed between the {report(pair.from)} and the {report(pair.to)}.
         </p>
       )}
-      {view.items.length > 0 && (
-        <SmallPrint>
-          Try clicking{" "}
-          <span role="img" aria-label="the book icon" className="ml-0.5 inline-flex rounded border border-gray-300 px-1 py-0.5 align-middle text-gray-700">
-            <SmallBookIcon />
-          </span>
-        </SmallPrint>
-      )}
-      <ChangeGroups key={pair.to} groups={groups} />
+      <ChangeGroups key={pair.to} groups={groups} note={view.items.length > 0 && bookNote} />
       <SmallPrint>{aiNote(costs.find((c) => c.from_year === pair.from && c.to_year === pair.to)?.model)}</SmallPrint>
     </>
   );
