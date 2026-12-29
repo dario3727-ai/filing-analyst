@@ -59,7 +59,8 @@ export function WelcomeBubble() {
         className={`absolute bottom-full left-0 z-20 mb-27 w-80 rounded-2xl bg-black px-4.5 py-3.5 text-sm leading-relaxed text-pretty text-white transition-[opacity,visibility] duration-300 starting:opacity-0 [@media(max-height:760px)]:top-full [@media(max-height:760px)]:bottom-auto [@media(max-height:760px)]:mt-5 [@media(max-height:760px)]:mb-0 ${open ? "" : `invisible ${HIDDEN}`}`}
       >
         Search any company that files a <span className="whitespace-nowrap">10-K</span> or <span className="whitespace-nowrap">20-F</span> with
-        the SEC. Filer shows its key numbers, what changed in its risks, and answers to your questions, all drawn from its annual reports.
+        the SEC. You can check the financials, see which risk factors changed and ask questions about the report. Try one that isn&apos;t loaded
+        yet to watch it work.
         {/* The line is as long as the bubble's margin, and ends in a dot on the bar's edge. */}
         <span
           aria-hidden
