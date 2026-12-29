@@ -6,6 +6,7 @@
  */
 import { Fragment, useState } from "react";
 import { edits, type DiffOp } from "@/lib/risks/diff";
+import { Switch } from "./switch";
 
 const MAX_EDITS_SHOWN = 40;
 
@@ -53,12 +54,9 @@ export function WordingChanges({ changes, redline }: { changes: number; redline:
         Show the {changes} wording change{changes === 1 ? "" : "s"}
       </summary>
       <div className="my-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-        <button type="button" role="switch" aria-checked={whole} onClick={() => setWhole(!whole)} className="flex cursor-pointer items-center gap-2.5 py-2">
-          <span aria-hidden className={`flex h-5 w-9 items-center rounded-full p-0.5 transition-colors ${whole ? "bg-black" : "bg-gray-500"}`}>
-            <span className={`h-4 w-4 rounded-full bg-white transition-transform ${whole ? "translate-x-4" : ""}`} />
-          </span>
+        <Switch on={whole} onChange={setWhole}>
           Show the whole section
-        </button>
+        </Switch>
         <span>
           <Removed>Removed</Removed> <Added>Added</Added>
         </span>

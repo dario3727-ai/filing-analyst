@@ -15,7 +15,7 @@ import { Suspense } from "react";
 import { AskPanel } from "@/components/ask-panel";
 import { CompanyIntro } from "@/components/company-intro";
 import { SmallBookIcon } from "@/components/filing-panel";
-import { NumbersYears, YearButtons } from "@/components/numbers-years";
+import { NumbersYears, PercentChangeSwitch, YearButtons } from "@/components/numbers-years";
 import { NumbersTable } from "@/components/numbers-table";
 import { PairPicker } from "@/components/pair-picker";
 import { PageHeader } from "@/components/page-header";
@@ -173,7 +173,12 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
 
       <RedFlags groups={flags} newestYear={latest!} rules={profile.redFlags.map((r) => r.label)} />
 
-      <Section title="Key financials" beside={<YearButtons />}>
+      <Section title="Key financials" beside={
+          <>
+            <PercentChangeSwitch />
+            <YearButtons />
+          </>
+        }>
         <NumbersTable
           title="Key financials"
           years={years}

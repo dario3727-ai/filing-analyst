@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 export function Section({ title, beside, children }: { title: string; beside?: ReactNode; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
         <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
         {beside}
       </div>

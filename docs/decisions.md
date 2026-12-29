@@ -885,6 +885,7 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 
 ## 2026-12-29: Yearly change between the years in Key financials
 - **Decision (the user's):** between two years, each key financial shows its percent change with a green up arrow or a red down arrow. The color means direction only, not good or bad (rising costs are green too).
+- **Behind a switch (the user's):** "Show percent change" above the table, off by default, so the page opens with the plain figures.
 - **Same rules as the ratios** (`src/lib/web/year-change.ts`): per-share figures are adjusted for stock splits, and nothing is shown across a change of accounting standard, between IFRS tags that may not be comparable, or when the year before was missing, zero or negative.
 - **On a phone** the change sits under the figure, because a column between the years doesn't fit.
 - **Alternatives:** dividing the two figures on screen (wrong across a split: NVIDIA's FY2020 earnings per share would read -83% instead of -32%); changes in the Ratios table too (a percent change of a percentage is easy to misread).

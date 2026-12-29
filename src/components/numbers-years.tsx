@@ -11,6 +11,7 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { unfoldedAfter } from "@/lib/web/flag-fold";
 import { DEFAULT_NUMBER_YEARS, isShown, urlWithCount } from "@/lib/web/years";
+import { Switch } from "./switch";
 
 interface Shown {
   count: number;
@@ -20,6 +21,9 @@ interface Shown {
   /** The red flags box is unfolded for this many of the newest years (flag-fold.ts). */
   unfolded: number;
   setUnfolded: (years: number) => void;
+  /** Whether Key financials shows the percent change between years; off until the reader asks. */
+  changes: boolean;
+  setChanges: (on: boolean) => void;
 }
 
 const ShownContext = createContext<Shown>({
@@ -28,6 +32,8 @@ const ShownContext = createContext<Shown>({
   change: () => {},
   unfolded: DEFAULT_NUMBER_YEARS,
   setUnfolded: () => {},
+  changes: false,
+  setChanges: () => {},
 });
 
 export const useShownYears = () => useContext(ShownContext);
@@ -42,6 +48,7 @@ interface Props {
 export function NumbersYears({ total, initialCount, children }: Props) {
   const [count, setCount] = useState(initialCount);
   const [unfolded, setUnfolded] = useState(DEFAULT_NUMBER_YEARS);
+  const [changes, setChanges] = useState(false);
 
   function change(next: number) {
     const clamped = Math.min(total, Math.max(1, next));
@@ -50,7 +57,7 @@ export function NumbersYears({ total, initialCount, children }: Props) {
     window.history.replaceState(window.history.state, "", urlWithCount(window.location.href, "years", clamped, DEFAULT_NUMBER_YEARS));
   }
 
-  return <ShownContext.Provider value={{ count, total, change, unfolded, setUnfolded }}>{children}</ShownContext.Provider>;
+  return <ShownContext.Provider value={{ count, total, change, unfolded, setUnfolded, changes, setChanges }}>{children}</ShownContext.Provider>;
 }
 
 /** The + and − above the first table: one more, or one fewer, year in both tables. */
@@ -77,6 +84,17 @@ export function YearButtons() {
   );
 }
 
+/** Beside the year buttons; on a phone, on its own line under the title. */
+export function PercentChangeSwitch() {
+  const { total, changes, setChanges } = useContext(ShownContext);
+  if (total < 2) return null;
+  return (
+    <Switch on={changes} onChange={setChanges} className="order-last basis-full text-sm sm:order-none sm:-mb-1 sm:ml-auto sm:basis-auto">
+      Show percent change
+    </Switch>
+  );
+}
+
 function RoundIcon({ path }: { path: string }) {
   return (
     <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
@@ -86,11 +104,19 @@ function RoundIcon({ path }: { path: string }) {
   );
 }
 
+interface CellProps {
+  age: number;
+  header?: boolean;
+  className?: string;
+  title?: string;
+  children: ReactNode;
+}
+
 /**
  * A table cell for one year, `age` years before the newest (0 = newest);
  * rendered only while that year is shown.
  */
-export function YearCell({ age, header, className, title, children }: { age: number; header?: boolean; className?: string; title?: string; children: ReactNode }) {
+export function YearCell({ age, header, className, title, children }: CellProps) {
   const { count } = useContext(ShownContext);
   if (!isShown(age, count)) return null;
   return header ? (
@@ -104,8 +130,19 @@ export function YearCell({ age, header, className, title, children }: { age: num
   );
 }
 
-/** Its content only while the year before this one is shown too (a change needs both). */
-export function OlderYearShown({ age, children }: { age: number; children: ReactNode }) {
-  const { count } = useContext(ShownContext);
-  return isShown(age + 1, count) ? children : null;
+/** A cell between two years, `age` being the older one's: only while the percent changes are switched on. */
+export function ChangeCell(props: CellProps) {
+  return useContext(ShownContext).changes ? <YearCell {...props} /> : null;
+}
+
+/** A year cell laid out as a pair with the change beside it while the changes are on (`paired`), and as usual otherwise. */
+export function PairedYearCell({ paired, alone, className, ...cell }: CellProps & { paired: string; alone: string }) {
+  const { changes } = useContext(ShownContext);
+  return <YearCell {...cell} className={`${className ?? ""} ${changes ? paired : alone}`} />;
+}
+
+/** Its content only while the changes are on and the year before this one is shown too (a change needs both). */
+export function ChangeShown({ age, children }: { age: number; children: ReactNode }) {
+  const { count, changes } = useContext(ShownContext);
+  return changes && isShown(age + 1, count) ? children : null;
 }

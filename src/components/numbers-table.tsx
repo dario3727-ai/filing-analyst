@@ -4,13 +4,13 @@
  * page; YearCell hides the ones the reader hasn't asked for. On a phone the
  * trend column is left out and the years scroll inside the table's own box.
  *
- * Key financials also show how much each figure changed, in a narrow column
+ * When switched on, Key financials also show how much each figure changed, in a narrow column
  * between the two years (under the figure on a phone, where there is no room).
  */
 import type { Footnotes } from "@/lib/web/report";
 import { describeChange } from "@/lib/web/year-change";
 import { Fragment } from "react";
-import { OlderYearShown, YearCell } from "./numbers-years";
+import { ChangeCell, ChangeShown, PairedYearCell } from "./numbers-years";
 import { TrendLine } from "./trend-line";
 
 export interface NumbersTableRow {
@@ -87,15 +87,15 @@ export function NumbersTable({ title, years, rows, notes }: { title: string; yea
                 <Fragment key={y}>
                   {/* Shown only when the year before is: its age decides. */}
                   {withChanges && i > 0 && (
-                    <YearCell age={newest - years[i - 1]!} header className={`${head} ${between}`}>
+                    <ChangeCell age={newest - years[i - 1]!} header className={`${head} ${between}`}>
                       <span className="sr-only">
                         Change, {years[i - 1]} to {y}
                       </span>
-                    </YearCell>
+                    </ChangeCell>
                   )}
-                  <YearCell age={newest - y} header className={`${head} ${withChanges && i > 0 ? paired : number}`}>
+                  <PairedYearCell age={newest - y} header className={head} paired={withChanges && i > 0 ? paired : number} alone={number}>
                     {y}
-                  </YearCell>
+                  </PairedYearCell>
                 </Fragment>
               ))}
               {years.length > 1 && (
@@ -116,21 +116,27 @@ export function NumbersTable({ title, years, rows, notes }: { title: string; yea
                 {row.cells.map((c, i) => (
                   <Fragment key={years[i]}>
                     {withChanges && i > 0 && (
-                      <YearCell age={newest - years[i - 1]!} className={`${cell} ${between}`}>
+                      <ChangeCell age={newest - years[i - 1]!} className={`${cell} ${between}`}>
                         {c.change && <Change change={c.change} />}
-                      </YearCell>
+                      </ChangeCell>
                     )}
-                    <YearCell age={newest - years[i]!} className={`${cell} ${withChanges && i > 0 ? paired : number} ${c.muted ? "text-gray-500" : ""}`} title={c.title}>
+                    <PairedYearCell
+                      age={newest - years[i]!}
+                      className={`${cell} ${c.muted ? "text-gray-500" : ""}`}
+                      paired={withChanges && i > 0 ? paired : number}
+                      alone={number}
+                      title={c.title}
+                    >
                       {c.text}
                       <Sup notes={c.footnotes} />
                       {c.change && (
-                        <OlderYearShown age={newest - years[i]!}>
+                        <ChangeShown age={newest - years[i]!}>
                           <span className="block sm:hidden">
                             <Change change={c.change} />
                           </span>
-                        </OlderYearShown>
+                        </ChangeShown>
                       )}
-                    </YearCell>
+                    </PairedYearCell>
                   </Fragment>
                 ))}
                 {years.length > 1 && (
