@@ -10,8 +10,8 @@ import { Switch } from "./switch";
 
 const MAX_EDITS_SHOWN = 40;
 
-const Removed = ({ children }: { children: string }) => <del className="bg-red-50 text-red-800">{children}</del>;
-const Added = ({ children }: { children: string }) => <ins className="bg-green-50 text-green-800 no-underline">{children}</ins>;
+const Removed = ({ children }: { children: string }) => <del className="bg-red-100 text-red-800">{children}</del>;
+const Added = ({ children }: { children: string }) => <ins className="bg-green-100 text-green-800 no-underline">{children}</ins>;
 
 function EditList({ redline }: { redline: DiffOp[][] }) {
   const all = edits(redline.flat());
@@ -29,9 +29,10 @@ function EditList({ redline }: { redline: DiffOp[][] }) {
   );
 }
 
+/** In a gray box, so the report's own words stand apart from the page's text around them. */
 function WholeSection({ redline }: { redline: DiffOp[][] }) {
   return (
-    <div className="flex flex-col gap-3 leading-relaxed">
+    <div className="flex flex-col gap-3 rounded-lg bg-gray-100 p-4 leading-relaxed sm:px-5">
       {redline.map((paragraph, i) => (
         <p key={i}>
           {paragraph.map((part, j) => (
