@@ -35,6 +35,12 @@ describe("createDbFetch", () => {
     expect(update.sent()).toBe(3);
   });
 
+  it("saves a file again after a silent try", async () => {
+    const s = setup(["silent", "ok"]);
+    expect((await s.send("https://x.supabase.co/storage/v1/object/raw-filings/TSLA/2025.htm", { method: "POST", body: "x" })).ok).toBe(true);
+    expect(s.sent()).toBe(2);
+  });
+
   it("never sends a plain insert twice, but doesn't wait forever for it either", async () => {
     const s = setup(["silent", "ok"]);
     await expect(s.send(ROWS, { method: "POST", body: "[]" })).rejects.toThrow();
