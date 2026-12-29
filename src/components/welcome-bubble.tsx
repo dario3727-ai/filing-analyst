@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * A speech bubble from the name "Filer" that says what the site does, on the
+ * A bubble tied to the search bar by a line that says what the site does, on the
  * first visit only (lib/web/welcome.ts). Any click or tap closes it, and still
  * does what it would have done, so a company can be opened straight away.
  */
@@ -31,17 +31,20 @@ export function WelcomeBubble() {
 
   if (!open) return null;
   return (
-    // Above the name; in a window too short for that, below it, over the search box.
+    // Above the name, its line running down past it to the search bar; in a window too short for that, right below the bar.
     <div
       role="note"
-      className="absolute bottom-full left-1/2 z-20 mb-4 w-[min(25rem,calc(100vw-2rem))] -translate-x-1/2 rounded-2xl bg-black px-5 py-4 text-center text-[15px] leading-relaxed text-white transition-opacity duration-300 starting:opacity-0 [@media(max-height:740px)]:top-full [@media(max-height:740px)]:bottom-auto [@media(max-height:740px)]:mt-4 [@media(max-height:740px)]:mb-0"
+      className="absolute bottom-full left-0 z-20 mb-27 w-80 rounded-2xl bg-black px-4.5 py-3.5 text-sm leading-relaxed text-white transition-opacity duration-300 starting:opacity-0 [@media(max-height:760px)]:top-full [@media(max-height:760px)]:bottom-auto [@media(max-height:760px)]:mt-5 [@media(max-height:760px)]:mb-0"
     >
       Filer reads companies&apos; annual reports for you. Search a company to see its key numbers, what changed in its risks, and answers linked
       to the exact passage in the report.
+      {/* The line is as long as the bubble's margin, and ends in a dot on the bar's edge. */}
       <span
         aria-hidden
-        className="absolute -bottom-1.5 left-1/2 h-4 w-4 -translate-x-1/2 rotate-45 rounded-[3px] bg-black [@media(max-height:740px)]:-top-1.5 [@media(max-height:740px)]:bottom-auto"
-      />
+        className="absolute top-full left-8 flex h-27 w-0.5 flex-col items-center justify-end bg-black [@media(max-height:760px)]:top-auto [@media(max-height:760px)]:bottom-full [@media(max-height:760px)]:h-5 [@media(max-height:760px)]:justify-start"
+      >
+        <span className="-my-1 h-2 w-2 shrink-0 rounded-full bg-black" />
+      </span>
     </div>
   );
 }
