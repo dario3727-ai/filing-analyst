@@ -898,3 +898,8 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 - **Checked on all 787 stored rewordings:** 786 come out exactly as before. NVIDIA's was the only one over the limit; its stored comparison and word counts were corrected (+1131 / −1063 words, was +3654 / −3586). Its AI summary was kept.
 - **Not covered:** a sentence that moves to another place in the same risk still shows as removed there and added here. This happens in 33 of the 787, mostly with one or two sentences.
 - **Alternatives:** only raising the limit (more memory, and a longer risk would fail the same way).
+
+## 2026-12-29: A welcome bubble on the first visit
+- **Decision (the user's):** the first time someone opens the home page, a speech bubble at the name "Filer" says what the site does. Any click or tap closes it, and it doesn't come back.
+- **How:** the browser remembers it (localStorage), so there is no account, cookie or server data. A visitor using another browser, or a private window, sees it again. The click that closes it still does its normal job. Where storage is blocked it never shows.
+- **Alternatives:** a window that dims the page (one more thing to dismiss before searching); a permanent sentence under the name (always there, also for people who know the site).
