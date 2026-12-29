@@ -84,13 +84,16 @@ export function YearButtons() {
   );
 }
 
-/** Beside the year buttons; on a phone, on its own line under the title. */
+/**
+ * Beside the year buttons and laid out like them, label above control. On a
+ * phone, where the two don't fit next to the title, on its own line under it.
+ */
 export function PercentChangeSwitch() {
   const { total, changes, setChanges } = useContext(ShownContext);
   if (total < 2) return null;
   return (
-    <Switch on={changes} onChange={setChanges} className="order-last basis-full text-sm sm:order-none sm:-mb-1 sm:ml-auto sm:basis-auto">
-      Show percent change
+    <Switch on={changes} onChange={setChanges} className="order-last basis-full text-sm sm:order-none sm:-mt-5 sm:-mb-2 sm:ml-auto sm:h-14 sm:basis-auto sm:flex-col-reverse sm:justify-end sm:gap-1 sm:py-0">
+      <span className="whitespace-nowrap text-gray-500">Show percent change</span>
     </Switch>
   );
 }
