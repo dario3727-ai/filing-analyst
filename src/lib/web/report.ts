@@ -8,6 +8,7 @@ import { resolveInput, type Fact, type ResolvedValue } from "../../metrics/resol
 import { standardsByYear } from "../../metrics/standard.ts";
 import type { MetricUnit, SectorProfile } from "../../metrics/types.ts";
 import { formatMetric } from "./format.ts";
+import { yearChange, type YearChange } from "./year-change.ts";
 
 export interface RatioRow {
   fiscal_year: number;
@@ -47,6 +48,8 @@ export interface InputTableRow {
   unit: string;
   /** One per year, in column order; undefined = no fact for that year. */
   cells: (ResolvedValue | undefined)[];
+  /** One per year: the change from the year before; null when it can't be measured. */
+  changes: (YearChange | null)[];
   /** Distinct XBRL tags used across the years shown. */
   tags: string[];
   footnotes: number[];
@@ -71,6 +74,7 @@ export function buildInputTable(
       label: input.label,
       unit: inCurrency(input.unit, currency),
       cells,
+      changes: years.map((y) => yearChange(facts, input, y, currency, standards)),
       tags: [...new Set(present.map((c) => c.tag))],
       footnotes,
     };

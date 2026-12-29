@@ -41,6 +41,7 @@ describe("buildInputTable", () => {
     const rows = buildInputTable(facts, retailProfile, [2023, 2024, 2025], new Footnotes());
     const rev = rows.find((r) => r.id === "revenue")!;
     expect(rev.cells.map((c) => c?.value)).toEqual([undefined, 100, 110]);
+    expect(rev.changes.map((c) => c && Math.round(c.fraction * 100))).toEqual([null, null, 10]);
     expect(rev.tags).toEqual(["us-gaap:Revenues", "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax"]);
     expect(rows).toHaveLength(retailProfile.inputs.length);
   });

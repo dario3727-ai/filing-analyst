@@ -182,13 +182,20 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
             id: row.id,
             label: row.label,
             footnotes: row.footnotes,
-            cells: row.cells.map((c) => ({
-              text: c ? formatMoney(c.value, row.unit) : "—",
-              value: c?.value ?? null,
-              muted: !c,
-              title: c?.tag,
-              footnotes: [],
-            })),
+            cells: row.cells.map((c, i) => {
+              const change = row.changes[i] ?? null;
+              return {
+                text: c ? formatMoney(c.value, row.unit) : "—",
+                value: c?.value ?? null,
+                muted: !c,
+                title: c?.tag,
+                footnotes: [],
+                change: change && {
+                  fraction: change.fraction,
+                  title: `From ${formatMoney(change.from, row.unit)} to ${formatMoney(change.to, row.unit)}${change.split ? `, adjusted for a ${change.split} stock split` : ""}`,
+                },
+              };
+            }),
           }))}
         />
       </Section>

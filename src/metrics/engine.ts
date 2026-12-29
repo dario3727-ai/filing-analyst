@@ -51,14 +51,14 @@ export interface EngineOptions {
 }
 
 /** Inputs the engine itself needs for split detection; not part of any profile. */
-const DILUTED_SHARES: InputDef = {
+export const DILUTED_SHARES: InputDef = {
   id: "diluted_shares",
   label: "Diluted share count",
   kind: "duration",
   unit: "shares",
   tags: [{ tag: "us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding" }, { tag: "ifrs-full:AdjustedWeightedAverageShares" }],
 };
-const TOTAL_ASSETS: InputDef = {
+export const TOTAL_ASSETS: InputDef = {
   id: "total_assets",
   label: "Total assets",
   kind: "instant",

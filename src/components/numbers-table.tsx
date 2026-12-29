@@ -3,9 +3,14 @@
  * and a small line of every stored year at the end. All years are in the
  * page; YearCell hides the ones the reader hasn't asked for. On a phone the
  * trend column is left out and the years scroll inside the table's own box.
+ *
+ * Key financials also show how much each figure changed, in a narrow column
+ * between the two years (under the figure on a phone, where there is no room).
  */
 import type { Footnotes } from "@/lib/web/report";
-import { YearCell } from "./numbers-years";
+import { describeChange } from "@/lib/web/year-change";
+import { Fragment } from "react";
+import { OlderYearShown, YearCell } from "./numbers-years";
 import { TrendLine } from "./trend-line";
 
 export interface NumbersTableRow {
@@ -14,15 +19,46 @@ export interface NumbersTableRow {
   about?: string;
   footnotes: number[];
   /** One per year, oldest first. */
-  cells: { text: string; value: number | null; muted: boolean; title?: string; footnotes: number[] }[];
+  cells: {
+    text: string;
+    value: number | null;
+    muted: boolean;
+    title?: string;
+    footnotes: number[];
+    /** Change from the year before, and the two figures it compares; null when it can't be measured. */
+    change?: { fraction: number; title: string } | null;
+  }[];
 }
 
 const cell = "border-b border-gray-200 py-2.5 align-top font-normal";
 const head = "border-b border-black py-2.5 font-medium";
 // The label column stays put while a wide (up to 10-year) table scrolls sideways.
 const label = "sticky left-0 z-[1] min-w-36 bg-white pr-2 text-left";
-const number = "pl-3 text-right whitespace-nowrap";
+const number = "pl-2 text-right sm:pl-3 whitespace-nowrap";
 const trend = "hidden sm:table-cell";
+const between = "hidden pl-3 text-right whitespace-nowrap sm:table-cell";
+
+const CHANGE_STYLE = {
+  up: { color: "text-green-700", says: "Up", arrow: "M6 10V2M2.5 5.5 6 2l3.5 3.5" },
+  down: { color: "text-red-700", says: "Down", arrow: "M6 2v8M2.5 6.5 6 10l3.5-3.5" },
+  same: { color: "text-gray-500", says: "Unchanged,", arrow: null },
+} as const;
+
+function Change({ change }: { change: { fraction: number; title: string } }) {
+  const { direction, text } = describeChange(change.fraction);
+  const { color, says, arrow } = CHANGE_STYLE[direction];
+  return (
+    <span title={change.title} className={`inline-flex items-center gap-0.5 text-[13px] ${color}`}>
+      <span className="sr-only">{says}</span>
+      {arrow && (
+        <svg viewBox="0 0 12 12" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d={arrow} />
+        </svg>
+      )}
+      {text}
+    </span>
+  );
+}
 
 function Sup({ notes }: { notes: number[] }) {
   return notes.length > 0 ? <sup className="text-gray-500">{notes.join(",")}</sup> : null;
@@ -32,9 +68,11 @@ export function NumbersTable({ title, years, rows, notes }: { title: string; yea
   const newest = years.at(-1)!;
   const list = notes.list();
   const span = `${years[0]} to ${newest}`;
+  const withChanges = rows.some((r) => r.cells.some((c) => c.change !== undefined));
   return (
     <>
-      <div className="overflow-x-auto" role="region" aria-label={title} tabIndex={0}>
+      {/* relative: keeps the screen-reader text (absolutely placed) inside this box, or it would widen the page. */}
+      <div className="relative overflow-x-auto" role="region" aria-label={title} tabIndex={0}>
         {/* Separate borders: collapsed ones don't travel with a sticky column. */}
         <table className="w-full border-separate border-spacing-0 text-[15px] tabular-nums">
           <thead>
@@ -42,10 +80,20 @@ export function NumbersTable({ title, years, rows, notes }: { title: string; yea
               <th scope="col" className={`${head} ${label}`}>
                 Fiscal year
               </th>
-              {years.map((y) => (
-                <YearCell key={y} age={newest - y} header className={`${head} ${number}`}>
-                  {y}
-                </YearCell>
+              {years.map((y, i) => (
+                <Fragment key={y}>
+                  {/* Shown only when the year before is: its age decides. */}
+                  {withChanges && i > 0 && (
+                    <YearCell age={newest - years[i - 1]!} header className={`${head} ${between}`}>
+                      <span className="sr-only">
+                        Change, {years[i - 1]} to {y}
+                      </span>
+                    </YearCell>
+                  )}
+                  <YearCell age={newest - y} header className={`${head} ${number}`}>
+                    {y}
+                  </YearCell>
+                </Fragment>
               ))}
               {years.length > 1 && (
                 <th scope="col" className={`${head} ${number} ${trend}`}>
@@ -63,10 +111,24 @@ export function NumbersTable({ title, years, rows, notes }: { title: string; yea
                   {row.about && <span className="block max-w-xs text-[13px] leading-snug text-gray-500">{row.about}</span>}
                 </th>
                 {row.cells.map((c, i) => (
-                  <YearCell key={years[i]} age={newest - years[i]!} className={`${cell} ${number} ${c.muted ? "text-gray-500" : ""}`} title={c.title}>
-                    {c.text}
-                    <Sup notes={c.footnotes} />
-                  </YearCell>
+                  <Fragment key={years[i]}>
+                    {withChanges && i > 0 && (
+                      <YearCell age={newest - years[i - 1]!} className={`${cell} ${between}`}>
+                        {c.change && <Change change={c.change} />}
+                      </YearCell>
+                    )}
+                    <YearCell age={newest - years[i]!} className={`${cell} ${number} ${c.muted ? "text-gray-500" : ""}`} title={c.title}>
+                      {c.text}
+                      <Sup notes={c.footnotes} />
+                      {c.change && (
+                        <OlderYearShown age={newest - years[i]!}>
+                          <span className="block sm:hidden">
+                            <Change change={c.change} />
+                          </span>
+                        </OlderYearShown>
+                      )}
+                    </YearCell>
+                  </Fragment>
                 ))}
                 {years.length > 1 && (
                   <td className={`${cell} ${number} ${trend}`}>

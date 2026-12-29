@@ -103,3 +103,9 @@ export function YearCell({ age, header, className, title, children }: { age: num
     </td>
   );
 }
+
+/** Its content only while the year before this one is shown too (a change needs both). */
+export function OlderYearShown({ age, children }: { age: number; children: ReactNode }) {
+  const { count } = useContext(ShownContext);
+  return isShown(age + 1, count) ? children : null;
+}
