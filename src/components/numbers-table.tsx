@@ -36,7 +36,10 @@ const head = "border-b border-black py-2.5 font-medium";
 const label = "sticky left-0 z-[1] min-w-36 bg-white pr-2 text-left";
 const number = "pl-2 text-right sm:pl-3 whitespace-nowrap";
 const trend = "hidden sm:table-cell";
-const between = "hidden pl-3 text-right whitespace-nowrap sm:table-cell";
+const between = "hidden pl-4 text-right whitespace-nowrap sm:table-cell";
+// A figure with its change on the left: as narrow as its text, so spare width
+// goes before the change and the two read as a pair.
+const paired = "pl-2 text-right whitespace-nowrap sm:w-px sm:pl-1.5";
 
 const CHANGE_STYLE = {
   up: { color: "text-green-700", says: "Up", arrow: "M6 10V2M2.5 5.5 6 2l3.5 3.5" },
@@ -90,7 +93,7 @@ export function NumbersTable({ title, years, rows, notes }: { title: string; yea
                       </span>
                     </YearCell>
                   )}
-                  <YearCell age={newest - y} header className={`${head} ${number}`}>
+                  <YearCell age={newest - y} header className={`${head} ${withChanges && i > 0 ? paired : number}`}>
                     {y}
                   </YearCell>
                 </Fragment>
@@ -117,7 +120,7 @@ export function NumbersTable({ title, years, rows, notes }: { title: string; yea
                         {c.change && <Change change={c.change} />}
                       </YearCell>
                     )}
-                    <YearCell age={newest - years[i]!} className={`${cell} ${number} ${c.muted ? "text-gray-500" : ""}`} title={c.title}>
+                    <YearCell age={newest - years[i]!} className={`${cell} ${withChanges && i > 0 ? paired : number} ${c.muted ? "text-gray-500" : ""}`} title={c.title}>
                       {c.text}
                       <Sup notes={c.footnotes} />
                       {c.change && (
