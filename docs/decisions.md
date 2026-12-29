@@ -872,3 +872,9 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 - **Removed:** the sentence about the first load taking a minute or two, and the checklist of parts. Parts that fail are still named once the page opens, and screen readers still get the bar's percentage.
 - **Position:** worked out from the window's height, so it holds on any screen; on short windows it stops 24px below the search box. A load that is refused uses the same place for its message.
 - **Alternatives:** a table of ready companies instead of bubbles (tried on the copy and dropped); a fixed distance from the top, as on the copy (off-center on other screen heights).
+
+## 2026-12-29: A shorter Text tab, from the Claude Design copy
+- **Decision (the user's, from comments on the design copy):** the counts and headings of the risk changes read "2 New", "0 Removed", "20 Reworded", without the +, − and ≈ signs. The word still names each group, so nothing depends on color alone. The text above the year tiles now says what adding a year does; it is left out when there is no year left to add.
+- **Removed:** the "Claude cost" row when adding a year, "What Filer found in each report", the line under the question box, the "22 risks changed…" sentence, the word "Compare", and the line under each group's heading. When nothing changed at all, one sentence still says so, because three zeros could look like an error.
+- **Cost shown to visitors:** this partly replaces the choice of 2026-12-20. The recorded cost stays under the risk changes, and the estimate stays where a comparison is missing.
+- **Less to load:** the page no longer counts every report's passages or reads its list of sections, since nothing shows them.

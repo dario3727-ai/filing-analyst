@@ -581,16 +581,6 @@ export function FilingPanelProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** A link-styled button that opens one 10-K in the panel (used in the filings table). */
-export function OpenFilingButton({ filingId, ticker, children }: { filingId: number; ticker: string; children: ReactNode }) {
-  const { openFiling } = useFilingPanel();
-  return (
-    <button type="button" className="text-left underline" onClick={() => openFiling(filingId, ticker)}>
-      {children}
-    </button>
-  );
-}
-
 /** The small book drawn on citation and risk-factor buttons: closed, or open while its passage is showing. */
 export function SmallBookIcon({ open = false }: { open?: boolean }) {
   return (

@@ -22,7 +22,6 @@ interface Props {
   report: string;
   fromYear: number;
   toYear: number;
-  passageCount: number;
 }
 
 const STATUS_NOTE: Record<AskResponse["status"], string | null> = {
@@ -41,7 +40,7 @@ function Rich({ text }: { text: string }) {
   );
 }
 
-export function AskPanel({ ticker, companyName, report, fromYear, toYear, passageCount }: Props) {
+export function AskPanel({ ticker, companyName, report, fromYear, toYear }: Props) {
   const [question, setQuestion] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -99,10 +98,6 @@ export function AskPanel({ ticker, companyName, report, fromYear, toYear, passag
           {loading ? "Asking…" : "Ask"}
         </button>
       </form>
-      <p className="text-sm text-gray-500">
-        Searches the {passageCount.toLocaleString("en-US")} passages from fiscal {fromYear === toYear ? fromYear : `${fromYear}–${toYear}`}. Answers
-        use only the filings, cite each claim, and check every figure against XBRL.
-      </p>
 
       {loading && <LoadingLine className="text-sm text-gray-600">Searching the filings and writing a cited answer (usually 5–15 seconds)…</LoadingLine>}
       {error && <p className="text-sm text-red-700">{error}</p>}

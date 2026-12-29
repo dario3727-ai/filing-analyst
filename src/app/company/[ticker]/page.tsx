@@ -22,7 +22,6 @@ import { Section, SmallPrint } from "@/components/page-section";
 import { PrepareCompany } from "@/components/prepare-company";
 import { RedFlags } from "@/components/red-flags";
 import { RefreshNumbers } from "@/components/refresh-numbers";
-import { ReportContents } from "@/components/report-contents";
 import { ReportTabs } from "@/components/report-tabs";
 import { ReportTiles } from "@/components/report-tiles";
 import { RiskChanges } from "@/components/risk-changes";
@@ -126,7 +125,6 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
     .sort((a, b) => a.concept.localeCompare(b.concept) || a.period_end.localeCompare(b.period_end));
   const downloaded = report.filings.filter((f) => f.storage_path !== null);
   const textYears = report.textYears;
-  const passages = downloaded.filter((f) => textYears.includes(f.fiscal_year)).reduce((sum, f) => sum + (f.passages ?? 0), 0);
 
   const numbers =
     years.length === 0 ? (
@@ -245,21 +243,23 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
   const unreadable = withText.filter((f) => f.status === "failed");
   const formByYear = Object.fromEntries(report.filings.map((f) => [f.fiscal_year, f.form]));
   const pairs = yearPairs(textYears);
+  const tiles = reportTiles(withText, textYears);
   const reports = (
     <Section title={`${name}s Filer reads`}>
-      <p className="text-gray-700">
-        {textYears.length === 0
-          ? `None yet. Add ${name}s to ask questions about them and see what changed from year to year.`
-          : `Ask the filings searches the ${textYears.length === 1 ? "report" : `${textYears.length} reports`} in use${
-              textYears.length === 1 ? ". Add a second year to see how its risk factors changed." : ", and the risk factors of each one are compared with the year before."
-            }`}
-        {years.length > 0 && ` The Numbers tab doesn't need them: it already has ${fiscalYearsLabel(years)} from the SEC's data.`}
-      </p>
-      <ReportTiles ticker={report.company.ticker} report={name} tiles={reportTiles(withText, textYears)} />
+      {textYears.length === 0 ? (
+        <p className="text-gray-700">None yet. Add {name}s to ask questions about them and see what changed from year to year.</p>
+      ) : (
+        // Only while there is a year left to add.
+        tiles.some((t) => t.state === "available") && (
+          <p className="text-gray-700">
+            Add another year to broaden the “Ask the filings” search results. The changes made to risk factors also depend on the reports in use.
+          </p>
+        )
+      )}
+      <ReportTiles ticker={report.company.ticker} report={name} tiles={tiles} />
       {unreadable.map((f) => (
         <SmallPrint key={f.id}>{unreadableMessage([f.fiscal_year], f.form, unreadableReason(f))}</SmallPrint>
       ))}
-      <ReportContents ticker={report.company.ticker} filings={downloaded} />
     </Section>
   );
   const text =
@@ -284,7 +284,6 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
           report={shownName}
           fromYear={textYears[0]!}
           toYear={textYears.at(-1)!}
-          passageCount={passages}
         />
       </Section>
 

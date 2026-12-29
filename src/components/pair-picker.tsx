@@ -16,7 +16,6 @@ export function PairPicker({ pairs, chosen }: { pairs: YearPair[]; chosen: YearP
   const [pending, startTransition] = useTransition();
   return (
     <div role="group" aria-label="Fiscal years to compare" className="flex flex-wrap items-center gap-2">
-      <span className="mr-1 text-gray-600">Compare</span>
       {pairs.map((p) => {
         const on = p.to === chosen.to;
         return (

@@ -4,7 +4,7 @@
  * Which annual reports Filer is using for this company, and adding more
  * (decisions 2026-12-27). One tile per fiscal year: black tiles are in use
  * and open the report; dashed ones can be added. Picking one says what it
- * would give, how long it takes and what it costs before anything starts.
+ * would give and how long it takes before anything starts.
  *
  * The browser asks the server for one report at a time, newest first, so
  * whatever finishes joins the reports in use; then for the comparisons.
@@ -12,7 +12,7 @@
 import { LoadingBook } from "./loading-book";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { defaultYears, estimateTextLoad, formatUsd, formatWait } from "@/lib/text-load/estimate";
+import { defaultYears, estimateTextLoad, formatWait } from "@/lib/text-load/estimate";
 import type { TextLoadOutcome } from "@/lib/text-load/web-text-load";
 import { additionFor, type ReportTile } from "@/lib/web/report-tiles";
 import { describeYears } from "@/lib/web/years";
@@ -163,7 +163,7 @@ export function ReportTiles({ ticker, report, tiles }: Props) {
       ) : addition && picked !== null ? (
         <AddBox report={report} picked={picked} addition={addition} downloaded={downloaded} onAdd={add} onCancel={() => setChoice(null)} />
       ) : available.length > 0 ? (
-        <p className="text-sm text-gray-600">Pick a year marked + Add to see what it gives you, how long it takes and what it costs.</p>
+        <p className="text-sm text-gray-600">Pick a year marked + Add to see what it gives you and how long it takes.</p>
       ) : null}
       {progress.state === "stopped" && !busy && (
         <p role="alert" className="text-red-700">
@@ -211,12 +211,6 @@ function AddBox({ report, picked, addition, downloaded, onAdd, onCancel }: AddBo
         </dd>
         <dt className="font-medium">Takes</dt>
         <dd className="text-gray-700">{formatWait(estimate.waitSeconds)}</dd>
-        <dt className="font-medium">Claude cost</dt>
-        <dd className="text-gray-700">
-          {pairs.length === 0
-            ? "$0: nothing to compare yet"
-            : `about ${formatUsd(estimate.claudeCost.typical)} (${formatUsd(estimate.claudeCost.low)}–${formatUsd(estimate.claudeCost.high)}, depending on how much changed)`}
-        </dd>
       </dl>
       {estimate.problem && <p className="text-red-700">{estimate.problem}</p>}
       <div className="flex items-center gap-4">

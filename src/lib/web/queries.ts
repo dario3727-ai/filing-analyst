@@ -105,7 +105,7 @@ export interface CompanyRow {
   fiscal_year_end: string | null;
 }
 
-export interface FilingWithSections {
+export interface ReportFiling {
   id: number;
   accession_no: string;
   form: string;
@@ -115,9 +115,6 @@ export interface FilingWithSections {
   primary_document: string;
   storage_path: string | null;
   status: string;
-  sections: { item: string; title: string; page_start: number; page_end: number; word_count: number }[];
-  /** Passages stored for this filing (counted for downloaded filings only). */
-  passages: number | null;
 }
 
 export interface FactRow {
@@ -136,7 +133,7 @@ export interface ReportData {
   numberYears: number[];
   /** Fiscal years Ask the filings and the risk factor changes cover, oldest first: the latest unbroken run of downloaded reports. */
   textYears: number[];
-  filings: FilingWithSections[];
+  filings: ReportFiling[];
   /** Facts for the number years. */
   facts: FactRow[];
   ratios: RatioRow[];
@@ -221,13 +218,11 @@ export async function loadReport(ticker: string, secCik?: string, changesParam?:
   const filingRows = check(
     await client
       .from("filings")
-      .select(
-        "id, accession_no, form, fiscal_year, period_end, filed_at, primary_document, storage_path, status, sections(item, title, page_start, page_end, word_count)",
-      )
+      .select("id, accession_no, form, fiscal_year, period_end, filed_at, primary_document, storage_path, status")
       .eq("company_id", company.id)
       .order("fiscal_year", { ascending: false }),
     "filings",
-  ) as unknown as Omit<FilingWithSections, "passages">[];
+  ) as unknown as ReportFiling[];
 
   // Searchable only once embedded: a report can be stored just for the intro (intro/run.ts), or be unreadable ("failed").
   const text = selectableYears(filingRows.filter((f) => f.status === "embedded").map((f) => f.fiscal_year));
@@ -240,8 +235,6 @@ export async function loadReport(ticker: string, secCik?: string, changesParam?:
   const countFacts = client.from("financial_facts").select("id", { count: "exact", head: true }).eq("company_id", company.id);
   const yearEdge = (ascending: boolean) =>
     client.from("financial_facts").select("fiscal_year").eq("company_id", company.id).order("fiscal_year", { ascending }).limit(1);
-  const countPassages = (filingId: number) =>
-    client.from("chunks").select("id", { count: "exact", head: true }).eq("filing_id", filingId);
 
   // The number years depend on the newest and oldest fact years, so those come first.
   const [total, first, last] = await Promise.all([countFacts, yearEdge(true), yearEdge(false)]);
@@ -251,7 +244,7 @@ export async function loadReport(ticker: string, secCik?: string, changesParam?:
   const numbers = numberYears(factYears);
   const range: YearRange | null = numbers.length > 0 ? { from: numbers[0]!, to: numbers.at(-1)! } : null;
 
-  const [facts, ratios, redFlags, passages, riskChanges, newestRatio, comparisonCosts, intros, stored] = await Promise.all([
+  const [facts, ratios, redFlags, riskChanges, newestRatio, comparisonCosts, intros, stored] = await Promise.all([
     range ? factsInRange(client, company.id, range) : Promise.resolve([]),
     range
       ? client
@@ -271,7 +264,6 @@ export async function loadReport(ticker: string, secCik?: string, changesParam?:
           .lte("fiscal_year", range.to)
           .then((r) => check(r, "red flags") as unknown as RedFlagRow[])
       : Promise.resolve([]),
-    Promise.all(filingRows.map((f) => (f.storage_path !== null ? countPassages(f.id).then((r) => r.count ?? 0) : Promise.resolve(null)))),
     changesPair
       ? client
           .from("risk_changes")
@@ -316,7 +308,7 @@ export async function loadReport(ticker: string, secCik?: string, changesParam?:
     company,
     numberYears: numbers,
     textYears: text,
-    filings: filingRows.map((f, i) => ({ ...f, passages: passages[i] ?? null })),
+    filings: filingRows,
     facts,
     ratios: ratios.map((r) => ({ ...r, value: r.value === null ? null : Number(r.value) })),
     redFlags,

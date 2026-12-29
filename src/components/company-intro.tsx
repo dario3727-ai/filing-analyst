@@ -5,11 +5,11 @@
  */
 import { splitLastWord } from "@/lib/web/inline";
 import { introState, type IntroRow } from "@/lib/intro/state";
-import type { FilingWithSections } from "@/lib/web/queries";
+import type { ReportFiling } from "@/lib/web/queries";
 import { OpenPassageButton } from "./filing-panel";
 import { WriteIntro } from "./write-intro";
 
-export function CompanyIntro({ ticker, filings, intros }: { ticker: string; filings: FilingWithSections[]; intros: IntroRow[] }) {
+export function CompanyIntro({ ticker, filings, intros }: { ticker: string; filings: ReportFiling[]; intros: IntroRow[] }) {
   const { shown, write, note } = introState(filings, intros);
   if (!shown && !note) return null;
   const from = shown && `FY${shown.filing.fiscal_year} ${shown.filing.form}`;

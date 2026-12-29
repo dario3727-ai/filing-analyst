@@ -95,17 +95,11 @@ export function RiskChanges({ pair, rows, filings, costs, uncompared }: RiskChan
       </p>
     );
   }
-  const about: Record<RiskItem["kind"], string> = {
-    added: `In the ${report(pair.to)}, but not in the ${report(pair.from)}.`,
-    removed: `In the ${report(pair.from)}, but no longer in the ${report(pair.to)}.`,
-    modified: "In both reports, with different wording.",
-  };
   const groups = (["added", "removed", "modified"] as const).map((kind): ChangeGroup => {
     const items = view.items.filter((i) => i.kind === kind);
     return {
       kind,
       count: items.length,
-      about: about[kind],
       list: (
         <ul className="flex flex-col gap-7">
           {items.map((item, i) => (
@@ -117,10 +111,12 @@ export function RiskChanges({ pair, rows, filings, costs, uncompared }: RiskChan
   });
   return (
     <>
-      <p className="text-gray-700">
-        {view.items.length === 0 ? "Nothing changed" : `${view.items.length} risk${view.items.length === 1 ? "" : "s"} changed`} between the{" "}
-        {report(pair.from)} and the {report(pair.to)}; {view.unchanged} stayed the same.
-      </p>
+      {/* Three zeros alone would look like something is missing. */}
+      {view.items.length === 0 && (
+        <p className="text-gray-700">
+          No risk factor changed between the {report(pair.from)} and the {report(pair.to)}.
+        </p>
+      )}
       <ChangeGroups key={pair.to} groups={groups} />
       <SmallPrint>{costLine(costs.find((c) => c.from_year === pair.from && c.to_year === pair.to))}</SmallPrint>
     </>
