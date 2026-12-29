@@ -17,7 +17,7 @@ export interface Load {
   seen: boolean;
 }
 
-/** A finished load keeps its steps, so the list stays up until the page behind it has opened. */
+/** A finished load keeps its steps, so the bar stays up until the page behind it has opened. */
 let loads: readonly Load[] = [];
 const results = new Map<string, Promise<PrepareResult>>();
 const listeners = new Set<() => void>();

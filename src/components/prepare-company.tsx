@@ -7,9 +7,9 @@
  * never cause downloads or Claude calls. If a part can't be loaded, the page
  * opens with the rest and says what is missing.
  *
- * While it loads: a rolling book above a progress bar, what is done so far,
- * and companies that are ready to look at. The load goes on
- * when the visitor opens one of those.
+ * While it loads: the company's name, a rolling book above a progress bar,
+ * and companies that are ready to look at, in the middle of the window. The
+ * load goes on when the visitor opens one of those.
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -82,10 +82,11 @@ export function PrepareCompany({ ticker, name, ready, others, children }: Props)
   // Said once the load has ended; a new try, after coming back, shows its progress instead.
   const refused = result && !result.opened && load?.state !== "running" ? result : null;
   return (
-    <section className="flex flex-col gap-3.5">
+    // The bar sits just above the middle of the window: 252px is what is above the name, plus half the block.
+    <section className="mt-[max(1.5rem,calc(50svh-252px))] flex flex-col items-center gap-3.5 text-center">
       <h1 className="text-[32px] leading-[1.15] font-semibold tracking-tight">{name}</h1>
       {refused ? (
-        <p className={refused.kind === "error" ? "text-red-700" : "text-gray-700"}>{refused.message}</p>
+        <p className={`max-w-3xl ${refused.kind === "error" ? "text-red-700" : "text-gray-700"}`}>{refused.message}</p>
       ) : (
         <Loading name={name} steps={load?.steps ?? FIRST_STEPS} running={load?.state === "running"} />
       )}
@@ -94,33 +95,12 @@ export function PrepareCompany({ ticker, name, ready, others, children }: Props)
   );
 }
 
-const MARK: Record<Step["state"], string> = { waiting: "", running: "•", done: "✓", skipped: "–" };
-const SAYS: Record<Step["state"], string> = { waiting: "waiting", running: "loading", done: "ready", skipped: "not loaded" };
-
 function Loading({ name, steps, running }: { name: string; steps: Step[]; running: boolean }) {
   const percent = usePercent(steps, running);
   return (
-    <div className="flex flex-col gap-3.5">
-      <p className="max-w-3xl text-gray-700">
-        Getting everything ready. This takes a minute or two the first time anyone opens a company; after that it opens at once.
-      </p>
-      <div className="flex flex-col gap-x-14 gap-y-6 pt-3 sm:flex-row sm:items-center">
-        <div className="flex w-full flex-col items-center gap-2.5 sm:w-65">
-          <LoadingBook size="large" />
-          <ProgressBar name={name} percent={percent} className="h-2 w-full rounded-full" />
-        </div>
-        <ul className="flex flex-col gap-2">
-          {steps.map((s) => (
-            <li key={s.id} className={`flex items-center gap-2.5 ${s.state === "waiting" || s.state === "skipped" ? "text-gray-500" : ""}`}>
-              <span className="flex w-4 justify-center" aria-hidden>
-                {MARK[s.state]}
-              </span>
-              {s.label}
-              <span className="sr-only">: {SAYS[s.state]}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
+    <div className="flex w-full max-w-160 flex-col items-center gap-5 pt-6.75">
+      <LoadingBook size="large" />
+      <ProgressBar name={name} percent={percent} className="h-2 w-full rounded-full" />
     </div>
   );
 }
@@ -128,8 +108,8 @@ function Loading({ name, steps, running }: { name: string; steps: Step[]; runnin
 function Meanwhile({ others, loading }: { others: FeaturedCompany[]; loading: boolean }) {
   return (
     <div className="mt-4 flex flex-col gap-3">
-      <p className="text-gray-700">{loading ? "While you wait, look at a company that's ready. This one keeps loading." : "These companies are ready to open:"}</p>
-      <ul className="flex flex-wrap gap-2">
+      <p className="text-gray-700">{loading ? "Available during download" : "These companies are ready to open:"}</p>
+      <ul className="flex flex-wrap justify-center gap-2">
         {others.map((c) => (
           <li key={c.ticker}>
             <Link href={`/company/${c.ticker}`} className="flex min-h-11 items-center rounded-full border border-gray-300 px-4.5 text-[15px] hover:border-gray-500">

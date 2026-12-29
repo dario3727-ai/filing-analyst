@@ -866,3 +866,9 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 ## 2026-12-28: Changes from the Claude Design copy
 - **Decision (the user's, from comments on the design copy):** the round + and − are at the right end of the "Key financials" line, centered under "3 of 10 years". This replaces their place beside the title, chosen earlier the same day. The floating book button stays put and can pass over them while scrolling; the user prefers that to moving it.
 - **Removed:** the gray lines under the intro ("Written by AI (Claude)…" and "10-Ks in use… Fiscal year ends… Numbers updated…"). The weekly check for newer numbers still runs, without its "checking" text.
+
+## 2026-12-28: A calmer loading screen, from the Claude Design copy
+- **Decision (the user's, from comments on the design copy):** the loading screen shows only the company's name, the book, a wider bar (640px, was 260px) and the companies that are ready, now under "Available during download". All of it is centered, with the bar just above the middle of the window.
+- **Removed:** the sentence about the first load taking a minute or two, and the checklist of parts. Parts that fail are still named once the page opens, and screen readers still get the bar's percentage.
+- **Position:** worked out from the window's height, so it holds on any screen; on short windows it stops 24px below the search box. A load that is refused uses the same place for its message.
+- **Alternatives:** a table of ready companies instead of bubbles (tried on the copy and dropped); a fixed distance from the top, as on the copy (off-center on other screen heights).
