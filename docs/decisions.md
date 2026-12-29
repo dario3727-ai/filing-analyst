@@ -903,3 +903,9 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 - **Decision (the user's):** a small "i" follows the titles "Ask the filings" and "Changes made to Item 1A". Clicking it opens a black bubble that explains the section, joined to the "i" by a line. Any click closes it, and it never opens by itself.
 - **Tried and removed the same day:** a bubble on the home page that opened on the first visit and then faded into an "i". The user prefers the home page without explaining text: only the name, the search bar and the loaded companies.
 - **Alternatives:** a permanent sentence under each title (always there, also for people who know the site).
+
+## 2026-12-29: Clicking the home page's search bar lists companies
+- **Decision (the user's):** a click on the empty search bar on the home page opens the list, before anything is typed.
+- **What it lists (mine):** up to six companies with everything ready that don't have a button under the bar already, so each one opens at once and none starts a paid load.
+- **How:** the page asks for the list once when it opens (`/api/companies/starters`). If that fails, the bar works as before.
+- **Alternatives:** the same six as the buttons (says everything twice); well-known companies that aren't loaded (each click costs money and counts toward the daily limit).

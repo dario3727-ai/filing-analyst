@@ -70,7 +70,8 @@ describe("splitRisks", () => {
     // Bold title sentences per filing (Kroger: its 14 ALL-CAPS headings).
     for (const [ticker, n] of Object.entries(counts)) expect(n, ticker).toBeGreaterThanOrEqual(14);
     for (const [ticker, n] of Object.entries(counts)) expect(n, ticker).toBeLessThanOrEqual(40);
-  });
+    // Reads whole 10-Ks: under a second alone, but past the usual 5 when the computer is busy.
+  }, 20_000);
 });
 
 describe("run-in titles (decisions 2026-12-20)", () => {

@@ -33,7 +33,7 @@ export default function Home() {
     <main className="flex flex-1 flex-col items-center justify-center gap-8 px-4 pt-6 pb-24">
       <h1 className="text-6xl font-semibold tracking-tighter">Filer</h1>
       <div className="flex w-full max-w-[600px] flex-col gap-6">
-        <SearchForm size="large" />
+        <SearchForm size="large" starters />
         {/* A fixed height, so the page doesn't jump when the companies arrive. */}
         <div className="flex min-h-32 flex-col items-center gap-3">
           <Suspense fallback={null}>

@@ -5,7 +5,8 @@
  * (decisions 2026-12-18). As the user types, it asks /api/companies/search
  * (after a short pause, ignoring answers that arrive out of order).
  * Enter (or a click on a suggestion) opens /company/TICKER; companies not
- * loaded yet are marked, and their page says so.
+ * loaded yet are marked, and their page says so. On the landing page a click
+ * on the empty box already lists a few ready companies (`starters`).
  */
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -17,13 +18,15 @@ interface Props {
   initial?: { ticker: string; name: string };
   /** "large" on the landing page. */
   size?: "large" | "normal";
+  /** List a few ready companies while nothing is typed. */
+  starters?: boolean;
 }
 
 /** Wait after the last keystroke before asking the server. */
 const TYPING_PAUSE_MS = 150;
 
-async function fetchResults(query: string): Promise<SearchResult[]> {
-  const response = await fetch(`/api/companies/search?q=${encodeURIComponent(query)}`);
+async function fetchCompanies(path: string): Promise<SearchResult[]> {
+  const response = await fetch(`/api/companies/${path}`);
   if (!response.ok) throw new Error(`search failed with HTTP ${response.status}`);
   const body = (await response.json()) as { results?: SearchResult[] };
   return body.results ?? [];
@@ -35,13 +38,15 @@ function exactResult(results: readonly SearchResult[], query: string): SearchRes
   return results.find((r) => r.ticker.toLowerCase() === q || r.name.toLowerCase() === q);
 }
 
-export function SearchForm({ initial, size = "normal" }: Props) {
+export function SearchForm({ initial, size = "normal", starters = false }: Props) {
   const router = useRouter();
   const [query, setQuery] = useState(initial ? `${initial.ticker} · ${initial.name}` : "");
   const [selected, setSelected] = useState(initial !== undefined);
   // Results and the query they answer, so Enter never acts on an older answer.
   const [results, setResults] = useState<{ query: string; items: SearchResult[] }>({ query: "", items: [] });
-  const [highlight, setHighlight] = useState(0);
+  const [starting, setStarting] = useState<SearchResult[]>([]);
+  // -1: none. A typed search marks its best match; the starting list marks nothing until an arrow key.
+  const [highlight, setHighlight] = useState(-1);
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -49,13 +54,19 @@ export function SearchForm({ initial, size = "normal" }: Props) {
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  const suggestions = selected || results.query !== query.trim() ? [] : results.items;
+  // Asked for with the page, so the list is there at the first click. Without it the box works as usual.
+  useEffect(() => {
+    if (starters) fetchCompanies("starters").then(setStarting, () => {});
+  }, [starters]);
+
+  const typed = query.trim();
+  const suggestions = selected ? [] : typed === "" ? starting : results.query === typed ? results.items : [];
 
   /** Asks the server; only the newest request's answer is kept. */
   async function search(q: string): Promise<SearchResult[] | undefined> {
     const id = ++latestRequest.current;
     try {
-      const items = await fetchResults(q);
+      const items = await fetchCompanies(`search?q=${encodeURIComponent(q)}`);
       if (id === latestRequest.current) setResults({ query: q, items });
       return items;
     } catch {
@@ -83,6 +94,8 @@ export function SearchForm({ initial, size = "normal" }: Props) {
     }
     const q = query.trim();
     if (q === "") {
+      const picked = suggestions[highlight];
+      if (open && picked) return choose(picked);
       setMessage("Type a company name or ticker.");
       return;
     }
@@ -115,7 +128,7 @@ export function SearchForm({ initial, size = "normal" }: Props) {
             const value = e.target.value;
             setQuery(value);
             setSelected(false);
-            setHighlight(0);
+            setHighlight(value.trim() === "" ? -1 : 0);
             setOpen(true);
             setMessage(null);
             clearTimeout(timer.current);
@@ -123,6 +136,8 @@ export function SearchForm({ initial, size = "normal" }: Props) {
             if (q !== "") timer.current = setTimeout(() => void search(q), TYPING_PAUSE_MS);
           }}
           onFocus={() => setOpen(true)}
+          // Also when it already has the focus but Escape closed the list.
+          onClick={() => setOpen(true)}
           onBlur={() => setOpen(false)}
           onKeyDown={(e) => {
             if (e.key === "ArrowDown") {
@@ -143,7 +158,7 @@ export function SearchForm({ initial, size = "normal" }: Props) {
                 key={c.ticker}
                 role="option"
                 aria-selected={i === highlight}
-                className={`flex min-h-12 cursor-pointer items-center justify-between gap-3 px-6 py-1.5 ${i === highlight ? "bg-gray-100" : ""}`}
+                className={`flex min-h-12 cursor-pointer items-center justify-between gap-3 px-6 py-1.5 ${i === highlight ? "bg-gray-100" : "hover:bg-gray-50"}`}
                 // mousedown fires before the input's blur closes the list
                 onMouseDown={(e) => {
                   e.preventDefault();
