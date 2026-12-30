@@ -8,17 +8,17 @@
  * opens with the rest and says what is missing.
  *
  * While it loads: the company's name, a rolling book above a progress bar,
- * and companies that are ready to look at, in the middle of the window. The
+ * the time left with a way to cancel, and companies that are ready to look at, in the middle of the window. The
  * load goes on when the visitor opens one of those.
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
-import { currentLoads, markSeen, noLoads, startLoad, subscribeToLoads } from "@/lib/prepare/jobs";
+import { cancelLoad, currentLoads, markSeen, noLoads, startLoad, subscribeToLoads } from "@/lib/prepare/jobs";
 import { FIRST_STEPS, type PrepareResult, type Step } from "@/lib/prepare/prepare";
 import type { FeaturedCompany } from "@/lib/web/featured";
 import { LoadingBook, ProgressBar } from "./loading-book";
-import { usePercent } from "./use-percent";
+import { useProgress } from "./use-progress";
 
 interface Props {
   ticker: string;
@@ -35,6 +35,8 @@ export function PrepareCompany({ ticker, name, ready, others, children }: Props)
   // Once open it stays open: numbers refreshed in the background never hide what someone is reading.
   const [open, setOpen] = useState(ready);
   const [result, setResult] = useState<PrepareResult | null>(null);
+  // Counts up when the visitor continues a load they cancelled, which starts it again.
+  const [attempt, setAttempt] = useState(0);
   const [, startTransition] = useTransition();
   const load = useSyncExternalStore(subscribeToLoads, currentLoads, noLoads).find((l) => l.ticker === ticker);
 
@@ -59,7 +61,7 @@ export function PrepareCompany({ ticker, name, ready, others, children }: Props)
     return () => {
       left = true;
     };
-  }, [open, ticker, name, router]);
+  }, [open, ticker, name, router, attempt]);
 
   if (open) {
     const problems = result?.opened ? result.problems : [];
@@ -86,28 +88,53 @@ export function PrepareCompany({ ticker, name, ready, others, children }: Props)
     <section className="mt-[max(1.5rem,calc(50svh-252px))] flex flex-col items-center gap-3.5 text-center">
       <h1 className="text-[32px] leading-[1.15] font-semibold tracking-tight">{name}</h1>
       {refused ? (
-        <p className={`max-w-3xl ${refused.kind === "error" ? "text-red-700" : "text-gray-700"}`}>{refused.message}</p>
+        <>
+          <p className={`max-w-3xl ${refused.kind === "error" ? "text-red-700" : "text-gray-700"}`}>{refused.message}</p>
+          {refused.kind === "cancelled" && (
+            <button
+              type="button"
+              onClick={() => {
+                setResult(null);
+                setAttempt((n) => n + 1);
+              }}
+              className="min-h-11 rounded-full bg-black px-5 font-medium text-white"
+            >
+              Continue download
+            </button>
+          )}
+        </>
       ) : (
-        <Loading name={name} steps={load?.steps ?? FIRST_STEPS} running={load?.state === "running"} />
+        <Loading name={name} steps={load?.steps ?? FIRST_STEPS} running={load?.state === "running"} onCancel={() => cancelLoad(ticker)} />
       )}
       {others.length > 0 && <Meanwhile others={others} loading={!refused} />}
     </section>
   );
 }
 
-function Loading({ name, steps, running }: { name: string; steps: Step[]; running: boolean }) {
-  const percent = usePercent(steps, running);
+function Loading({ name, steps, running, onCancel }: { name: string; steps: Step[]; running: boolean; onCancel: () => void }) {
+  const { percent, left } = useProgress(steps, running);
   return (
     <div className="flex w-full max-w-160 flex-col items-center gap-5 pt-6.75">
       <LoadingBook size="large" />
-      <ProgressBar name={name} percent={percent} className="h-2 w-full rounded-full" />
+      <div className="w-full">
+        <ProgressBar name={name} percent={percent} className="h-2 w-full rounded-full" />
+        <div className="mt-1 flex min-h-11 items-center justify-between text-[15px] text-gray-600">
+          <span className="tabular-nums">{left}</span>
+          {/* Nothing left to stop once the page is about to open. */}
+          {running && (
+            <button type="button" onClick={onCancel} aria-label={`Cancel loading ${name}`} className="min-h-11 pl-4 underline-offset-4 hover:text-black hover:underline">
+              Cancel
+            </button>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
 
 function Meanwhile({ others, loading }: { others: FeaturedCompany[]; loading: boolean }) {
   return (
-    <div className="mt-4 flex flex-col gap-3">
+    <div className={`flex flex-col gap-3 ${loading ? "" : "mt-4"}`}>
       <p className="text-gray-700">{loading ? "Available during download" : "These companies are ready to open:"}</p>
       <ul className="flex flex-wrap justify-center gap-2">
         {others.map((c) => (

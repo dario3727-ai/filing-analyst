@@ -43,8 +43,8 @@ export interface Step {
 
 export type PrepareResult =
   | { opened: true; problems: string[] }
-  /** The company itself couldn't be loaded. "info": an answer (a fund), not something that went wrong. */
-  | { opened: false; kind: "error" | "info"; message: string };
+  /** The company itself couldn't be loaded. "info": an answer (a fund), not something that went wrong. "cancelled": by the visitor (jobs.ts). */
+  | { opened: false; kind: "error" | "info" | "cancelled"; message: string };
 
 /** While another visitor loads the same part, ask again this often, and at most this many times (3 minutes). */
 export const WAIT_MS = 3000;

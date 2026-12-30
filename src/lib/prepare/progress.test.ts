@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FIRST_STEPS, type Step } from "./prepare.ts";
-import { percentLoaded } from "./progress.ts";
+import { percentLoaded, secondsLeft, timeLeft } from "./progress.ts";
 
 const with_ = (changes: Record<string, Partial<Step>>): Step[] => FIRST_STEPS.map((s) => ({ ...s, ...changes[s.id] }));
 
@@ -41,5 +41,33 @@ describe("percentLoaded", () => {
 
   it("doesn't claim a slow part is finished", () => {
     expect(percentLoaded(with_({ numbers: { startedAt: 0 } }), 600_000)).toBeLessThan(15);
+  });
+});
+
+describe("timeLeft", () => {
+  const done = { state: "done", startedAt: 0 } as const;
+
+  it("counts parts that run side by side once", () => {
+    // 10 numbers + 23 report + the longer of 23 intro and 23 + 14 report and comparison.
+    expect(secondsLeft(with_({ numbers: { startedAt: 0 } }), 0)).toBe(70);
+    expect(timeLeft(with_({ numbers: { startedAt: 0 } }), 0)).toBe("About a minute left");
+  });
+
+  it("goes down as parts run and finish", () => {
+    const second = with_({ numbers: done, "report-1": done, intro: { state: "running", startedAt: 30_000 }, "report-2": { state: "running", startedAt: 30_000 } });
+    expect(timeLeft(second, 30_000)).toBe("About 40 seconds left");
+    expect(timeLeft(second, 45_000)).toBe("About 30 seconds left");
+    const last = with_({ numbers: done, "report-1": done, intro: done, "report-2": done, compare: { state: "running", startedAt: 60_000 } });
+    expect(timeLeft(last, 66_000)).toBe("A few seconds left");
+  });
+
+  it("doesn't count what was there already", () => {
+    const had = { state: "done" } as const;
+    expect(secondsLeft(with_({ numbers: had, "report-1": had, "report-2": had, compare: had, intro: { state: "running", startedAt: 0 } }), 3000)).toBe(20);
+  });
+
+  it("says so before it knows, and when a part is late", () => {
+    expect(timeLeft(FIRST_STEPS, 5000)).toBe("Estimating time left");
+    expect(timeLeft(with_({ numbers: { startedAt: 0 } }), 31_000)).toBe("Taking longer than usual");
   });
 });

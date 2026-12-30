@@ -2,19 +2,19 @@
 
 /**
  * The strip at the top of other pages while a company loads (decisions
- * 2026-12-27): names the company, shows how far it is, and offers to open it
- * once it is ready. The company's own page shows its load itself. Loads are
+ * 2026-12-27): names the company, shows how far it is and the time left, offers
+ * to cancel, and to open it once it is ready. The company's own page shows its load itself. Loads are
  * kept in lib/prepare/jobs.ts, outside the pages, so they go on while the
  * visitor looks at another company.
  */
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSyncExternalStore } from "react";
-import { currentLoads, markSeen, noLoads, subscribeToLoads, type Load } from "@/lib/prepare/jobs";
+import { cancelLoad, currentLoads, markSeen, noLoads, subscribeToLoads, type Load } from "@/lib/prepare/jobs";
 import { shortName } from "@/lib/web/company-name";
 import { companyInPath } from "@/lib/web/filing-choices";
 import { LoadingBook, ProgressBar } from "./loading-book";
-import { usePercent } from "./use-percent";
+import { useProgress } from "./use-progress";
 
 export function LoadBar() {
   const viewed = companyInPath(usePathname());
@@ -32,7 +32,7 @@ export function LoadBar() {
 
 /** A company loading, or just finished, while the visitor is on another page. */
 function Elsewhere({ load }: { load: Load }) {
-  const percent = usePercent(load.steps, load.state === "running");
+  const { percent, left } = useProgress(load.steps, load.state === "running");
   const href = `/company/${load.ticker}`;
   return (
     <div>
@@ -50,10 +50,16 @@ function Elsewhere({ load }: { load: Load }) {
           <span className="truncate">{shortName(load.name, load.ticker)}</span>
           {load.state !== "running" && <span>{load.state === "ready" ? "is ready" : "didn't load"}</span>}
         </p>
+        {/* No room for it on a phone; the bar shows how far it is. */}
+        {load.state === "running" && <span className="whitespace-nowrap text-gray-500 tabular-nums max-sm:hidden">{left}</span>}
         <Link href={href} className="flex min-h-11 items-center font-medium whitespace-nowrap underline underline-offset-4">
           {load.state === "running" ? "Go back" : load.state === "ready" ? "Open" : "Try again"}
         </Link>
-        {load.state !== "running" && (
+        {load.state === "running" ? (
+          <button type="button" onClick={() => cancelLoad(load.ticker)} aria-label={`Cancel loading ${load.name}`} className="min-h-11 whitespace-nowrap text-gray-600 underline-offset-4 hover:text-black hover:underline">
+            Cancel
+          </button>
+        ) : (
           <button type="button" onClick={() => markSeen(load.ticker)} aria-label={`Dismiss: ${load.name}`} className="min-h-11 px-2 text-lg text-gray-500 hover:text-black">
             ×
           </button>

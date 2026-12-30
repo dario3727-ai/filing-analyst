@@ -914,3 +914,9 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 - **What happened:** Tesla's first load saved its name and list of reports, then the request that saves its numbers to Supabase got no answer. It failed after five minutes. The space was fine (database about 39% full, files about 37%). Afterwards the company counted as loaded, so its numbers would never have been fetched.
 - **Decision:** requests to the database give up after 30 seconds (files: a minute) and are sent again up to twice, but only when a second copy does no harm; a plain insert is never repeated (`src/lib/db-fetch.ts`). Requests to the SEC give up after a minute and use the retries they already had. A company without numbers whose last load didn't finish is loaded again like a new one, within the same limits.
 - **Alternatives:** saving the company's row last (the reports and numbers point to it, so it has to come first); clearing half-loaded companies by hand.
+
+## 2026-12-29: Time left and Cancel while a company loads
+- **Decision (the user's):** the loading screen, and the strip on other pages, show an estimated time left and a Cancel button.
+- **The estimate:** the usual time of each part (medians of website loads: numbers 10 s, a report 23 s, the intro 23 s, the comparison 14 s), counting parts that run side by side once. In steps of ten seconds, because it is a guess; a part that takes three times as long as usual says "Taking longer than usual" instead.
+- **What Cancel does:** the browser asks for no further part. The part the server is doing already is finished and saved, so "Continue download" (or opening the company again) goes on from there. It can't take back a part that has started, or its cost.
+- **Alternatives:** stopping the server halfway through a part (leaves half-saved data, and an AI call is paid for anyway); deleting what was loaded (it would be downloaded twice).

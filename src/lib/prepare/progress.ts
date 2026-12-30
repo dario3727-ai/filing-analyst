@@ -29,3 +29,35 @@ export function percentLoaded(steps: readonly Step[], nowMs: number): number {
   if (steps.every((s) => s.state === "done" || s.state === "skipped")) return 100;
   return total === 0 ? 0 : Math.min(99, Math.floor((100 * done) / total));
 }
+
+/** A part running this many times its usual time is late; any guess would be made up. */
+const LATE = 3;
+
+/**
+ * Seconds until the page opens, going by the usual time of each part. The
+ * intro runs beside the second report and the comparison, so only the longer
+ * of the two counts. Null before the first part has started.
+ */
+export function secondsLeft(steps: readonly Step[], nowMs: number): number | null {
+  if (steps.every((s) => s.startedAt === undefined)) return null;
+  const left = (id: string) => {
+    const s = steps.find((x) => x.id === id);
+    if (!s || s.state === "done" || s.state === "skipped") return 0;
+    const ran = s.state === "running" && s.startedAt !== undefined ? Math.max(0, (nowMs - s.startedAt) / 1000) : 0;
+    return Math.max(TYPICAL_SECONDS[s.kind] - ran, 1);
+  };
+  return left("numbers") + left("report-1") + Math.max(left("intro"), left("report-2") + left("compare"));
+}
+
+/** The estimate in words, in steps of ten seconds: it is one, not a countdown. */
+export function timeLeft(steps: readonly Step[], nowMs: number): string {
+  const late = steps.some((s) => s.state === "running" && s.startedAt !== undefined && nowMs - s.startedAt > LATE * 1000 * TYPICAL_SECONDS[s.kind]);
+  if (late) return "Taking longer than usual";
+  const seconds = secondsLeft(steps, nowMs);
+  if (seconds === null) return "Estimating time left";
+  if (seconds > 50) {
+    const minutes = Math.max(1, Math.round(seconds / 60));
+    return minutes === 1 ? "About a minute left" : `About ${minutes} minutes left`;
+  }
+  return seconds > 10 ? `About ${Math.ceil(seconds / 10) * 10} seconds left` : "A few seconds left";
+}
