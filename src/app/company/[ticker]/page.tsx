@@ -266,11 +266,11 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
         // Only while there is a year left to add.
         tiles.some((t) => t.state === "available") && (
           <p className="text-gray-700">
-            <strong className="font-semibold">“Ask the filings”</strong>
+            <strong className="font-semibold">Ask the filings</strong>
             {changes ? (
               <>
                 {" "}
-                and <strong className="font-semibold">“{changes}”</strong> only reference
+                and <strong className="font-semibold">{changes}</strong> only reference
               </>
             ) : (
               " only references"
