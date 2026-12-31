@@ -928,3 +928,7 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 ## 2026-12-30: One gray box for the report's own words in risk changes
 - **Decision (the user's):** the list of wording changes and "Show the full text" (new and removed risks) stand in the same gray box as the whole section. One component draws it (`src/components/report-text.tsx`), so they can't drift apart.
 - **Why:** gray always means "the report's words"; the summary above, on white, is Claude's.
+
+## 2026-12-30: Two helper sentences removed
+- **Removed (the user's decision):** "Pick a year marked + Add to see what it gives you…" under the report years, and "Summaries and materiality ratings are by AI (…)" under the risk changes. The page no longer reads each comparison's model and cost; both stay stored in the database.
+- **To know:** the risk summaries and materiality ratings are still written by Claude, and the page doesn't say so anymore.

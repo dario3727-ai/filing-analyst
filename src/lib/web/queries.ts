@@ -147,8 +147,6 @@ export interface ReportData {
   uncompared: YearPair[];
   /** The changes between the two years of `changesPair`. */
   riskChanges: RiskChangeRecord[];
-  /** What website comparisons of those years actually cost (comparison_costs view). */
-  comparisonCosts: ComparisonCost[];
   /** The company intro, one row per annual report it was written from. */
   intros: IntroRow[];
   /** When the numbers were last computed (newest ratio); null without any. */
@@ -157,14 +155,6 @@ export interface ReportData {
   numbersStale: boolean;
   /** What has to be loaded before the page opens. */
   plan: LoadPlan;
-}
-
-export interface ComparisonCost {
-  from_year: number;
-  to_year: number;
-  model: string | null;
-  summaries: number;
-  cost_usd: number | null;
 }
 
 /** Facts in the range, paged because the API returns at most 1,000 rows per request. */
@@ -244,7 +234,7 @@ export async function loadReport(ticker: string, secCik?: string, changesParam?:
   const numbers = numberYears(factYears);
   const range: YearRange | null = numbers.length > 0 ? { from: numbers[0]!, to: numbers.at(-1)! } : null;
 
-  const [facts, ratios, redFlags, riskChanges, newestRatio, comparisonCosts, intros, stored] = await Promise.all([
+  const [facts, ratios, redFlags, riskChanges, newestRatio, comparisons, intros, stored] = await Promise.all([
     range ? factsInRange(client, company.id, range) : Promise.resolve([]),
     range
       ? client
@@ -286,14 +276,12 @@ export async function loadReport(ticker: string, secCik?: string, changesParam?:
     textRange
       ? client
           .from("comparison_costs")
-          .select("from_year, to_year, model, summaries, cost_usd")
+          .select("from_year, to_year")
           .eq("company_id", company.id)
           .gte("from_year", textRange.from)
           .lte("to_year", textRange.to)
-          .then((r) =>
-            (check(r, "comparison costs") as unknown as ComparisonCost[]).map((c) => ({ ...c, cost_usd: c.cost_usd === null ? null : Number(c.cost_usd) })),
-          )
-      : Promise.resolve([] as ComparisonCost[]),
+          .then((r) => check(r, "comparisons") as unknown as { from_year: number; to_year: number }[])
+      : Promise.resolve([]),
     client
       .from("company_intros")
       .select("filing_id, status, sentences")
@@ -303,7 +291,7 @@ export async function loadReport(ticker: string, secCik?: string, changesParam?:
   ]);
 
   const updatedAt = newestRatio[0]?.computed_at ?? null;
-  const uncompared = uncomparedPairs(pairs, stored, comparisonCosts);
+  const uncompared = uncomparedPairs(pairs, stored, comparisons);
   return {
     company,
     numberYears: numbers,
@@ -317,7 +305,6 @@ export async function loadReport(ticker: string, secCik?: string, changesParam?:
     changesPair,
     uncompared,
     riskChanges,
-    comparisonCosts,
     intros,
     numbersUpdatedAt: updatedAt,
     numbersStale: updatedAt !== null && isStale(updatedAt, Date.now()),

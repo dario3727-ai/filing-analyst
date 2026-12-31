@@ -6,7 +6,6 @@
  * A book button before each risk opens it, highlighted, in the report panel
  * (decisions 2026-12-02).
  */
-import type { ComparisonCost } from "@/lib/web/queries";
 import type { YearPair } from "@/lib/web/risk-pairs";
 import { buildRiskView, type RiskChangeRecord, type RiskItem } from "@/lib/web/risk-view";
 import { ChangeGroups, type ChangeGroup } from "./change-groups";
@@ -70,24 +69,15 @@ function Item({ item, filings }: { item: RiskItem; filings: RiskFilings }) {
   );
 }
 
-const MODEL_NAMES: Record<string, string> = { "claude-haiku-5-5": "Claude Haiku 5.5", "claude-sonnet-5-5": "Claude Sonnet 5.5" };
-
-/** Says which parts are AI, naming the model when the run recorded it (older comparisons didn't). */
-function aiNote(model: string | null | undefined): string {
-  const name = model ? (MODEL_NAMES[model] ?? model) : "Claude";
-  return `Summaries and materiality ratings are by AI (${name}); the changes themselves are found by comparing the two texts.`;
-}
-
 interface RiskChangesProps {
   pair: YearPair;
   rows: readonly RiskChangeRecord[];
   filings: RiskFilings;
-  costs: readonly ComparisonCost[];
   /** Pairs in use with no comparison stored; the chosen one gets a Compare button. */
   uncompared: readonly YearPair[];
 }
 
-export function RiskChanges({ pair, rows, filings, costs, uncompared }: RiskChangesProps) {
+export function RiskChanges({ pair, rows, filings, uncompared }: RiskChangesProps) {
   if (uncompared.some((p) => p.to === pair.to)) {
     return <CompareRisks ticker={filings.ticker} missing={uncompared.map((p): [number, number] => [p.from, p.to])} />;
   }
@@ -134,7 +124,6 @@ export function RiskChanges({ pair, rows, filings, costs, uncompared }: RiskChan
         </SmallPrint>
       )}
       <ChangeGroups key={pair.to} groups={groups} />
-      <SmallPrint>{aiNote(costs.find((c) => c.from_year === pair.from && c.to_year === pair.to)?.model)}</SmallPrint>
     </>
   );
 }

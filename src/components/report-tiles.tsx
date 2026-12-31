@@ -162,8 +162,6 @@ export function ReportTiles({ ticker, report, tiles }: Props) {
         </p>
       ) : addition && picked !== null ? (
         <AddBox report={report} picked={picked} addition={addition} downloaded={downloaded} onAdd={add} onCancel={() => setChoice(null)} />
-      ) : available.length > 0 ? (
-        <p className="text-sm text-gray-600">Pick a year marked + Add to see what it gives you and how long it takes.</p>
       ) : null}
       {progress.state === "stopped" && !busy && (
         <p role="alert" className="text-red-700">

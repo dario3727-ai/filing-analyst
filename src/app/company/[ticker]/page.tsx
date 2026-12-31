@@ -311,7 +311,6 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
           <RiskChanges
             pair={report.changesPair}
             rows={report.riskChanges}
-            costs={report.comparisonCosts}
             uncompared={report.uncompared}
             filings={{
               ticker: report.company.ticker,
