@@ -18,23 +18,30 @@ body {
  * text column (text-column) may be wider, so it reaches the report panel.
  * The space beside it isn't scaled, so it is divided by the scale: left 16px on
  * phones growing to 48px, right to 76px, which keeps text clear of the round
- * book button.
+ * book button. With the panel closed that space is 25% larger (--beside), also
+ * on wide screens, where most of it comes from centering the column: a quarter
+ * less room for the content beyond 74.4rem, but never under 62rem.
  */
 @utility page-column {
   --page-scale: 1;
+  --beside: 1;
   --page-width: 62rem;
   --text-width: 48rem;
   zoom: var(--page-scale);
   width: 100%;
-  max-width: calc(var(--page-width) + 7.75rem / var(--page-scale));
+  max-width: calc(var(--page-width) + 7.75rem * var(--beside) / var(--page-scale));
   margin-inline: auto;
-  padding-left: clamp(1rem / var(--page-scale), 6% - 0.5rem / var(--page-scale), 3rem / var(--page-scale));
-  padding-right: clamp(1rem / var(--page-scale), 11% - 1.75rem / var(--page-scale), 4.75rem / var(--page-scale));
+  padding-left: calc(var(--beside) * clamp(1rem / var(--page-scale), 6% - 0.5rem / var(--page-scale), 3rem / var(--page-scale)));
+  padding-right: calc(var(--beside) * clamp(1rem / var(--page-scale), 11% - 1.75rem / var(--page-scale), 4.75rem / var(--page-scale)));
   @container (width >= 50rem) {
     --page-scale: 1.08;
-    /* On screen, after scaling: 74.4rem and 57.6rem. */
-    --page-width: 68.9rem;
+    --beside: 1.25;
+    --page-width: max(62rem / var(--page-scale), 93rem / var(--page-scale) - 25%);
     --text-width: 53.3rem;
+    [data-panel-open] & {
+      --beside: 1;
+      --page-width: calc(74.4rem / var(--page-scale));
+    }
   }
 }
 

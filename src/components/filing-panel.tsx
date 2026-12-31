@@ -333,7 +333,8 @@ export function FilingPanelProvider({ children }: { children: ReactNode }) {
   }, [hydrated]);
 
   // While the panel is open on a wider screen, the page makes room for it so
-  // the text wraps beside the panel instead of hiding under it.
+  // the text wraps beside the panel instead of hiding under it. The page's own
+  // margins are smaller then (data-panel-open, globals.css).
   useEffect(() => {
     if (!open) return;
     const wide = window.matchMedia("(min-width: 640px)");
@@ -341,12 +342,14 @@ export function FilingPanelProvider({ children }: { children: ReactNode }) {
       document.body.style.paddingRight = wide.matches ? `${clampPanelWidth(panelWidth, window.innerWidth)}px` : "";
     };
     apply();
+    document.body.dataset.panelOpen = "";
     wide.addEventListener("change", apply);
     window.addEventListener("resize", apply);
     return () => {
       wide.removeEventListener("change", apply);
       window.removeEventListener("resize", apply);
       document.body.style.paddingRight = "";
+      delete document.body.dataset.panelOpen;
     };
   }, [open, panelWidth]);
 

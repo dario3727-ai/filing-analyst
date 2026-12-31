@@ -936,7 +936,7 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 ## 2026-12-30: More space beside the page when the report panel is open
 - **What happened:** with the panel open, the page's text stood 16px from the left edge of the window.
 - **Decision:** the space beside the page goes by the room the page has, not the window: 16px on phones, growing to 48px (`page-column` in `globals.css`, also used by the loading strip). The content stays 992px wide at most, so nothing moves on a wide screen with the panel closed.
-- **To know:** the dev server's build cache kept serving the old stylesheet after `globals.css` changed. Stopping the server and deleting `.next/dev/cache/turbopack` (generated files only) fixes that.
+- **To know:** the dev server's build cache kept serving the old stylesheet after `globals.css` changed. Saving `globals.css` once more usually fixes that (it happens when other files change at the same moment); if not, stop the server and delete `.next/dev/cache/turbopack` (generated files only).
 
 ## 2026-12-30: Company pages drawn 20% larger
 - **Decision (the user's):** the content of a company's page is 20% larger, which fills the gap that was left between it and the open report panel.
@@ -946,3 +946,7 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 
 ## 2026-12-30: Company pages 8% larger instead of 20%
 - **Decision (the user's):** 20% was too large, so 10% off that (1.2 × 0.9 = 1.08). The space beside the report panel was right, so it stays: the text column may be that much wider (`text-column` in `globals.css`) and lines hold a few more words.
+
+## 2026-12-30: Wider margins while the report panel is closed
+- **Decision (the user's):** with the panel closed, the space on both sides of a company's page is 25% larger. With it open nothing changes, since that spacing was right. Phones and narrow windows (under 800px) keep theirs.
+- **How:** the panel marks the page while it is open (`data-panel-open` on the body); `page-column` in `globals.css` goes by that. The content never gets narrower than 62rem for it, so on very wide screens (from about 2,000px) the margins grow by less.
