@@ -266,8 +266,16 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
         // Only while there is a year left to add.
         tiles.some((t) => t.state === "available") && (
           <p className="text-gray-700">
-            {changes ? `“Ask the filings” and “${changes}” only reference` : "“Ask the filings” only references"} files marked “in use.” Download an older file to
-            query a specific year.
+            <strong className="font-semibold">“Ask the filings”</strong>
+            {changes ? (
+              <>
+                {" "}
+                and <strong className="font-semibold">“{changes}”</strong> only reference
+              </>
+            ) : (
+              " only references"
+            )}{" "}
+            files marked “in use.” Download an older file to query a specific year.
           </p>
         )
       )}
