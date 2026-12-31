@@ -50,7 +50,7 @@ export function ChangeGroups({ groups }: { groups: ChangeGroup[] }) {
               key={g.kind}
               hidden={only !== null && only !== g.kind}
               aria-label={`${KIND_STYLE[g.kind].label} risks`}
-              className={i > 0 && only === null ? "mt-7 border-t border-gray-200 pt-7" : ""}
+              className={i > 0 && only === null ? "mt-7 border-t border-gray-400 pt-7" : ""}
             >
               {g.list}
             </section>

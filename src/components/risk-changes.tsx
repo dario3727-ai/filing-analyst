@@ -105,7 +105,7 @@ export function RiskChanges({ pair, rows, filings, costs, uncompared }: RiskChan
       kind,
       count: items.length,
       list: (
-        <ul className="divide-y divide-gray-200">
+        <ul className="divide-y divide-gray-400">
           {items.map((item, i) => (
             <Item key={i} item={item} filings={filings} />
           ))}
