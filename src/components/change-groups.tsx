@@ -40,14 +40,22 @@ export function ChangeGroups({ groups }: { groups: ChangeGroup[] }) {
           );
         })}
       </div>
-      {groups
-        .filter((g) => g.count > 0)
-        .map((g) => (
-          // Hidden, not removed: opened wording changes stay open while filtering.
-          <section key={g.kind} hidden={only !== null && only !== g.kind} aria-label={`${KIND_STYLE[g.kind].label} risks`}>
-            {g.list}
-          </section>
-        ))}
+      <div>
+        {groups
+          .filter((g) => g.count > 0)
+          .map((g, i) => (
+            // Hidden, not removed: opened wording changes stay open while filtering.
+            // The divider between two kinds matches those inside a list (risk-changes.tsx).
+            <section
+              key={g.kind}
+              hidden={only !== null && only !== g.kind}
+              aria-label={`${KIND_STYLE[g.kind].label} risks`}
+              className={i > 0 && only === null ? "mt-7 border-t border-gray-200 pt-7" : ""}
+            >
+              {g.list}
+            </section>
+          ))}
+      </div>
     </div>
   );
 }

@@ -922,5 +922,5 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 - **Alternatives:** stopping the server halfway through a part (leaves half-saved data, and an AI call is paid for anyway); deleting what was loaded (it would be downloaded twice).
 
 ## 2026-12-30: Each risk change says New, Removed or Reworded
-- **Decision (the user's):** the word stands in its color at the start of each change, instead of a colored line on its left and a heading like "4 New" above each group. The order stays: new, removed, reworded, most material first. The three count buttons on top stay, as the filter.
+- **Decision (the user's):** the word stands in its color at the start of each change, instead of a colored line on its left and a heading like "4 New" above each group. The order stays: new, removed, reworded, most material first, with a thin gray line between changes. The three count buttons on top stay, as the filter.
 - **Why:** while scrolling, each change says what it is by itself, without the reader looking back up to a heading.

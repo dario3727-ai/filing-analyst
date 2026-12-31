@@ -31,7 +31,7 @@ function Item({ item, filings }: { item: RiskItem; filings: RiskFilings }) {
   const filingId = item.source ? filings.idByYear[item.source.fiscalYear] : undefined;
   const { label, text } = KIND_STYLE[item.kind];
   return (
-    <li className="flex flex-col gap-1.5">
+    <li className="flex flex-col gap-1.5 py-7 first:pt-0 last:pb-0">
       <p className="text-sm text-gray-500">
         <span className={`font-semibold ${text}`}>{label}</span>
         {item.materiality && (
@@ -105,7 +105,7 @@ export function RiskChanges({ pair, rows, filings, costs, uncompared }: RiskChan
       kind,
       count: items.length,
       list: (
-        <ul className="flex flex-col gap-9">
+        <ul className="divide-y divide-gray-200">
           {items.map((item, i) => (
             <Item key={i} item={item} filings={filings} />
           ))}
