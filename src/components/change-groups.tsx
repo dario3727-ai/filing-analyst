@@ -41,7 +41,7 @@ export function ChangeGroups({ groups }: { groups: ChangeGroup[] }) {
                 {g.count} {s.label}
               </span>
               {/* Wraps on a phone, where the box is narrower than the line. */}
-              {g.high ? <span className="text-xs font-normal whitespace-normal sm:text-sm">{g.high} High materiality</span> : null}
+              {g.high ? <span className="text-[11px] leading-4 font-normal whitespace-normal sm:text-xs">{g.high} High materiality</span> : null}
             </button>
           );
         })}
