@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FILING_CSP, filingViewUrl, prepareFilingHtml, secFolderUrl } from "./filing-html.ts";
+import { FILING_CSP, filingViewUrl, prepareFilingHtml, secFolderUrl, streamText } from "./filing-html.ts";
 
 describe("filingViewUrl", () => {
   it("gives one link per filing and rejects bad ids", () => {
@@ -25,6 +25,20 @@ describe("prepareFilingHtml", () => {
   });
   it("puts the base first when there's no head", () => {
     expect(prepareFilingHtml("<p>hi</p>", base)).toBe(`<base href="${base}"><p>hi</p>`);
+  });
+});
+
+describe("streamText", () => {
+  it("sends the same text in pieces of at most the given size, also when a letter is split between two", async () => {
+    const text = "Größe € 10-K ".repeat(50);
+    const pieces: Uint8Array[] = [];
+    const reader = streamText(text, 7).getReader();
+    for (let r = await reader.read(); !r.done; r = await reader.read()) pieces.push(r.value);
+    expect(Math.max(...pieces.map((p) => p.length))).toBe(7);
+    expect(Buffer.concat(pieces).toString("utf8")).toBe(text);
+  });
+  it("ends at once for an empty text", async () => {
+    expect(await new Response(streamText("")).text()).toBe("");
   });
 });
 

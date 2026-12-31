@@ -29,6 +29,23 @@ export function prepareFilingHtml(html: string, baseHref: string): string {
 }
 
 /**
+ * The text as a stream of small pieces. Vercel refuses a function's response
+ * over 4.5 MB unless it is streamed, and a third of the reports are larger
+ * (Deutsche Bank's is 41 MB). A piece is sent only when the browser is ready for it.
+ */
+export function streamText(text: string, pieceBytes = 256 * 1024): ReadableStream<Uint8Array> {
+  const bytes = new TextEncoder().encode(text);
+  let sent = 0;
+  return new ReadableStream({
+    pull(controller) {
+      if (sent >= bytes.length) return controller.close();
+      controller.enqueue(bytes.subarray(sent, sent + pieceBytes));
+      sent += pieceBytes;
+    },
+  });
+}
+
+/**
  * Content-Security-Policy for the served filing: no scripts at all (filing
  * HTML is outside content), images and styles allowed, framable only by
  * this site. The viewer highlights from the parent page, not from inside.

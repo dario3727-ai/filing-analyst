@@ -974,3 +974,10 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 ## 2026-12-30: No note about banks' ratios, and no red flags box for them
 - **Decision (the user's):** the note above a bank's, lender's or insurer's numbers ("... get only the ratios that mean the same for them ...") is gone. The one for REITs stays.
 - **Follows from it:** these companies have no red-flag rules yet, and the note was what said so. Without it, the box's "No red flags in FY2023–FY2025" would read as a clean result, so the box is left out when there are no rules.
+
+## 2026-12-30: Checks before the deploy (step 1)
+- **The production build works** (`npm run build`).
+- **Reports are streamed.** Vercel refuses a function's response over 4.5 MB unless it is streamed. 26 of the 75 stored reports are larger (Deutsche Bank's is 41 MB), so `/api/filing` now sends the report in 256 KB pieces.
+  - *Alternative:* a temporary Supabase link straight to the file. Less traffic through Vercel, but the page couldn't highlight a passage in a file from another site, and the `<base>` for images couldn't be added.
+- **Time limits for loads:** numbers and intro 120 s, a report's text and a risk comparison 180 s. It was 60 s (none for numbers), and some past loads took up to 84 s. Each equals the time after which a load counts as cut off, so a slow one can't run twice. Vercel's free plan allows 300 s.
+- **Checked on the production build:** pages answer in under 2 s, a 12 MB report opens with its passage highlighted, and none of the secret values are in the files sent to browsers. The streaming itself can only be proven on Vercel (step 4: open a Deutsche Bank report).

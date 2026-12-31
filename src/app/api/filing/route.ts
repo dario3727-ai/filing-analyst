@@ -9,7 +9,7 @@
  */
 import { createClient } from "@supabase/supabase-js";
 import { decodeFiling } from "@/lib/filings/blocks";
-import { FILING_CSP, prepareFilingHtml, secFolderUrl } from "@/lib/web/filing-html";
+import { FILING_CSP, prepareFilingHtml, secFolderUrl, streamText } from "@/lib/web/filing-html";
 import { parsePassageId } from "@/lib/web/section";
 
 const RAW_FILINGS_BUCKET = "raw-filings";
@@ -43,7 +43,7 @@ export async function GET(request: Request): Promise<Response> {
     if (dlError || !file) throw new Error(dlError?.message ?? "no data");
     const html = prepareFilingHtml(decodeFiling(new Uint8Array(await file.arrayBuffer())), secFolderUrl(f.companies.cik, f.accession_no));
 
-    return new Response(html, {
+    return new Response(streamText(html), {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
         "Content-Security-Policy": FILING_CSP,

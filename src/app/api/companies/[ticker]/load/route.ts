@@ -17,6 +17,9 @@ import { textLoadConfig } from "@/lib/text-load/web-text-load";
 import { parseTicker } from "@/lib/web/filing-choices";
 import { visitorKey } from "@/lib/web/visitor";
 
+/** Usually about 10 seconds. As long as STALE_RUN_MS (web-load.ts): after that another visitor may start the load again. */
+export const maxDuration = 120;
+
 const HTTP_STATUS: Record<LoadOutcome["status"], number> = {
   loaded: 200,
   refreshed: 200,

@@ -16,7 +16,8 @@ import { parseTicker } from "@/lib/web/filing-choices";
 import { visitorKey } from "@/lib/web/visitor";
 
 /** One report from the SEC, then at most three drafts of a few seconds, each checked. */
-export const maxDuration = 60;
+// As long as STALE_INTRO_RUN_MS: past it, another visitor may start the same load again.
+export const maxDuration = 120;
 
 const HTTP_STATUS: Record<IntroOutcome["status"], number> = {
   done: 200,
