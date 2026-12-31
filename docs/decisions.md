@@ -943,3 +943,6 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 - **How:** `zoom` on the page's column (`page-column` in `globals.css`), so text, icons and spacing grow together. Only where the page has at least 800px of room; phones and narrow windows keep the old size, where larger text would crowd the tables. The same with the panel open or closed, so the text doesn't change size when a book is clicked (except in windows where opening the panel leaves less than 800px).
 - **Also:** the right side keeps 76px free, so the round book button no longer covers text there.
 - **Alternatives:** larger only while the panel is open (the text would jump each time); a larger base font size (would also enlarge the panel's own controls and miss sizes given in pixels).
+
+## 2026-12-30: Company pages 8% larger instead of 20%
+- **Decision (the user's):** 20% was too large, so 10% off that (1.2 × 0.9 = 1.08). The space beside the report panel was right, so it stays: the text column may be that much wider (`text-column` in `globals.css`) and lines hold a few more words.

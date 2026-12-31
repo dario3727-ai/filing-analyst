@@ -50,7 +50,7 @@ export function ReportTabs({ initialTab, numbers, text }: Props) {
         {/* Right side reserved for "Add Company to Compare" (planned). */}
       </div>
       {REPORT_TABS.map((t) => (
-        <div key={t.id} role="tabpanel" id={`panel-${t.id}`} aria-labelledby={`tab-${t.id}`} hidden={tab !== t.id} className={`flex flex-col gap-11 ${t.id === "text" ? "max-w-3xl" : ""}`}>
+        <div key={t.id} role="tabpanel" id={`panel-${t.id}`} aria-labelledby={`tab-${t.id}`} hidden={tab !== t.id} className={`flex flex-col gap-11 ${t.id === "text" ? "text-column" : ""}`}>
           {t.id === "numbers" ? numbers : text}
         </div>
       ))}

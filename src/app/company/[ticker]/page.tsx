@@ -91,7 +91,7 @@ async function Report({ params, searchParams }: Pick<PageProps<"/company/[ticker
 function CompanySection({ report }: { report: ReportData }) {
   const { company, filings } = report;
   return (
-    <section className="flex max-w-3xl flex-col gap-3.5">
+    <section className="flex text-column flex-col gap-3.5">
       <h1 className="text-[32px] leading-[1.15] font-semibold tracking-tight">{company.name}</h1>
       <CompanyIntro ticker={company.ticker} filings={filings} intros={report.intros} />
       {/* A week or older: check the SEC for newer numbers in the background (decisions 2026-12-19). */}

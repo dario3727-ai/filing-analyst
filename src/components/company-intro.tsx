@@ -14,7 +14,7 @@ export function CompanyIntro({ ticker, filings, intros }: { ticker: string; fili
   if (!shown && !note) return null;
   const from = shown && `FY${shown.filing.fiscal_year} ${shown.filing.form}`;
   return (
-    <div className="flex max-w-3xl flex-col gap-3.5">
+    <div className="flex text-column flex-col gap-3.5">
       {shown && (
         <>
           <p className="text-[17px] leading-[1.7]">

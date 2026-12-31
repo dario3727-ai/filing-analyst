@@ -14,22 +14,33 @@ body {
 /*
  * The page's column, inside an @container element: everything goes by the room
  * the page has, not the window, because the open report panel takes part of it.
- * From 800px of room its content is drawn 20% larger (--page-scale).
+ * From 800px of room its content is drawn 8% larger (--page-scale), and its
+ * text column (text-column) may be wider, so it reaches the report panel.
  * The space beside it isn't scaled, so it is divided by the scale: left 16px on
  * phones growing to 48px, right to 76px, which keeps text clear of the round
- * book button. The content itself is at most 62rem wide, before scaling.
+ * book button.
  */
 @utility page-column {
   --page-scale: 1;
+  --page-width: 62rem;
+  --text-width: 48rem;
   zoom: var(--page-scale);
   width: 100%;
-  max-width: calc(62rem + 7.75rem / var(--page-scale));
+  max-width: calc(var(--page-width) + 7.75rem / var(--page-scale));
   margin-inline: auto;
   padding-left: clamp(1rem / var(--page-scale), 6% - 0.5rem / var(--page-scale), 3rem / var(--page-scale));
   padding-right: clamp(1rem / var(--page-scale), 11% - 1.75rem / var(--page-scale), 4.75rem / var(--page-scale));
   @container (width >= 50rem) {
-    --page-scale: 1.2;
+    --page-scale: 1.08;
+    /* On screen, after scaling: 74.4rem and 57.6rem. */
+    --page-width: 68.9rem;
+    --text-width: 53.3rem;
   }
+}
+
+/* Reading text inside a page-column. */
+@utility text-column {
+  max-width: var(--text-width);
 }
 
 /* Keyboard focus is always visible; boxes that darken their own border on focus opt out with outline-none. */

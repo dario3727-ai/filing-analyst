@@ -68,7 +68,7 @@ export function PrepareCompany({ ticker, name, ready, others, children }: Props)
     return (
       <>
         {problems.length > 0 && (
-          <div role="status" className="max-w-3xl rounded border border-gray-300 p-4">
+          <div role="status" className="text-column rounded border border-gray-300 p-4">
             <p className="font-medium">Not everything could be loaded.</p>
             {problems.map((p) => (
               <p key={p} className="text-gray-700">
@@ -90,7 +90,7 @@ export function PrepareCompany({ ticker, name, ready, others, children }: Props)
       <h1 className="text-[32px] leading-[1.15] font-semibold tracking-tight">{name}</h1>
       {refused ? (
         <>
-          <p className={`max-w-3xl ${refused.kind === "error" ? "text-red-700" : "text-gray-700"}`}>{refused.message}</p>
+          <p className={`text-column ${refused.kind === "error" ? "text-red-700" : "text-gray-700"}`}>{refused.message}</p>
           {refused.kind === "cancelled" && (
             <button
               type="button"
