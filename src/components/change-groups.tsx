@@ -13,6 +13,8 @@ import { KIND_STYLE, type ChangeKind } from "./change-kind";
 export interface ChangeGroup {
   kind: ChangeKind;
   count: number;
+  /** How many of them are of high materiality; given for reworded risks only, the longest list. */
+  high?: number;
   list: ReactNode;
 }
 
@@ -31,11 +33,15 @@ export function ChangeGroups({ groups }: { groups: ChangeGroup[] }) {
               aria-pressed={on}
               disabled={g.count === 0}
               onClick={() => setOnly(on ? null : g.kind)}
-              className={`rounded border-2 px-2.5 py-2.5 text-left text-sm font-semibold whitespace-nowrap tabular-nums sm:px-4 sm:text-lg ${
+              className={`flex flex-col items-start rounded border-2 px-2.5 py-2.5 text-left text-sm font-semibold whitespace-nowrap tabular-nums sm:px-4 sm:text-lg ${
                 g.count === 0 ? "border-transparent bg-gray-50 text-gray-500" : `${s.tint} ${s.text} ${on ? s.outline : "border-transparent hover:border-gray-300"}`
               }`}
             >
-              {g.count} {s.label}
+              <span>
+                {g.count} {s.label}
+              </span>
+              {/* Wraps on a phone, where the box is narrower than the line. */}
+              {g.high ? <span className="text-xs font-normal whitespace-normal sm:text-sm">{g.high} High materiality</span> : null}
             </button>
           );
         })}

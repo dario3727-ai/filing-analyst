@@ -97,6 +97,7 @@ export function RiskChanges({ pair, rows, filings, uncompared }: RiskChangesProp
     return {
       kind,
       count: items.length,
+      high: kind === "modified" ? items.filter((i) => i.materiality === "high").length : undefined,
       list: (
         <ul className="divide-y divide-gray-400">
           {items.map((item, i) => (

@@ -954,3 +954,6 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 ## 2026-12-30: Percent changes shown from the start
 - **Decision (the user's):** "Show percent change" above Key financials is on when a page opens (it was off since it was added). The switch still hides them.
 - **On phones:** the label column is 16px narrower. It cut off the edge of the newest year in some tables, with the switch on or off.
+
+## 2026-12-30: How many reworded risks are of high materiality
+- **Decision (the user's):** the "Reworded" box says under its count how many of those are rated high materiality, in small text. Reworded is the longest list, so this tells a reader how much of it matters. Left out when there are none. The ratings are the stored ones (Claude Haiku), so it costs nothing.
