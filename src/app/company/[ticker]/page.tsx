@@ -255,6 +255,8 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
   const unreadable = withText.filter((f) => f.status === "failed");
   const formByYear = Object.fromEntries(report.filings.map((f) => [f.fiscal_year, f.form]));
   const pairs = yearPairs(textYears);
+  // Null with a single report in use: there is nothing to compare yet, so no such section.
+  const changes = report.changesPair && changesTitle([report.changesPair.from, report.changesPair.to].map((y) => formByYear[y] ?? "10-K"));
   const tiles = reportTiles(withText, textYears);
   const reports = (
     <Section title={`${name}s Filer reads`}>
@@ -264,7 +266,8 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
         // Only while there is a year left to add.
         tiles.some((t) => t.state === "available") && (
           <p className="text-gray-700">
-            Add another year to broaden the “Ask the filings” search results. The changes made to risk factors also depend on the reports in use.
+            {changes ? `“Ask the filings” and “${changes}” only reference` : "“Ask the filings” only references"} files marked “in use.” Download an older file to
+            query a specific year.
           </p>
         )
       )}
@@ -302,9 +305,9 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
         />
       </Section>
 
-      {report.changesPair && (
+      {report.changesPair && changes && (
         <Section
-          title={changesTitle([report.changesPair.from, report.changesPair.to].map((y) => formByYear[y] ?? "10-K"))}
+          title={changes}
           info="Companies have to list what could hurt their business. This compares that list from one year’s report to the next: green risks are new, red ones were removed and blue ones were reworded. In each group, the ones that matter most come first."
         >
           {pairs.length > 1 && <PairPicker pairs={pairs} chosen={report.changesPair} />}
