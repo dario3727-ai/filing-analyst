@@ -7,8 +7,10 @@ import {
   describeRedFlags,
   Footnotes,
   groupRedFlags,
+  labelsInSentence,
   profileTags,
   readNotes,
+  splitUnreported,
   type RatioRow,
 } from "./report.ts";
 
@@ -44,6 +46,24 @@ describe("buildInputTable", () => {
     expect(rev.changes.map((c) => c && Math.round(c.fraction * 100))).toEqual([null, null, 10]);
     expect(rev.tags).toEqual(["us-gaap:Revenues", "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax"]);
     expect(rows).toHaveLength(retailProfile.inputs.length);
+  });
+});
+
+describe("splitUnreported", () => {
+  it("keeps a row with a figure in any year and names the ones with none", () => {
+    const rows = buildInputTable([revenue(2023, 100)], retailProfile, [2023, 2024, 2025], new Footnotes());
+    const { reported, unreported } = splitUnreported(rows);
+    expect(reported.map((r) => r.id)).toEqual(["revenue"]);
+    expect(unreported).toHaveLength(rows.length - 1);
+    expect(unreported).not.toContain(reported[0]!.label);
+  });
+});
+
+describe("labelsInSentence", () => {
+  it("joins labels, lowering words but not abbreviations", () => {
+    expect(labelsInSentence(["Inventory"])).toBe("inventory");
+    expect(labelsInSentence(["Dividends paid", "Inventory"])).toBe("dividends paid or inventory");
+    expect(labelsInSentence(["Inventory", "R&D expenses", "SG&A expenses"])).toBe("inventory, R&D expenses, or SG&A expenses");
   });
 });
 

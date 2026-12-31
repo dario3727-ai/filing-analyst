@@ -965,3 +965,8 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 
 ## 2026-12-30: Long lists of table notes are folded
 - **Decision (the user's):** under Key financials and Ratios, only the first three numbered notes show; a drop-down button ("Show all 26 notes") opens the rest. With three or fewer there is no button.
+
+## 2026-12-30: No rows of dashes in Key financials
+- **Decision (the user's):** a figure the company didn't report in any available year has no row. An "i" after the Key financials title names those figures instead. No "i" when nothing is missing.
+- **All available years count, not only those on screen:** a row with a figure in an older year stays, so rows don't come and go as years are added, and its trend line still says something.
+- **Alternative:** the same for Ratios. Left as it is: an "n/a" there has a numbered note with its reason.

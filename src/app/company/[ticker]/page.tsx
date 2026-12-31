@@ -35,7 +35,7 @@ import { standardNote, standardsByYear } from "@/metrics/standard";
 import { formatDate, formatMoney } from "@/lib/web/format";
 import { featuredCompanies, WAITING_COUNT } from "@/lib/web/featured";
 import { findSecTicker, listFeaturedCandidates, loadReport, secTickerForCik, toFact, type ReportData } from "@/lib/web/queries";
-import { buildInputTable, buildRatioTable, describeRedFlags, Footnotes, groupRedFlags, profileTags } from "@/lib/web/report";
+import { buildInputTable, buildRatioTable, describeRedFlags, Footnotes, groupRedFlags, labelsInSentence, profileTags, splitUnreported } from "@/lib/web/report";
 import { reportTiles } from "@/lib/web/report-tiles";
 import { changesTitle, yearPairs } from "@/lib/web/risk-pairs";
 import { parseTab, type ReportTab } from "@/lib/web/tabs";
@@ -116,7 +116,8 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
   const newestReport = report.filings[0];
 
   const inputNotes = new Footnotes();
-  const inputs = buildInputTable(facts, profile, years, inputNotes, currency);
+  // A figure missing in every year isn't a row of dashes: the "i" after the title names it.
+  const { reported: inputs, unreported } = splitUnreported(buildInputTable(facts, profile, years, inputNotes, currency));
   const ratioNotes = new Footnotes();
   const ratios = buildRatioTable(report.ratios, profile, years, ratioNotes);
   const flags = groupRedFlags(describeRedFlags(report.redFlags, profile));
@@ -161,12 +162,19 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
         </p>
       )}
 
-      <Section title="Key financials" beside={
+      <Section
+        title="Key financials"
+        info={
+          unreported.length > 0 &&
+          `${report.company.name} didn’t report ${labelsInSentence(unreported)} in its SEC data for ${fiscalYearsLabel(years)}.`
+        }
+        beside={
           <>
             <PercentChangeSwitch />
             <YearButtons />
           </>
-        }>
+        }
+      >
         <NumbersTable
           title="Key financials"
           years={years}

@@ -81,6 +81,19 @@ export function buildInputTable(
   });
 }
 
+/** The rows with a figure in at least one year, and the labels of those with none in any. */
+export function splitUnreported(rows: readonly InputTableRow[]): { reported: InputTableRow[]; unreported: string[] } {
+  const has = (r: InputTableRow) => r.cells.some((c) => c !== undefined);
+  return { reported: rows.filter(has), unreported: rows.filter((r) => !has(r)).map((r) => r.label) };
+}
+
+/** Labels inside a sentence: "dividends paid, inventory, or R&D expenses". */
+export function labelsInSentence(labels: readonly string[]): string {
+  // Only a capitalized word is lowered; "SG&A" and "R&D" stay as they are.
+  const lowered = labels.map((l) => (/^[A-Z][a-z]/.test(l) ? l[0]!.toLowerCase() + l.slice(1) : l));
+  return new Intl.ListFormat("en", { type: "disjunction" }).format(lowered);
+}
+
 export interface RatioCell {
   /** "24.5%", "n/a", or "—" when no row exists for that year. */
   text: string;
