@@ -970,3 +970,7 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 - **Decision (the user's):** a figure the company didn't report in any available year has no row. An "i" after the Key financials title names those figures instead. No "i" when nothing is missing.
 - **All available years count, not only those on screen:** a row with a figure in an older year stays, so rows don't come and go as years are added, and its trend line still says something.
 - **Alternative:** the same for Ratios. Left as it is: an "n/a" there has a numbered note with its reason.
+
+## 2026-12-30: No note about banks' ratios, and no red flags box for them
+- **Decision (the user's):** the note above a bank's, lender's or insurer's numbers ("... get only the ratios that mean the same for them ...") is gone. The one for REITs stays.
+- **Follows from it:** these companies have no red-flag rules yet, and the note was what said so. Without it, the box's "No red flags in FY2023–FY2025" would read as a clean result, so the box is left out when there are no rules.

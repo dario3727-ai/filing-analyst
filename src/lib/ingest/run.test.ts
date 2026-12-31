@@ -186,9 +186,8 @@ describe("sectorProfileForSic", () => {
 });
 
 describe("sectorCaveat", () => {
-  it("explains what's missing for financial companies and REITs, and nothing for others", () => {
-    expect(sectorCaveat("6021")).toMatch(/net interest margin/i);
+  it("explains what a REIT is missing, and nothing for others", () => {
     expect(sectorCaveat("6798")).toMatch(/funds from operations/);
-    expect([sectorCaveat("7372"), sectorCaveat("5331"), sectorCaveat(null)]).toEqual([null, null, null]);
+    expect([sectorCaveat("6021"), sectorCaveat("7372"), sectorCaveat("5331"), sectorCaveat(null)]).toEqual([null, null, null, null]);
   });
 });

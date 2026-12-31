@@ -24,10 +24,6 @@ export function sectorProfileForSic(sic: string | null): SectorProfile {
 /** What the profile leaves out for this kind of company, shown above its ratios; null when nothing. */
 export function sectorCaveat(sic: string | null): string | null {
   const code = sicNumber(sic);
-  if (code === undefined) return null;
-  if (code >= 6000 && code <= 6411) {
-    return "Banks, lenders and insurers get only the ratios that mean the same for them. Net interest margin, efficiency, capital ratios and an insurer's combined ratio aren't computed yet, and no red-flag rules apply yet.";
-  }
   if (code === 6798) {
     return "For a REIT, net income is reduced by property depreciation, so the usual REIT earnings measure (funds from operations) would be higher; it isn't computed yet.";
   }

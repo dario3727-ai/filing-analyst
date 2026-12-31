@@ -201,7 +201,8 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
         />
       </Section>
 
-      <RedFlags groups={flags} newestYear={latest!} rules={profile.redFlags.map((r) => r.label)} />
+      {/* Banks and insurers have no rules yet: "No red flags" would claim a check that never ran. */}
+      {profile.redFlags.length > 0 && <RedFlags groups={flags} newestYear={latest!} rules={profile.redFlags.map((r) => r.label)} />}
 
       <Section title="Ratios">
         <NumbersTable
