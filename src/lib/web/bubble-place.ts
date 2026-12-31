@@ -2,7 +2,8 @@
  * Where an explanation bubble opens around its "i": above it when there is
  * room on the screen, else below, and moved left when it would stick out of
  * its section. Also below when the title takes two lines (phones), or it would
- * cover the first. Distances in CSS pixels.
+ * cover the first. Positions come measured from the screen, where the page may
+ * be drawn larger (globals.css); the answer is in the page's own pixels.
  */
 export const BUBBLE_WIDTH = 320;
 /** The "i" button's width; the line meets its middle. */
@@ -20,8 +21,9 @@ export interface BubblePlace {
   below: boolean;
 }
 
-export function placeBubble(icon: { left: number; top: number }, section: { left: number; right: number }, titleTop = icon.top): BubblePlace {
-  const middle = icon.left + ICON_WIDTH / 2;
-  const edge = Math.max(section.left, Math.min(middle - LINE_INSET, section.right - BUBBLE_WIDTH));
-  return { left: edge - icon.left, line: middle - edge, below: icon.top < ROOM_ABOVE || icon.top - titleTop > 10 };
+export function placeBubble(icon: { left: number; top: number; width: number }, section: { left: number; right: number }, titleTop = icon.top): BubblePlace {
+  const scale = icon.width / ICON_WIDTH;
+  const middle = icon.left / scale + ICON_WIDTH / 2;
+  const edge = Math.max(section.left / scale, Math.min(middle - LINE_INSET, section.right / scale - BUBBLE_WIDTH));
+  return { left: edge - icon.left / scale, line: middle - edge, below: icon.top < ROOM_ABOVE * scale || (icon.top - titleTop) / scale > 10 };
 }

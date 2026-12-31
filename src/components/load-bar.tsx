@@ -35,7 +35,7 @@ function Elsewhere({ load }: { load: Load }) {
   const { percent, left } = useProgress(load.steps, load.state === "running");
   const href = `/company/${load.ticker}`;
   return (
-    <div>
+    <div className="@container">
       {load.state === "running" && <ProgressBar name={load.name} percent={percent} className="h-1" />}
       {/* Room on the right for the round book button. */}
       <div className="page-column flex min-h-11 items-center gap-x-4 pr-18 text-[15px]">

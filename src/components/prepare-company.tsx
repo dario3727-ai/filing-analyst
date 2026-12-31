@@ -85,7 +85,8 @@ export function PrepareCompany({ ticker, name, ready, others, children }: Props)
   const refused = result && !result.opened && load?.state !== "running" ? result : null;
   return (
     // The bar sits just above the middle of the window: 252px is what is above the name, plus half the block.
-    <section className="mt-[max(1.5rem,calc(50svh-252px))] flex flex-col items-center gap-3.5 text-center">
+    // The window's height isn't scaled with the page (globals.css), so that part is divided back.
+    <section className="mt-[max(1.5rem,calc(50svh/var(--page-scale)-252px))] flex flex-col items-center gap-3.5 text-center">
       <h1 className="text-[32px] leading-[1.15] font-semibold tracking-tight">{name}</h1>
       {refused ? (
         <>

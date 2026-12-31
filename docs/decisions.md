@@ -937,3 +937,9 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 - **What happened:** with the panel open, the page's text stood 16px from the left edge of the window.
 - **Decision:** the space beside the page goes by the room the page has, not the window: 16px on phones, growing to 48px (`page-column` in `globals.css`, also used by the loading strip). The content stays 992px wide at most, so nothing moves on a wide screen with the panel closed.
 - **To know:** the dev server's build cache kept serving the old stylesheet after `globals.css` changed. Stopping the server and deleting `.next/dev/cache/turbopack` (generated files only) fixes that.
+
+## 2026-12-30: Company pages drawn 20% larger
+- **Decision (the user's):** the content of a company's page is 20% larger, which fills the gap that was left between it and the open report panel.
+- **How:** `zoom` on the page's column (`page-column` in `globals.css`), so text, icons and spacing grow together. Only where the page has at least 800px of room; phones and narrow windows keep the old size, where larger text would crowd the tables. The same with the panel open or closed, so the text doesn't change size when a book is clicked (except in windows where opening the panel leaves less than 800px).
+- **Also:** the right side keeps 76px free, so the round book button no longer covers text there.
+- **Alternatives:** larger only while the panel is open (the text would jump each time); a larger base font size (would also enlarge the panel's own controls and miss sizes given in pixels).
