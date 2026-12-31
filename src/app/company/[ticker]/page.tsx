@@ -314,22 +314,25 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
       </Section>
 
       {report.changesPair && changes && (
-        <Section
-          title={changes}
-          info="Companies have to list what could hurt their business. This compares that list from one year’s report to the next: green risks are new, red ones were removed and blue ones were reworded. In each group, the ones that matter most come first."
-        >
-          {pairs.length > 1 && <PairPicker pairs={pairs} chosen={report.changesPair} />}
-          <RiskChanges
-            pair={report.changesPair}
-            rows={report.riskChanges}
-            uncompared={report.uncompared}
-            filings={{
-              ticker: report.company.ticker,
-              idByYear: Object.fromEntries(downloaded.map((f) => [f.fiscal_year, Number(f.id)])),
-              formByYear,
-            }}
-          />
-        </Section>
+        // Twice the usual space above: asking and comparing are two different things.
+        <div className="mt-11">
+          <Section
+            title={changes}
+            info="Companies have to list what could hurt their business. This compares that list from one year’s report to the next: green risks are new, red ones were removed and blue ones were reworded. In each group, the ones that matter most come first."
+          >
+            {pairs.length > 1 && <PairPicker pairs={pairs} chosen={report.changesPair} />}
+            <RiskChanges
+              pair={report.changesPair}
+              rows={report.riskChanges}
+              uncompared={report.uncompared}
+              filings={{
+                ticker: report.company.ticker,
+                idByYear: Object.fromEntries(downloaded.map((f) => [f.fiscal_year, Number(f.id)])),
+                formByYear,
+              }}
+            />
+          </Section>
+        </div>
       )}
     </>
   );
