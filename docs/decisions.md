@@ -962,3 +962,6 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 - **Decision (the user's):** the Numbers tab opens with Key financials; the red flags box comes after that table (it was above it).
 - **Why there:** it sits before Ratios, so it isn't lost under the longest table, and a reader has just seen the figures the flags are about.
 - **Alternative:** at the end of the tab, after Ratios (easy to miss).
+
+## 2026-12-30: Long lists of table notes are folded
+- **Decision (the user's):** under Key financials and Ratios, only the first three numbered notes show; a drop-down button ("Show all 26 notes") opens the rest. With three or fewer there is no button.

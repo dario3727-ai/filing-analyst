@@ -11,6 +11,7 @@ import type { Footnotes } from "@/lib/web/report";
 import { describeChange } from "@/lib/web/year-change";
 import { Fragment } from "react";
 import { ChangeCell, ChangeShown, PairedYearCell } from "./numbers-years";
+import { TableNotes } from "./table-notes";
 import { TrendLine } from "./trend-line";
 
 export interface NumbersTableRow {
@@ -69,7 +70,6 @@ function Sup({ notes }: { notes: number[] }) {
 
 export function NumbersTable({ title, years, rows, notes }: { title: string; years: number[]; rows: NumbersTableRow[]; notes: Footnotes }) {
   const newest = years.at(-1)!;
-  const list = notes.list();
   const span = `${years[0]} to ${newest}`;
   const withChanges = rows.some((r) => r.cells.some((c) => c.change !== undefined));
   return (
@@ -149,15 +149,7 @@ export function NumbersTable({ title, years, rows, notes }: { title: string; yea
           </tbody>
         </table>
       </div>
-      {list.length > 0 && (
-        <ol className="list-none text-[13px] text-gray-600">
-          {list.map((n) => (
-            <li key={n.n}>
-              <sup>{n.n}</sup> {n.text}
-            </li>
-          ))}
-        </ol>
-      )}
+      <TableNotes notes={notes.list()} />
     </>
   );
 }
