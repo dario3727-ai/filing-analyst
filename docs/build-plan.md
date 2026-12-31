@@ -90,9 +90,12 @@ Bare-bones look kept on purpose (decisions 2026-11-24): the milestone 2.5 pages 
 - [ ] Link each Key financials figure to its 10-K table (noted 2026-11-27, not built yet): inline XBRL tags in the stored 10-K HTML mark where each reported figure sits. An ingest step finds each Key financials figure in its primary financial statement table (skipping MD&A, notes and segment breakdowns; reading the context definitions the parser drops today) and records the location; an icon next to the figure opens the side panel with that statement table and the cell highlighted. Opens in the 10-K that supplied the figure; plain text where that filing isn't downloaded. Ratios need no link: their inputs are linked.
 - [ ] Add Company to Compare (noted 2026-11-27, not built yet): an "Add Company to Compare" button on a company's results page adds one other loaded company (two at most; adding another replaces it). The two companies' names appear side by side at the top and are clickable, switching between their results pages while keeping the group; a separate Compare button opens a comparison page with Key financials and Ratios side by side, one column per company (two columns), with the comparability notes (e.g. Kroger's cost of sales, 53-week years) and each company's fiscal period-end dates. Its years: only fiscal years both companies have XBRL data for, with the same − / + control. Uses only what's already built (no text: no Ask, What changed or red flags on the comparison page); only companies already loaded can be added.
 - [x] Company introductions (2026-12-23): a paragraph in an analyst's voice at the top of each company's page, written by Sonnet from the newest report's Business section, checked by code and by Haiku, a source for every sentence; written on the first visit, 70 a day (`lib/intro/`, `/api/companies/[ticker]/intro`, `company_intros` migration)
-- [ ] Deploy to Vercel; keep the Supabase project from pausing
-- [ ] README: setup steps, architecture diagram, eval results, limitations
-- [ ] 2-minute demo video and screenshots
+- [x] Deploy to Vercel (2026-12-31): https://filing-analyst.vercel.app
+- [ ] Keep the Supabase project from pausing (free plan: after about a week of low activity)
+- [ ] Refresh the ticker list weekly without running it by hand
+- [x] README: setup steps, architecture diagram, eval results, limitations (2026-12-31)
+- [x] Screenshots (2026-12-31, in the README)
+- [ ] 2-minute demo video
 - [ ] Decisions log reviewed for interview prep
 - **Done when:** a stranger can open the live link and use all three screens.
 

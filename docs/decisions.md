@@ -981,3 +981,10 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
   - *Alternative:* a temporary Supabase link straight to the file. Less traffic through Vercel, but the page couldn't highlight a passage in a file from another site, and the `<base>` for images couldn't be added.
 - **Time limits for loads:** numbers and intro 120 s, a report's text and a risk comparison 180 s. It was 60 s (none for numbers), and some past loads took up to 84 s. Each equals the time after which a load counts as cut off, so a slow one can't run twice. Vercel's free plan allows 300 s.
 - **Checked on the production build:** pages answer in under 2 s, a 12 MB report opens with its passage highlighted, and none of the secret values are in the files sent to browsers. The streaming itself can only be proven on Vercel (step 4: open a Deutsche Bank report).
+
+## 2026-12-31: The site is live
+- **Decision (the user's):** published on Vercel's free Hobby plan at https://filing-analyst.vercel.app, from the `main` branch. Every push to `main` now updates the live site.
+- **Order:** first with loading, report downloads and introductions switched off; switched on after the checks, by changing the three settings in Vercel and redeploying.
+- **Checked live:** Deutsche Bank's 41 MB report arrives whole in about 3 s, so streaming gets past the 4.5 MB limit; pages finish in 1 to 3 s; a question was answered in about 6 s with 0 unverified figures; Apple loaded in full in under a minute.
+- **Still on Supabase's free plan,** which pauses a project after about a week of low activity. To upgrade before sending the link to employers.
+- **README rewritten** for what the site does now (it still described a retail-only first version), and `architecture.md` corrected to the real folders and to loading from the site.

@@ -2,8 +2,21 @@
 
 ## Two phases
 
-**Ahead of time (ingestion worker):** download, parse, calculate, embed and store everything for each filing, once.
-**When a user clicks (app):** read stored data. The only live AI call is answering a question on the Ask screen.
+**Loading a company (once):** download, parse, calculate, embed and store everything. This happens when a visitor first opens the company, or ahead of time from the terminal (`npm run ingest`).
+**Opening a loaded company:** read stored data. The live AI call is answering a question in Ask the filings.
+
+## Loading from the site
+
+The page asks `/api/companies/[ticker]/plan` what is missing, then calls one route per part, so no single request runs for long:
+
+| Route | Does | Time limit |
+| --- | --- | --- |
+| `load` | Numbers: SEC facts, ratios, red flags. No AI | 120 s |
+| `text-load` | One annual report: download, split, embed | 180 s |
+| `intro` | The introduction, written by Sonnet and checked by code and Haiku | 120 s |
+| `risk-load` | One pair of years: compared in code, summarized by Haiku | 180 s |
+
+Each kind of load has an off switch, a daily cap and an hourly cap per visitor (a keyed hash, never the address itself). Loads are logged in `ingestion_runs`. A time limit equals the time after which a load counts as cut off, so a slow one can't run twice. Downloads stop when storage is 90% full.
 
 ## Ingestion pipeline
 
@@ -23,9 +36,9 @@ flowchart TD
     B -.-> N[ingestion_runs log]
 ```
 
-Order of a run for one company:
+Order of a run for one company from the terminal:
 
-1. **Submissions:** fetch company details and filing list. Upsert `companies`; insert `filings` for the 10-Ks in the requested fiscal-year window (`--from` / `--to`).
+1. **Submissions:** fetch company details and filing list. Upsert `companies`; insert `filings` for the annual reports in the requested fiscal-year window (`--from` / `--to`).
 2. **Company facts:** fetch all XBRL facts. Keep annual facts for every year available (not just the window: it's one request either way and small), deduplicate, and insert into `financial_facts`.
 3. **Ratios:** the ratio engine reads the company's sector profile and calculates each metric per fiscal year into `ratios`. Missing inputs → "not applicable" with a reason.
 4. **Red flags:** each rule in the profile runs against the ratios. A rule that returns true writes a `red_flags` row.
@@ -33,18 +46,19 @@ Order of a run for one company:
 6. **Sections:** the parser splits the HTML into standard items (1, 1A, 7, 7A, 8…), skipping the table of contents. Large financial-statement tables in Item 8 are skipped or simplified, since XBRL covers those numbers.
 7. **Chunks:** each section is split into passages of a few hundred tokens with company, filing, section and page metadata.
 8. **Embeddings:** chunks are sent to Voyage in batches; vectors are stored in `chunks.embedding`.
-9. **Risk changes:** for each filing with a prior year loaded, Claude compares the two Risk Factors sections and classifies each difference as added, removed or reworded (Batch API, Haiku during development).
+9. **Risk changes:** for each filing with a prior year loaded, Claude compares the two Risk Factors sections and classifies each difference as added, removed or reworded (Haiku; the Batch API from the terminal, normal calls on the site).
 10. **Log:** `ingestion_runs` records start, finish, status, counts and any error.
 
 Each step is idempotent: running it twice doesn't create duplicates.
 
-## Question answering (Ask screen)
+## Question answering (Ask the filings)
 
 ```mermaid
 flowchart LR
     Q[User question] --> E[Voyage embedding]
     E --> S[Hybrid search: pgvector + Postgres full-text]
     S --> P[Top 5-10 passages]
+    X[Reported XBRL figures] --> C
     P --> C[Claude with citations enabled]
     C --> V[Check numbers against financial_facts]
     V --> A[Answer + clickable citations]
@@ -55,20 +69,23 @@ flowchart LR
 - Numbers in the answer are compared with `financial_facts`; mismatches are flagged, not hidden.
 - Every question and answer is logged to `answers`.
 
+## Showing a report
+
+`/api/filing` reads the stored HTML from the private bucket and streams it in small pieces, because Vercel refuses a function's response over 4.5 MB unless it is streamed. The page shows it in a sandboxed frame that runs no scripts, and highlights the cited passage from outside.
+
 ## Components
 
-| Component | Location | Runs |
-| --- | --- | --- |
-| SEC client (rate limiter, User-Agent, retries) | `src/sec/` | In ingestion scripts |
-| Sector profiles and ratio engine | `src/metrics/` | In ingestion scripts |
-| Red-flag rules | `src/metrics/rules/` | In ingestion scripts |
-| 10-K parser and chunker | `src/parsing/` | In ingestion scripts |
-| Embedding and search | `src/search/` | Ingestion + API routes |
-| Claude calls (Q&A, risk comparison) | `src/ai/` | Ingestion + API routes |
-| Ingestion entry point | `scripts/ingest.ts` | Locally, later GitHub Actions |
-| Web app | `app/` (Next.js) | Vercel |
-| Eval suite | `evals/` | Locally, on demand |
-
-## Why ingestion runs as a script, not a serverless function
-
-Downloading, parsing and embedding several large 10-Ks can take minutes. Serverless functions have execution time limits, so ingestion runs as a Node script: locally during development, then on a schedule in GitHub Actions.
+| Component | Location |
+| --- | --- |
+| SEC client (rate limiter, User-Agent, retries) | `src/lib/sec/` |
+| Loading steps, for the site and the terminal | `src/lib/ingest/`, `src/lib/text-load/` |
+| Which parts a company still needs, and the progress bar | `src/lib/prepare/` |
+| Sector profiles, ratio engine and red-flag rules | `src/metrics/` |
+| 10-K and 20-F parser and passages | `src/lib/filings/` |
+| Embeddings and search | `src/lib/voyage/`, `src/lib/search/` |
+| Questions, citations and the number check | `src/lib/qa/` |
+| Risk Factors comparison | `src/lib/risks/` |
+| Introductions | `src/lib/intro/` |
+| Pages and API routes | `src/app/`, `src/components/`, `src/lib/web/` |
+| Evaluation | `eval/qa/`, `src/lib/eval/` |
+| Terminal commands | `scripts/` |

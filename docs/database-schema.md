@@ -18,7 +18,7 @@ A starting point, not final. Change it through migrations as real data teaches u
 | ticker | text, unique | |
 | name | text | |
 | sic_code | text | SEC industry code |
-| sector_profile | text | which metric profile to use; `retail` in v1 |
+| sector_profile | text | which metric profile to use: `retail`, `financial` or `generic` |
 | fiscal_year_end | text | MM-DD (checked) |
 | created_at, updated_at | timestamptz | `updated_at` kept current by a trigger |
 
