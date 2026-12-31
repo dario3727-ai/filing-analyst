@@ -21,7 +21,7 @@ interface Shown {
   /** The red flags box is unfolded for this many of the newest years (flag-fold.ts). */
   unfolded: number;
   setUnfolded: (years: number) => void;
-  /** Whether Key financials shows the percent change between years; off until the reader asks. */
+  /** Whether Key financials shows the percent change between years; on until the reader switches it off. */
   changes: boolean;
   setChanges: (on: boolean) => void;
 }
@@ -32,7 +32,7 @@ const ShownContext = createContext<Shown>({
   change: () => {},
   unfolded: DEFAULT_NUMBER_YEARS,
   setUnfolded: () => {},
-  changes: false,
+  changes: true,
   setChanges: () => {},
 });
 
@@ -48,7 +48,7 @@ interface Props {
 export function NumbersYears({ total, initialCount, children }: Props) {
   const [count, setCount] = useState(initialCount);
   const [unfolded, setUnfolded] = useState(DEFAULT_NUMBER_YEARS);
-  const [changes, setChanges] = useState(false);
+  const [changes, setChanges] = useState(true);
 
   function change(next: number) {
     const clamped = Math.min(total, Math.max(1, next));

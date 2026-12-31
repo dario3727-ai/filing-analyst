@@ -950,3 +950,7 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 ## 2026-12-30: Wider margins while the report panel is closed
 - **Decision (the user's):** with the panel closed, the space on both sides of a company's page is 25% larger. With it open nothing changes, since that spacing was right. Phones and narrow windows (under 800px) keep theirs.
 - **How:** the panel marks the page while it is open (`data-panel-open` on the body); `page-column` in `globals.css` goes by that. The content never gets narrower than 62rem for it, so on very wide screens (from about 2,000px) the margins grow by less.
+
+## 2026-12-30: Percent changes shown from the start
+- **Decision (the user's):** "Show percent change" above Key financials is on when a page opens (it was off since it was added). The switch still hides them.
+- **On phones:** the label column is 16px narrower. It cut off the edge of the newest year in some tables, with the switch on or off.

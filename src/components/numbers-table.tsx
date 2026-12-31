@@ -33,7 +33,7 @@ export interface NumbersTableRow {
 const cell = "border-b border-gray-200 py-2.5 align-top font-normal";
 const head = "border-b border-black py-2.5 font-medium";
 // The label column stays put while a wide (up to 10-year) table scrolls sideways.
-const label = "sticky left-0 z-[1] min-w-36 bg-white pr-2 text-left";
+const label = "sticky left-0 z-[1] min-w-32 bg-white sm:min-w-36 pr-2 text-left";
 const number = "pl-2 text-right sm:pl-3 whitespace-nowrap";
 const trend = "hidden sm:table-cell";
 const between = "hidden pl-4 text-right whitespace-nowrap sm:table-cell";
