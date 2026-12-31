@@ -924,3 +924,7 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 ## 2026-12-30: Each risk change says New, Removed or Reworded
 - **Decision (the user's):** the word stands in its color at the start of each change, instead of a colored line on its left and a heading like "4 New" above each group. The order stays: new, removed, reworded, most material first, with a thin gray line between changes. The three count buttons on top stay, as the filter.
 - **Why:** while scrolling, each change says what it is by itself, without the reader looking back up to a heading.
+
+## 2026-12-30: One gray box for the report's own words in risk changes
+- **Decision (the user's):** the list of wording changes and "Show the full text" (new and removed risks) stand in the same gray box as the whole section. One component draws it (`src/components/report-text.tsx`), so they can't drift apart.
+- **Why:** gray always means "the report's words"; the summary above, on white, is Claude's.

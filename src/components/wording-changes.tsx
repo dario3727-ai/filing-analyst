@@ -6,6 +6,7 @@
  */
 import { Fragment, useState } from "react";
 import { edits, type DiffOp } from "@/lib/risks/diff";
+import { ReportText } from "./report-text";
 import { Switch } from "./switch";
 
 const MAX_EDITS_SHOWN = 40;
@@ -24,15 +25,14 @@ function EditList({ redline }: { redline: DiffOp[][] }) {
           {e.after && <Added>{e.after}</Added>}
         </li>
       ))}
-      {all.length > MAX_EDITS_SHOWN && <li className="text-gray-500">…and {all.length - MAX_EDITS_SHOWN} more, marked in the whole section.</li>}
+      {all.length > MAX_EDITS_SHOWN && <li className="text-gray-600">…and {all.length - MAX_EDITS_SHOWN} more, marked in the whole section.</li>}
     </ul>
   );
 }
 
-/** In a gray box, so the report's own words stand apart from the page's text around them. */
 function WholeSection({ redline }: { redline: DiffOp[][] }) {
   return (
-    <div className="flex flex-col gap-3 rounded-lg bg-gray-100 p-4 leading-relaxed sm:px-5">
+    <div className="flex flex-col gap-3">
       {redline.map((paragraph, i) => (
         <p key={i}>
           {paragraph.map((part, j) => (
@@ -54,7 +54,7 @@ export function WordingChanges({ changes, redline }: { changes: number; redline:
       <summary className="cursor-pointer py-1.5 underline-offset-4 hover:underline">
         Show the {changes} wording change{changes === 1 ? "" : "s"}
       </summary>
-      <div className="my-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
         <Switch on={whole} onChange={setWhole}>
           Show the whole section
         </Switch>
@@ -62,7 +62,7 @@ export function WordingChanges({ changes, redline }: { changes: number; redline:
           <Removed>Removed</Removed> <Added>Added</Added>
         </span>
       </div>
-      {whole ? <WholeSection redline={redline} /> : <EditList redline={redline} />}
+      <ReportText>{whole ? <WholeSection redline={redline} /> : <EditList redline={redline} />}</ReportText>
     </details>
   );
 }

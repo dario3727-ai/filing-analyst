@@ -14,6 +14,7 @@ import { KIND_STYLE } from "./change-kind";
 import { CompareRisks } from "./compare-risks";
 import { OpenPassageButton, SmallBookIcon } from "./filing-panel";
 import { SmallPrint } from "./page-section";
+import { ReportText } from "./report-text";
 import { WordingChanges } from "./wording-changes";
 
 /** The downloaded annual reports a risk can be opened in. */
@@ -60,7 +61,9 @@ function Item({ item, filings }: { item: RiskItem; filings: RiskFilings }) {
       {item.text && (
         <details className="text-[15px]">
           <summary className="cursor-pointer py-1.5 underline-offset-4 hover:underline">Show the full text</summary>
-          <p className="mt-1 leading-relaxed whitespace-pre-wrap">{item.text}</p>
+          <ReportText>
+            <p className="whitespace-pre-wrap">{item.text}</p>
+          </ReportText>
         </details>
       )}
     </li>
