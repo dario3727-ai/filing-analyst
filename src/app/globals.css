@@ -11,6 +11,18 @@ body {
   color: #000000;
 }
 
+/*
+ * The page's column and the space beside it: 16px on phones, growing to 48px.
+ * It goes by the room the page has, not the window, because the open report
+ * panel takes part of the window. 68rem is 62rem of content plus both sides.
+ */
+@utility page-column {
+  width: 100%;
+  max-width: 68rem;
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 6% - 0.5rem, 3rem);
+}
+
 /* Keyboard focus is always visible; boxes that darken their own border on focus opt out with outline-none. */
 :focus-visible {
   outline: 2px solid #000000;

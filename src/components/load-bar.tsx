@@ -38,7 +38,7 @@ function Elsewhere({ load }: { load: Load }) {
     <div>
       {load.state === "running" && <ProgressBar name={load.name} percent={percent} className="h-1" />}
       {/* Room on the right for the round book button. */}
-      <div className="mx-auto flex min-h-11 w-full max-w-5xl items-center gap-x-4 pr-18 pl-4 text-[15px]">
+      <div className="page-column flex min-h-11 items-center gap-x-4 pr-18 text-[15px]">
         {/* Only the name gives way on a phone, never what happened to it. */}
         <p role="status" className="flex min-w-0 items-center gap-1 whitespace-nowrap">
           {load.state === "running" && (

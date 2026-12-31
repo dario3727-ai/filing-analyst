@@ -932,3 +932,8 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 ## 2026-12-30: Two helper sentences removed
 - **Removed (the user's decision):** "Pick a year marked + Add to see what it gives you…" under the report years, and "Summaries and materiality ratings are by AI (…)" under the risk changes. The page no longer reads each comparison's model and cost; both stay stored in the database.
 - **To know:** the risk summaries and materiality ratings are still written by Claude, and the page doesn't say so anymore.
+
+## 2026-12-30: More space beside the page when the report panel is open
+- **What happened:** with the panel open, the page's text stood 16px from the left edge of the window.
+- **Decision:** the space beside the page goes by the room the page has, not the window: 16px on phones, growing to 48px (`page-column` in `globals.css`, also used by the loading strip). The content stays 992px wide at most, so nothing moves on a wide screen with the panel closed.
+- **To know:** the dev server's build cache kept serving the old stylesheet after `globals.css` changed. Stopping the server and deleting `.next/dev/cache/turbopack` (generated files only) fixes that.
