@@ -161,8 +161,6 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
         </p>
       )}
 
-      <RedFlags groups={flags} newestYear={latest!} rules={profile.redFlags.map((r) => r.label)} />
-
       <Section title="Key financials" beside={
           <>
             <PercentChangeSwitch />
@@ -194,6 +192,8 @@ function YearSections({ report, initialTab, initialCount }: { report: ReportData
           }))}
         />
       </Section>
+
+      <RedFlags groups={flags} newestYear={latest!} rules={profile.redFlags.map((r) => r.label)} />
 
       <Section title="Ratios">
         <NumbersTable

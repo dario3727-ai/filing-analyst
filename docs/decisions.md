@@ -957,3 +957,8 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 
 ## 2026-12-30: How many reworded risks are of high materiality
 - **Decision (the user's):** the "Reworded" box says under its count how many of those are rated high materiality, in small text. Reworded is the longest list, so this tells a reader how much of it matters. Left out when there are none. The ratings are the stored ones (Claude Haiku), so it costs nothing.
+
+## 2026-12-30: Red flags after Key financials
+- **Decision (the user's):** the Numbers tab opens with Key financials; the red flags box comes after that table (it was above it).
+- **Why there:** it sits before Ratios, so it isn't lost under the longest table, and a reader has just seen the figures the flags are about.
+- **Alternative:** at the end of the tab, after Ratios (easy to miss).

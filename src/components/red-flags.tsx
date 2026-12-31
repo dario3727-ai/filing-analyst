@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The red flags box above the tables: one block per rule, one line per year.
+ * The red flags box between Key financials and Ratios: one block per rule, one line per year.
  * Adding years to the tables doesn't make it grow: flags from those years
  * wait behind a line at the bottom (lib/web/flag-fold.ts). The rules that
  * were checked are in a drop-down at the top right, flags or not, so "none"
