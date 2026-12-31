@@ -1,23 +1,14 @@
 "use client";
 
 /**
- * New, Removed and Reworded risks as three groups, each with its own color
- * and heading, like "2 New" (decisions 2026-12-27 and 2026-12-29). The three
- * counts on top also work as filters: click one to see only that group, click
+ * New, Removed and Reworded risks, in that order; each change says which it is
+ * (decisions 2026-12-30). The three counts on top also work as filters: click one to see only that group, click
  * it again for all. Green and red are the colors the wording changes already
  * use for added and removed words. The word is always there too, so nothing
  * depends on seeing the color.
  */
 import { useState, type ReactNode } from "react";
-import type { RiskItem } from "@/lib/web/risk-view";
-
-export type ChangeKind = RiskItem["kind"];
-
-export const KIND_STYLE: Record<ChangeKind, { label: string; text: string; tint: string; outline: string }> = {
-  added: { label: "New", text: "text-green-800", tint: "bg-green-50", outline: "border-green-600" },
-  removed: { label: "Removed", text: "text-red-800", tint: "bg-red-50", outline: "border-red-600" },
-  modified: { label: "Reworded", text: "text-blue-800", tint: "bg-blue-50", outline: "border-blue-600" },
-};
+import { KIND_STYLE, type ChangeKind } from "./change-kind";
 
 export interface ChangeGroup {
   kind: ChangeKind;
@@ -51,18 +42,12 @@ export function ChangeGroups({ groups }: { groups: ChangeGroup[] }) {
       </div>
       {groups
         .filter((g) => g.count > 0)
-        .map((g) => {
-          const s = KIND_STYLE[g.kind];
-          return (
-            // Hidden, not removed: opened wording changes stay open while filtering.
-            <section key={g.kind} hidden={only !== null && only !== g.kind} aria-label={`${s.label} risks`}>
-              <h3 className={`mb-4 text-lg font-semibold tabular-nums ${s.text}`}>
-                {g.count} {s.label}
-              </h3>
-              {g.list}
-            </section>
-          );
-        })}
+        .map((g) => (
+          // Hidden, not removed: opened wording changes stay open while filtering.
+          <section key={g.kind} hidden={only !== null && only !== g.kind} aria-label={`${KIND_STYLE[g.kind].label} risks`}>
+            {g.list}
+          </section>
+        ))}
     </div>
   );
 }

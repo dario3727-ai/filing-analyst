@@ -1,8 +1,8 @@
 /**
  * One year-to-year comparison of the Risk Factors, rendered on the server
- * from risk_changes: new, removed and reworded risks in their own colored
- * groups (change-groups.tsx), most material first, each with Claude's short
- * summary; the exact wording changes behind an arrow (wording-changes.tsx).
+ * from risk_changes: new, then removed, then reworded risks
+ * (change-groups.tsx), most material first, each saying which it is, with
+ * Claude's short summary; the exact wording changes behind an arrow (wording-changes.tsx).
  * A book button before each risk opens it, highlighted, in the report panel
  * (decisions 2026-12-02).
  */
@@ -10,6 +10,7 @@ import type { ComparisonCost } from "@/lib/web/queries";
 import type { YearPair } from "@/lib/web/risk-pairs";
 import { buildRiskView, type RiskChangeRecord, type RiskItem } from "@/lib/web/risk-view";
 import { ChangeGroups, type ChangeGroup } from "./change-groups";
+import { KIND_STYLE } from "./change-kind";
 import { CompareRisks } from "./compare-risks";
 import { OpenPassageButton, SmallBookIcon } from "./filing-panel";
 import { SmallPrint } from "./page-section";
@@ -24,19 +25,25 @@ export interface RiskFilings {
   formByYear: Record<number, string>;
 }
 
-const EDGE: Record<RiskItem["kind"], string> = { added: "border-green-600", removed: "border-red-600", modified: "border-blue-600" };
 const MATERIALITY_TEXT = { high: "font-semibold text-black", medium: "text-gray-700", low: "text-gray-500" } as const;
 
 function Item({ item, filings }: { item: RiskItem; filings: RiskFilings }) {
   const filingId = item.source ? filings.idByYear[item.source.fiscalYear] : undefined;
+  const { label, text } = KIND_STYLE[item.kind];
   return (
-    <li className={`flex flex-col gap-1.5 border-l-4 pl-4 ${EDGE[item.kind]}`}>
+    <li className="flex flex-col gap-1.5">
       <p className="text-sm text-gray-500">
-        {item.materiality && <span className={MATERIALITY_TEXT[item.materiality]}>{item.materiality[0]!.toUpperCase() + item.materiality.slice(1)} materiality</span>}
+        <span className={`font-semibold ${text}`}>{label}</span>
+        {item.materiality && (
+          <>
+            {" · "}
+            <span className={MATERIALITY_TEXT[item.materiality]}>{item.materiality[0]!.toUpperCase() + item.materiality.slice(1)} materiality</span>
+          </>
+        )}
         {item.kind === "modified" && ` · +${item.wordsAdded} / −${item.wordsRemoved} words`}
         {item.category && ` · ${item.category}`}
       </p>
-      <h4 className="font-semibold">
+      <h3 className="font-semibold">
         {item.source && filingId !== undefined && (
           <OpenPassageButton
             filingId={filingId}
@@ -46,7 +53,7 @@ function Item({ item, filings }: { item: RiskItem; filings: RiskFilings }) {
           />
         )}
         {item.title}
-      </h4>
+      </h3>
       {item.oldTitle && <p className="text-sm text-gray-500">Was: {item.oldTitle}</p>}
       <p>{item.summary ?? <span className="text-gray-500">No summary for this one yet.</span>}</p>
       {item.changes > 0 && <WordingChanges changes={item.changes} redline={item.redline} />}
@@ -98,7 +105,7 @@ export function RiskChanges({ pair, rows, filings, costs, uncompared }: RiskChan
       kind,
       count: items.length,
       list: (
-        <ul className="flex flex-col gap-7">
+        <ul className="flex flex-col gap-9">
           {items.map((item, i) => (
             <Item key={i} item={item} filings={filings} />
           ))}

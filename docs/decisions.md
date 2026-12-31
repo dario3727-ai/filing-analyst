@@ -920,3 +920,7 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 - **The estimate:** the usual time of each part (medians of website loads: numbers 10 s, a report 23 s, the intro 23 s, the comparison 14 s), counting parts that run side by side once. In steps of ten seconds, because it is a guess; a part that takes three times as long as usual says "Taking longer than usual" instead.
 - **What Cancel does:** the browser asks for no further part. The part the server is doing already is finished and saved, so "Continue download" (or opening the company again) goes on from there. It can't take back a part that has started, or its cost.
 - **Alternatives:** stopping the server halfway through a part (leaves half-saved data, and an AI call is paid for anyway); deleting what was loaded (it would be downloaded twice).
+
+## 2026-12-30: Each risk change says New, Removed or Reworded
+- **Decision (the user's):** the word stands in its color at the start of each change, instead of a colored line on its left and a heading like "4 New" above each group. The order stays: new, removed, reworded, most material first. The three count buttons on top stay, as the filter.
+- **Why:** while scrolling, each change says what it is by itself, without the reader looking back up to a heading.
