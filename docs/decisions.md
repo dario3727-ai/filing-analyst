@@ -988,3 +988,9 @@ Each case was first probed read-only against the SEC: SPY, TSM, BABA, IMO and CR
 - **Checked live:** Deutsche Bank's 41 MB report arrives whole in about 3 s, so streaming gets past the 4.5 MB limit; pages finish in 1 to 3 s; a question was answered in about 6 s with 0 unverified figures; Apple loaded in full in under a minute.
 - **Still on Supabase's free plan,** which pauses a project after about a week of low activity. To upgrade before sending the link to employers.
 - **README rewritten** for what the site does now (it still described a retail-only first version), and `architecture.md` corrected to the real folders and to loading from the site.
+
+## 2027-01-01: Visitors are counted with Vercel Web Analytics
+- **Decision (the user's, who also made the change):** `@vercel/analytics` is a new dependency, with `<Analytics />` in `src/app/layout.tsx` so every page is counted.
+- **Why:** to see whether anyone opens the site, and which companies they look at. It is free at this size, uses no cookies and does not show who a visitor is.
+- **Checked live:** opening Walmart's page loads the script and sends one page view, which Vercel accepts.
+- **Alternatives:** Google Analytics (sets cookies, and more than is needed here); counting visits in our own database (more code, and uses up its free space).
